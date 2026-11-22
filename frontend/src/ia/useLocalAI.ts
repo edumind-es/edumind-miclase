@@ -87,12 +87,22 @@ export function useLocalAI() {
       })
 
       let acumulado = ''
+      let interrumpido = false
       for await (const trozo of flujo) {
         // Parar de verdad: sin esto el modelo sigue ocupando la GPU hasta
         // agotar los 1200 tokens aunque el docente ya haya cancelado.
+        //
+        // Y NO se sale con `break`: el generador de web-llm solo suelta su
+        // cerrojo cuando termina por sí mismo. Cortado desde fuera lo dejaba
+        // cogido para siempre, y la siguiente generación se quedaba esperando
+        // en «Detener» sin escribir nada hasta recargar la página. Se le pide
+        // que pare y se le deja acabar: son uno o dos trozos más.
         if (_cancelado) {
-          try { await _engine.interruptGenerate?.() } catch { /* motor ya parado */ }
-          break
+          if (!interrumpido) {
+            interrumpido = true
+            try { await _engine.interruptGenerate?.() } catch { /* motor ya parado */ }
+          }
+          continue
         }
         const delta = trozo?.choices?.[0]?.delta?.content
         if (delta) {
@@ -105,6 +115,12 @@ export function useLocalAI() {
       return acumulado
     } catch (e: any) {
       setStatus('listo')
+      // El modelo local lee 4096 tokens como mucho (unas tres páginas contando
+      // las instrucciones). Un examen con su planilla pegada los pasa, y el
+      // error llegaba en inglés.
+      if (e?.name === 'ContextWindowSizeExceededError') {
+        throw new Error('El texto es demasiado largo para la IA local, que solo lee unas tres páginas contando las instrucciones. Pega el examen por partes (unas pocas preguntas cada vez) o usa «Copiar prompt» con ChatGPT, Claude o Gemini, que no tienen ese límite.')
+      }
       throw e
     } finally {
       _cancelado = false
@@ -112,7 +128,12 @@ export function useLocalAI() {
   }, [])
 
   /** Corta la generación en curso; el texto ya recibido se conserva. */
-  const cancelar = useCallback(() => { _cancelado = true }, [])
+  const cancelar = useCallback(() => {
+    _cancelado = true
+    // Se avisa al motor ya, sin esperar al siguiente trozo: mientras lee un
+    // texto largo no llega ninguno y el botón no hacía nada.
+    try { void Promise.resolve(_engine?.interruptGenerate?.()).catch(() => {}) } catch { /* motor ya parado */ }
+  }, [])
 
   return {
     status,

@@ -32,7 +32,7 @@ import { useLocalAI, hasWebGPU } from '@/ia/useLocalAI'
 import { TIPO_XLSX } from './AyudaImportarRubrica'
 import { descargarFichero } from '@/utils/compartir'
 import BancoPruebas from './BancoPruebas'
-import { AvisoContextoIA, AvisoBorradorIA } from './AvisoIA'
+import { AvisoContextoIA, AvisoBorradorIA, AvisoLimitesIALocal } from './AvisoIA'
 
 import { confirmar } from '@/utils/confirmar'
 interface Props {
@@ -772,6 +772,7 @@ export default function PruebaEditor({
                         </>
                       )}
                     </div>
+                    {hasWebGPU() && <AvisoLimitesIALocal que={esTest ? 'examen' : 'planilla'} />}
                     <div>
                       <label style={etiqueta} htmlFor="ia-respuesta">La respuesta de la IA</label>
                       <textarea id="ia-respuesta" data-ia-respuesta value={iaRespuesta} onChange={e => setIaRespuesta(e.target.value)} rows={6}

@@ -13,7 +13,7 @@ import { idsDeCriterios } from './curriculo'
 import { diaLargo, diasDeSemana, tituloSemana, type Franja } from '@/planificacion/exportar'
 import { generarPromptSemana, franjasATexto, franjasDeTexto, type AreaPrompt } from '@/ia/planificacionPrompt'
 import { useLocalAI, hasWebGPU } from '@/ia/useLocalAI'
-import { AvisoContextoIA, AvisoBorradorIA } from '@/components/AvisoIA'
+import { AvisoContextoIA, AvisoBorradorIA, AvisoLimitesIALocal } from '@/components/AvisoIA'
 import { trimestreDeFecha } from '@/db/calculo'
 import { sumarDias } from './fechas'
 import * as curriculo from '@/curriculo'
@@ -251,6 +251,7 @@ export default function VolcarSemana({ grupo, asignaturas, lunes, horario, onCer
                       </button>
                     )}
                   </div>
+                  <div style={{ marginTop: 8 }}><AvisoLimitesIALocal que="planificación" /></div>
                 </div>
               ) : (
                 <div style={{ fontSize: 12, color: 'var(--gris-500)' }}>

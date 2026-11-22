@@ -12,7 +12,7 @@ import { PLANTILLAS_RUBRICA, rubricaDesdePlantilla, herramientaInicial, type Her
 import { pesosAPartesIguales, nivelANota, calificativo } from '@/db/calculo'
 import { useLocalAI, hasWebGPU } from '@/ia/useLocalAI'
 import { descargarFichero } from '@/utils/compartir'
-import { AvisoContextoIA, AvisoBorradorIA } from './AvisoIA'
+import { AvisoContextoIA, AvisoBorradorIA, AvisoLimitesIALocal } from './AvisoIA'
 
 import { confirmar } from '@/utils/confirmar'
 interface Props {
@@ -845,6 +845,8 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
                   </>
                 )}
               </div>
+
+              {hasWebGPU() && <AvisoLimitesIALocal que="rúbrica" />}
 
               {/* Que el modelo tarde minutos no es un fallo; que la pantalla no lo
                   diga, sí. Segundero, caracteres recibidos y el aviso de que el
