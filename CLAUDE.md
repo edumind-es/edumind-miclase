@@ -2006,7 +2006,7 @@ Desplegada en https://miclase.edumind.es (verificado 2026-08-24):
   - `/etc/nginx/conf.d/miclase-rate-limit.conf` — zonas `limit_req` (auth 10r/m, sync 120r/m, resto 60r/m; 429)
 - systemd: `edumind-miclase-api.service` — backend Fastify con NODE_ENV=production.
   Los secretos (`JWT_SECRET`, `AUTHENTIK_CLIENT_SECRET`) **no están en el unit**:
-  viven en `/etc/edumind-miclase-api.env` con permisos 600.
+  viven en `RUTA_SECRETOS/miclase-api.env` con permisos 600.
 - Despliegue: `./desplegar.sh` (pruebas → compila en `frontend/releases/…` →
   cambia el enlace simbólico de golpe → comprueba → vuelve atrás si falla).
   `./desplegar.sh --volver` deshace. Nunca automático.
