@@ -11,7 +11,7 @@ import {
   notaDePrueba, normalizarPrueba, puntosTotales, unidadesDelExamen, criteriosSinDestino, preguntasIguales,
   idDePreguntaNueva, ACIERTO, FALLO, EN_BLANCO, respuestaDeMarca, tieneClave, preguntasSinClave, escalonesDePregunta, reasignarCriterio, type PruebaDef,
   pruebaDeUnidad, tieneUnidadesPorPregunta, sinUnidadesAjenas, casarUnidades, unidadDeTexto,
-  resolverExamen, elQueCuenta, esDeEsteExamen,
+  resolverExamen, elQueCuenta, esDeEsteExamen, notasDePruebaParaAnotar,
 } from '../frontend/src/db/prueba'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -458,6 +458,36 @@ console.log('\nLa marca de IA de un examen (AI Act, art. 50.2)')
   ok(pruebaDeJson(pruebaAJson(marcado), 't').prueba.generada_ia === true, 'y viaja en el JSON exportado')
   ok(!('generada_ia' in normalizarPrueba(PRUEBA_EJEMPLO)), 'un examen hecho a mano no la lleva')
   ok(!('generada_ia' in normalizarPrueba({ ...PRUEBA_EJEMPLO, generada_ia: 'si' as any })), 'solo vale true, no cualquier cosa')
+}
+
+console.log('\nLa nota del examen entero, para las correcciones ya hechas')
+{
+  // p1 es de CE1, p2 de CE2 y p3 «de todos»: cuenta en los dos criterios.
+  const d = normalizarPrueba({ titulo: 'T', tipo: 'puntos', reparto: 'criterios', preguntas: [
+    { id: 'p1', enunciado: '', max: 4, criterio_id: 'CE1' }, { id: 'p2', enunciado: '', max: 4, criterio_id: 'CE2' },
+    { id: 'p3', enunciado: '', max: 2 } ] })
+  const respuestas = { p1: 4, p2: 2, p3: 1 }
+  const r = notaDePrueba(d, respuestas, ['CE1', 'CE2'])
+  ok(r.nota === 7 && r.porCriterio.CE1 === 8.33 && r.porCriterio.CE2 === 5, 'el examen da 7; a CE1, 8,33 y a CE2, 5', JSON.stringify(r.porCriterio))
+  const j = (m: Map<string, number>) => JSON.stringify([...m])
+  const todas = notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }, { criterio_id: 'CE2', valor: 5 }], ['CE1', 'CE2'])
+  ok(j(todas) === '[["CE1",7],["CE2",7]]', 'las dos casillas reciben la nota del examen entero', j(todas))
+  const tocada = notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }, { criterio_id: 'CE2', valor: 6 }], ['CE1', 'CE2'])
+  ok(j(tocada) === '[["CE1",7]]', 'una casilla cuya nota no es la que da el examen se deja como está', j(tocada))
+  const sinProgramar = notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }], [])
+  ok(j(sinProgramar) === '[["CE1",7]]', 'vale aunque la programación ya no asigne ese criterio: la nota está puesta', j(sinProgramar))
+  ok(notasDePruebaParaAnotar(d, 1, {}, [{ criterio_id: 'CE1', valor: 8.33 }], ['CE1']).size === 0, 'sin respuestas no hay nota de examen que anotar')
+  ok(notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: null }], ['CE1']).size === 0, 'ni en una casilla sin nota')
+  // El examen cambió después de corregir (p1 pasa a valer 8) y no se recalculó.
+  const cambiado = normalizarPrueba({ ...d, preguntas: d.preguntas.map(q => q.id === 'p1' ? { ...q, max: 8 } : q) })
+  ok(notasDePruebaParaAnotar(cambiado, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }, { criterio_id: 'CE2', valor: 5 }], ['CE1', 'CE2']).has('CE1') === false,
+    'si el examen cambió sin recalcular, la nota ya no es la suya y no se anota')
+  // Con preguntas por unidad, cada unidad anota la nota de SUS preguntas.
+  const porUnidad = normalizarPrueba({ titulo: 'T', tipo: 'puntos', reparto: 'unica', unidades_vinculadas: [2], preguntas: [
+    { id: 'p1', enunciado: '', max: 5, unidad_id: 1 }, { id: 'p2', enunciado: '', max: 5, unidad_id: 2 } ] })
+  const ud1 = notasDePruebaParaAnotar(porUnidad, 1, { p1: 5, p2: 2 }, [{ criterio_id: 'CE1', valor: 10 }], ['CE1'])
+  const ud2 = notasDePruebaParaAnotar(porUnidad, 2, { p1: 5, p2: 2 }, [{ criterio_id: 'CE1', valor: 4 }], ['CE1'])
+  ok(ud1.get('CE1') === 10 && ud2.get('CE1') === 4, 'la UD1 anota 10 y la UD2 anota 4 con el mismo examen', `${ud1.get('CE1')} · ${ud2.get('CE1')}`)
 }
 
 console.log(`\n${fallos === 0 ? '✅ TODO CORRECTO' : `❌ ${fallos} FALLO(S)`}\n`)

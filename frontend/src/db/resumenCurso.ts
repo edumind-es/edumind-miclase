@@ -11,6 +11,7 @@
  * aquí no se suma nada nuevo, solo se promedia entre los criterios que cubre.
  */
 import type { MatrizEvaluacion } from './queries'
+import { notaParaInstrumento } from './calculo'
 
 export const TRIMESTRES_CURSO = [1, 2, 3]
 
@@ -104,7 +105,9 @@ export function mediaEnCriterios(
   if (m) {
     for (const cr of criterios) {
       const c = m.calificaciones[`${alumnoId}:${cr.id}:${instrumentoId}:${trimestre}`]
-      if (c?.valor != null) { suma += c.valor; conNota++ }
+      // Como en el área: un examen entra con su propia nota (`notaParaInstrumento`).
+      const n = c ? notaParaInstrumento(c) : null
+      if (n != null) { suma += n; conNota++ }
     }
   }
   return { valor: conNota ? Math.round((suma / conNota) * 10) / 10 : null, conNota, total: criterios.length }

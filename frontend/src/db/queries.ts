@@ -4,6 +4,7 @@ import { nuevoId, sello } from './ids'
 import { LIMITE_EVIDENCIA, LIMITE_EVIDENCIA_SINC, enMB } from './limites'
 import {
   aplicaEnTrimestre, trimestreDeFecha, fundirHijosEnFamilias, fundirUnidades, porcentajesEnFamilia,
+  notaDePruebaDe, notaParaInstrumento, paraLaNotaDelInstrumento,
   calcularNotaArea, normalizarReglaArea, normalizarReglaFinal, pesosCriterioDeUnidades, pesosVinculoDeUnidades, pesosDeUnidades, type NotaArea, type PesosUnidad,
 } from './calculo'
 import { colorDeInstrumento } from '../ia/instrumentosConfig'
@@ -13,7 +14,7 @@ import { criteriosVinculados } from './vinculos'
 import { criteriosDe, derivarNotas, ordenarRegistros, type NotaDerivada, nivelDeNota } from './diario'
 import type { ExamenDeArea } from './analisisAlumno'
 import { tieneDatos as tieneDatosDeActividad, type ActividadDeUnidad } from './informeActividad'
-import { normalizarPrueba, notaDePrueba, unidadesDelExamen, pruebaDeUnidad, sinUnidadesAjenas, resolverExamen, elQueCuenta, esDeEsteExamen, type ViaExamen, type PruebaDef, type ResultadoPrueba, tieneClave } from './prueba'
+import { normalizarPrueba, notaDePrueba, notasDePruebaParaAnotar, unidadesDelExamen, pruebaDeUnidad, sinUnidadesAjenas, resolverExamen, elQueCuenta, esDeEsteExamen, type ViaExamen, type PruebaDef, type ResultadoPrueba, tieneClave } from './prueba'
 import type { RespuestasAlumno } from './informePrueba'
 import type {
   Grupo, Alumno, Asignatura, Instrumento,
@@ -75,6 +76,13 @@ export type CalItem = {
    * darlo, unas marcas nuevas se guardan como de rúbrica (sin examen).
    */
   prueba_id?: number | null
+  /**
+   * La nota del examen entero con el que se pone esta (`Calificacion.nota_prueba`;
+   * aquí solo la cifra: `saveCalificaciones` la guarda junto al `valor`).
+   * `undefined` = decide `saveCalificaciones`: se conserva si ni la nota ni
+   * las marcas cambian, y se quita si cambian.
+   */
+  nota_prueba?: number | null
   /** Nota fantasma (ver `Calificacion.valor_anterior`). `undefined` = no tocarla. */
   valor_anterior?: number | null
   anterior_motivo?: string | null
@@ -137,6 +145,11 @@ function nuevo<T extends object>(data: T): T & { id: number; updated_at: string;
 /** Campos que lleva toda modificación. */
 function tocado<T extends object>(data: T): T & { updated_at: string } {
   return { ...data, updated_at: sello() }
+}
+
+/** La nota del examen tal como se guarda: junto al valor de la casilla (ver `Calificacion.nota_prueba`). */
+function anotarNotaDePrueba(nota: number | null | undefined, valor: number | null | undefined): Calificacion['nota_prueba'] {
+  return nota != null && valor != null ? { nota, valor } : null
 }
 
 // Caracteres sin ambigüedad visual (sin 0/O ni 1/I/L)
@@ -1183,6 +1196,7 @@ export type Vaciado = {
     valor: number | null
     niveles_rubrica: Record<string, number> | null
     prueba_id?: number | null
+    nota_prueba?: Calificacion['nota_prueba']
     origen: 'diario' | null
     valor_anterior: number | null
     anterior_motivo: string | null
@@ -1217,12 +1231,13 @@ export async function vaciarColumna(instrumento_id: number, unidad_id: number, t
       if (sinNada) continue
       vaciado.calificaciones.push({
         id: c.id!, valor: c.valor ?? null, niveles_rubrica: c.niveles_rubrica ?? null, prueba_id: c.prueba_id ?? null, origen: c.origen ?? null,
-        valor_anterior: c.valor_anterior ?? null, anterior_motivo: c.anterior_motivo ?? null,
+        nota_prueba: c.nota_prueba ?? null, valor_anterior: c.valor_anterior ?? null, anterior_motivo: c.anterior_motivo ?? null,
       })
       await db.calificaciones.update(c.id!, tocado({
         valor: null,
         niveles_rubrica: null,
         prueba_id: null,
+        nota_prueba: null,
         origen: null,
         // Sin nota que guardar, el fantasma que hubiera se queda.
         ...(c.valor != null ? { valor_anterior: c.valor, anterior_motivo: MOTIVO_COLUMNA_VACIADA } : {}),
@@ -1241,7 +1256,7 @@ export async function deshacerVaciado(v: Vaciado): Promise<void> {
   await db.transaction('rw', [db.calificaciones, db.diario], async () => {
     for (const c of v.calificaciones) {
       await db.calificaciones.update(c.id, tocado({
-        valor: c.valor, niveles_rubrica: c.niveles_rubrica, prueba_id: c.prueba_id ?? null, origen: c.origen,
+        valor: c.valor, niveles_rubrica: c.niveles_rubrica, prueba_id: c.prueba_id ?? null, nota_prueba: c.nota_prueba ?? null, origen: c.origen,
         valor_anterior: c.valor_anterior, anterior_motivo: c.anterior_motivo, deleted_at: null,
       }))
     }
@@ -1839,6 +1854,7 @@ export async function copiarNotasACriterios(p: {
         asignatura: src.asignatura, curso: src.curso, etapa: src.etapa, comunidad: src.comunidad,
         trimestre: p.trimestre, valor: src.valor, observacion: src.observacion ?? null,
         unidad_id: p.unidad_id, niveles_rubrica: src.niveles_rubrica ?? null, prueba_id: src.prueba_id ?? null,
+        nota_prueba: notaDePruebaDe(src),
       })
       copiadas++
     }
@@ -1879,6 +1895,7 @@ export async function copiarNotaAlEquipo(p: {
         asignatura: src.asignatura, curso: src.curso, etapa: src.etapa, comunidad: src.comunidad,
         trimestre: p.trimestre, valor: src.valor, observacion: ya?.observacion ?? null,
         unidad_id: p.unidad_id, niveles_rubrica: src.niveles_rubrica ?? null, prueba_id: src.prueba_id ?? null,
+        nota_prueba: notaDePruebaDe(src),
       })
       total.copiadas++
     }
@@ -1955,6 +1972,11 @@ export async function saveCalificaciones(
           prueba_id: item.prueba_id !== undefined
             ? item.prueba_id
             : item.niveles_rubrica !== undefined ? null : existing.prueba_id ?? null,
+          // La nota del examen entero va con la corrección: unas marcas nuevas
+          // o una nota distinta puesta de otra forma la dejan sin ella.
+          nota_prueba: item.nota_prueba !== undefined
+            ? anotarNotaDePrueba(item.nota_prueba, item.valor)
+            : item.niveles_rubrica !== undefined || item.valor !== existing.valor ? null : existing.nota_prueba ?? null,
           ...(item.valor_anterior !== undefined
             ? { valor_anterior: item.valor_anterior, anterior_motivo: item.anterior_motivo ?? null }
             : {}),
@@ -1968,7 +1990,7 @@ export async function saveCalificaciones(
           deleted_at: null,
         }))
       } else {
-        await db.calificaciones.add(nuevo({ ...item, fecha: now() }))
+        await db.calificaciones.add(nuevo({ ...item, nota_prueba: anotarNotaDePrueba(item.nota_prueba, item.valor), fecha: now() }))
       }
     }
   })
@@ -2786,7 +2808,7 @@ export async function guardarExamenDeAlumno(p: {
     const deOtro = previa?.valor != null && previa.prueba_id != null && previa.prueba_id !== prueba_id && previa.valor !== r.porCriterio[c]
     propios.push({
       alumno_id: p.alumno_id, instrumento_id: p.instrumento_id, criterio_id: c, ...p.area,
-      trimestre: p.trimestre, valor: r.porCriterio[c], unidad_id: p.unidad_id, niveles_rubrica: p.respuestas, prueba_id,
+      trimestre: p.trimestre, valor: r.porCriterio[c], unidad_id: p.unidad_id, niveles_rubrica: p.respuestas, prueba_id, nota_prueba: r.nota,
       ...(deOtro ? { valor_anterior: previa!.valor, anterior_motivo: MOTIVO_SUSTITUIDA_POR_OTRO_EXAMEN } : {}),
       ...(p.observacion?.criterio_id === c ? { observacion: p.observacion.texto } : {}),
     })
@@ -2824,7 +2846,7 @@ export async function guardarExamenDeAlumno(p: {
       const cambia = previa?.valor != null && previa.valor !== ru.porCriterio[c]
       items.push({
         alumno_id: p.alumno_id, instrumento_id: p.instrumento_id, criterio_id: c, ...p.area,
-        trimestre: p.trimestre, valor: ru.porCriterio[c], unidad_id: u, niveles_rubrica: p.respuestas, prueba_id,
+        trimestre: p.trimestre, valor: ru.porCriterio[c], unidad_id: u, niveles_rubrica: p.respuestas, prueba_id, nota_prueba: ru.nota,
         ...(cambia ? { valor_anterior: previa!.valor, anterior_motivo: MOTIVO_SUSTITUIDA_POR_EXAMEN_VINCULADO } : {}),
       })
     }
@@ -3058,7 +3080,7 @@ export async function recalcularNotasDeExamen(
       const cambia = previa?.valor != null && previa.valor !== valor
       if (cambia) fantasmas++
       items.push({
-        ...comun, criterio_id: c, valor, niveles_rubrica: respuestas, prueba_id,
+        ...comun, criterio_id: c, valor, niveles_rubrica: respuestas, prueba_id, nota_prueba: r.nota,
         ...(cambia ? { valor_anterior: previa!.valor, anterior_motivo: motivo } : {}),
       })
     }
@@ -3081,6 +3103,7 @@ export async function recuperarNotaAnterior(calificacion_id: number): Promise<vo
     anterior_motivo: c.valor != null ? 'Nota sustituida al recuperar la anterior' : null,
     // Recuperar la nota manual es volver a mano.
     origen: null,
+    nota_prueba: null,
   }))
 }
 
@@ -3829,10 +3852,69 @@ export async function asignarUnidadesPendientes(): Promise<ResumenMigracion> {
   return resumen
 }
 
+/**
+ * Anota en cada corrección de examen ya hecha la nota del examen entero
+ * (`Calificacion.nota_prueba`), que es con la que el examen cuenta para su
+ * instrumento. Las correcciones nuevas ya la traen (`guardarExamenDeAlumno`);
+ * esto es para las de antes y para las que llegan de un aparato sin
+ * actualizar. Se pasa al abrir la app y tras cada sincronización.
+ *
+ * Tres reglas que no hay que romper:
+ *  - **No toca ninguna nota.** Solo añade el campo, y solo donde la nota de
+ *    la casilla es la que el examen de su sitio da con esas respuestas
+ *    (`notasDePruebaParaAnotar`). Lo que no encaja se deja como está.
+ *  - **Solo escribe si cambia**: es determinista y cada aparato la repite.
+ *  - **No sella la fila** (`updated_at` no cambia). Es un dato derivado que
+ *    cada aparato calcula igual; sellarlo haría pasar la fila por más
+ *    reciente que una nota puesta después en otro aparato y aún sin
+ *    sincronizar, y sin base común ganaría la vieja.
+ *
+ * Devuelve cuántas casillas ha anotado.
+ */
+export async function anotarNotasDePrueba(): Promise<number> {
+  const conRespuestas = sinDuplicados(vivos(await db.calificaciones
+    .filter(c => c.valor != null && !!c.niveles_rubrica && Object.keys(c.niveles_rubrica).length > 0).toArray()))
+  if (!conRespuestas.length) return 0
+  const porInstrumento = new Map<number, Calificacion[]>()
+  for (const c of conRespuestas) porInstrumento.set(c.instrumento_id, [...(porInstrumento.get(c.instrumento_id) ?? []), c])
+  let anotadas = 0
+  for (const [instrumento_id, cals] of porInstrumento) {
+    const pruebas = await getPruebasDeInstrumento(instrumento_id)
+    if (!pruebas.length) continue
+    const programados = vivos(await db.criterio_instrumentos.where('instrumento_id').equals(instrumento_id).toArray())
+    // Una corrección: un alumno, un trimestre, una unidad y unas respuestas.
+    const grupos = new Map<string, Calificacion[]>()
+    for (const c of cals) {
+      const k = `${c.alumno_id}:${c.trimestre}:${c.unidad_id}:${JSON.stringify(Object.entries(c.niveles_rubrica!).sort(([a], [b]) => a.localeCompare(b)))}`
+      grupos.set(k, [...(grupos.get(k) ?? []), c])
+    }
+    for (const grupo of grupos.values()) {
+      const { unidad_id, niveles_rubrica: respuestas } = grupo[0]
+      const examen = resolverExamen(pruebas, unidad_id)?.prueba
+      if (!examen) continue
+      // Lo anotado con otro examen, o con una rúbrica, no es de este.
+      const suyas = grupo.filter(c => esDeEsteExamen(c, examen.id)
+        && Object.keys(c.niveles_rubrica!).some(k => examen.def.preguntas.some(q => q.id === k)))
+      if (!suyas.length) continue
+      const destinos = programados.filter(f => f.unidad_id === unidad_id).map(f => f.criterio_id)
+      const notas = notasDePruebaParaAnotar(examen.def, unidad_id, respuestas, suyas, destinos)
+      for (const c of suyas) {
+        const nota = notas.get(c.criterio_id)
+        if (nota == null || c.id == null || notaDePruebaDe(c) === nota) continue
+        await db.calificaciones.update(c.id, { nota_prueba: anotarNotaDePrueba(nota, c.valor) })
+        anotadas++
+      }
+    }
+  }
+  return anotadas
+}
+
 // Lo que llega de otro aparato puede traer registros del diario o cambiar la
 // regla de un instrumento: se vuelve a derivar aquí, no en ninguna pantalla.
-// Antes, lo que venga sin unidad recibe la suya.
-alAplicarCambios(async () => { await asignarUnidadesPendientes(); await reconciliarDiario() })
+// Antes, lo que venga sin unidad recibe la suya. Y al final, cuando cada
+// casilla ya es la que cuenta, las correcciones de examen que lleguen sin la
+// nota de su examen la reciben.
+alAplicarCambios(async () => { await asignarUnidadesPendientes(); await reconciliarDiario(); await anotarNotasDePrueba() })
 
 // ─── MATRIZ DE EVALUACIÓN ─────────────────────────────────────────────────────
 
@@ -4065,22 +4147,43 @@ export async function getMatrizEvaluacion(
     ? sinDuplicados(vivos(await db.calificaciones.where('instrumento_id').anyOf(instrIds)
         .filter(c => c.trimestre === trimestre && (unidad_id == null || c.unidad_id === unidad_id)).toArray()))
     : []
-  const cals = unidad_id == null ? fundirUnidades(crudas, await pesosUnidadDeArea(asignatura_id)) : crudas
-  // Las notas de los hijos se funden en la de su familia, con la misma
-  // función que el cálculo del área: la casilla enseña el mismo número que el
-  // boletín. Las de los hijos siguen disponibles por su propia clave.
-  const calificaciones: Record<string, Calificacion> = {}
-  for (const c of cals) {
-    calificaciones[`${c.alumno_id}:${c.criterio_id}:${c.instrumento_id}:${c.trimestre}`] = c
+  const pesosU = unidad_id == null ? await pesosUnidadDeArea(asignatura_id) : undefined
+  const claveDe = (c: Calificacion) => `${c.alumno_id}:${c.criterio_id}:${c.instrumento_id}:${c.trimestre}`
+  /**
+   * De las casillas crudas a lo que pinta la matriz. Las notas de los hijos
+   * se funden en la de su familia, con la misma función que el cálculo del
+   * área: la casilla enseña el mismo número que el boletín. Las de los hijos
+   * siguen disponibles por su propia clave. Las recuperaciones se aplican
+   * solo a lo que resume el instrumento: cada actividad sigue enseñando en
+   * su columna la nota que se le puso.
+   */
+  const montar = (lista: Calificacion[]) => {
+    const fundidas = unidad_id == null ? fundirUnidades(lista, pesosU) : lista
+    const mapa: Record<string, Calificacion> = {}
+    for (const c of fundidas) mapa[claveDe(c)] = c
+    const aplicadas = recuperacionesAplicadas(lista, instrumentos)
+    const recuperadas = aplicadas.length ? aplicarRecuperaciones(lista, instrumentos) : lista
+    const paraFundir = !aplicadas.length ? fundidas
+      : unidad_id == null ? fundirUnidades(recuperadas, pesosU) : recuperadas
+    for (const c of fundirHijosEnFamilias(paraFundir, instrumentos)) {
+      if (c.virtual) mapa[claveDe(c)] = c
+    }
+    return { fundidas, mapa, aplicadas }
   }
-  // Las recuperaciones se aplican solo a lo que resume el instrumento: cada
-  // actividad sigue enseñando en su columna la nota que se le puso.
-  const aplicadas = recuperacionesAplicadas(crudas, instrumentos)
-  const recuperadas = aplicadas.length ? aplicarRecuperaciones(crudas, instrumentos) : crudas
-  const paraFundir = !aplicadas.length ? cals
-    : unidad_id == null ? fundirUnidades(recuperadas, await pesosUnidadDeArea(asignatura_id)) : recuperadas
-  for (const c of fundirHijosEnFamilias(paraFundir, instrumentos)) {
-    if (c.virtual) calificaciones[`${c.alumno_id}:${c.criterio_id}:${c.instrumento_id}:${c.trimestre}`] = c
+  const { fundidas: cals, mapa: calificaciones, aplicadas } = montar(crudas)
+  // Un examen cuenta para su instrumento con su propia nota. En una casilla
+  // cruda ya va anotada (`nota_prueba`); en las fundidas —varias unidades,
+  // una familia con varias actividades— se funde aparte, por el mismo
+  // camino, y se anota aquí para que la columna del instrumento
+  // (`notaParaInstrumento`) enseñe lo mismo que pondera el área.
+  const deExamen = paraLaNotaDelInstrumento(crudas)
+  if (deExamen) {
+    const paraInstrumento = montar(deExamen).mapa
+    for (const [k, c] of Object.entries(calificaciones)) {
+      const n = paraInstrumento[k]?.valor
+      if (c.valor == null || n == null || notaParaInstrumento(c) === n) continue
+      calificaciones[k] = { ...c, nota_prueba: { nota: n, valor: c.valor } }
+    }
   }
 
   const evidencias = await getEvidenciasPorCriterio(alumnos.map(a => a.id!))

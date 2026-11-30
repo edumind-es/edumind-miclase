@@ -9,7 +9,7 @@ import './emoji-lamina.css'
 import PuertaMigracion from './components/PuertaMigracion'
 import BarreraErrores from './components/BarreraErrores'
 import { asegurarContador } from './db/ids'
-import { maxIdLocal } from './db/queries'
+import { maxIdLocal, anotarNotasDePrueba } from './db/queries'
 import { instalarFoco } from './utils/foco'
 import { instalarVelo } from './utils/velo'
 import { prepararIdioma } from './i18n'
@@ -38,11 +38,15 @@ navigator.storage?.persist?.().catch(() => {})
 // la deje abrir: abrirla antes dispararía el upgrade sin copia previa.
 const recolocarIds = () => { maxIdLocal().then(asegurarContador).catch(() => {}) }
 
+// Las correcciones de examen anteriores a que la casilla guardase la nota de
+// su examen la reciben al abrir (`anotarNotasDePrueba`): no toca ninguna nota.
+const alAbrirLaBase = () => { recolocarIds(); anotarNotasDePrueba().catch(() => {}) }
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BarreraErrores>
       <BrowserRouter>
-        <PuertaMigracion alAbrir={recolocarIds}>
+        <PuertaMigracion alAbrir={alAbrirLaBase}>
           <App />
         </PuertaMigracion>
       </BrowserRouter>
