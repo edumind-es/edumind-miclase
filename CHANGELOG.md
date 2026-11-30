@@ -13,6 +13,13 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Arreglado
+- **El panel de la casilla enseña la nota del examen, no la de un criterio**:
+  con un examen que reparte por criterios, el recuadro grande daba la nota
+  del criterio abierto (un 9,87) junto al nombre del examen (que tenía un
+  9,07). Ahora da la del examen y dice aparte lo que cuenta en ese criterio.
+  No cambia ninguna nota guardada.
+
 ## [2.1.0] — 2026-11-27
 
 ### Añadido
