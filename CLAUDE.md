@@ -65,7 +65,8 @@ edumind_miclase/
   instrumento → nota de criterio; después la nota del área según
   `Asignatura.regla_area` (sin índice; `REGLAS_AREA`, `normalizarReglaArea`):
   **por instrumento** (por defecto: cada familia vale la media de sus
-  criterios con nota y el área pondera las familias por su peso, el 80/20 de
+  criterios con nota —un examen entra con su propia nota, ver más abajo— y
+  el área pondera las familias por su peso, el 80/20 de
   PROENS; `NotaArea.instrumentos` lo desglosa) o **por criterio** (media de
   los criterios por su peso, con el instrumento pesando solo dentro de cada
   criterio). Luego pesos de trimestre → nota final. La regla se elige en la
@@ -612,9 +613,48 @@ edumind_miclase/
   9,87» o «no pone nota») y solo si es distinta. Sin respuestas anotadas, el
   recuadro sigue siendo la nota del criterio (`data-nota-de="criterio"`).
   Solo pinta: lo guardado y lo que cuenta no cambian. Luis leyó el 9,87 de
-  CE1.1 como la nota de un examen con 9,07 (nov 2026). **Sin decidir**: con
-  reparto por criterios y una pregunta «de todos» que vale el 60 %, lo que
-  cuenta para el área es la media de los criterios (9,53), no la del examen.
+  CE1.1 como la nota de un examen con 9,07 (nov 2026).
+- **Un examen cuenta para su instrumento con su propia nota; para el
+  criterio, con la del criterio** (decisión de Luis, 30/11/2026: «es
+  diferente el cómputo como prueba para la asignatura que para las
+  competencias»). Con reparto por criterios las preguntas «de todos» cuentan
+  en cada criterio, y un examen de 9,07 daba 9,87 · 9,48 · 9,23: el área
+  tomaba la media de esos (9,53). Cada casilla de una corrección guarda
+  además `Calificacion.nota_prueba` = `{ nota, valor }` (sin índice ni
+  esquema): la nota del examen en esa unidad (`pruebaDeUnidad`) y el `valor`
+  junto al que se anotó. **Solo vale mientras la casilla siga con ese valor**
+  (`notaDePruebaDe`, `calculo.ts`): una nota cambiada a mano, o por un
+  aparato sin actualizar que no conoce el campo, la deja sin efecto sin que
+  nadie la borre. La escriben `guardarExamenDeAlumno` y
+  `recalcularNotasDeExamen` por `saveCalificaciones` (`CalItem.nota_prueba`,
+  solo la cifra), que la quita si llegan marcas nuevas o cambia la nota; va
+  con la corrección en vaciar/deshacer, copiar nota y recuperar de copia.
+  `notaParaInstrumento(c)` es lo que la casilla cuenta para su instrumento.
+  El cálculo no tiene una segunda regla: `paraLaNotaDelInstrumento` devuelve
+  las casillas con esa nota en `valor` y pasan por la MISMA tubería
+  (`aplicarRecuperaciones` → `fundirUnidades` → `fundirHijosEnFamilias`); de
+  esa segunda pasada sale SOLO `NotaArea.instrumentos` (con `con_examen` por
+  trimestre) y lo que pondera la regla «por instrumento». Criterios,
+  aportaciones, regla «por criterio» y `competenciasClave.ts` leen `valor`,
+  como siempre; sin ninguna nota de examen no hay segunda pasada. Las
+  fusiones no arrastran `nota_prueba` (la ponen a null):
+  `getMatrizEvaluacion` hace las dos pasadas y la anota en las casillas
+  fundidas, y `resumenCelda` (columna del instrumento, `[data-con-examen]`) y
+  `mediaEnCriterios` («Todo el curso») leen `notaParaInstrumento`.
+  `ExplicacionNota` lo dice (`[data-explicacion-con-examen]`,
+  `[data-explicacion-nota-examen]`, `[data-explicacion-examen-entero]`). Las
+  correcciones anteriores, y las de un aparato sin actualizar, la reciben con
+  `anotarNotasDePrueba` (al abrir, `main.tsx`, y tras cada sync): solo donde
+  la nota de la casilla ES la que el examen de su sitio da con esas
+  respuestas (`notasDePruebaParaAnotar`, puro); si el examen cambió sin
+  recalcular o la nota se tocó, no anota nada y esa casilla cuenta con la
+  del criterio. **Esa pasada no sella la fila** (`updated_at` intacto): es
+  un dato derivado que cada aparato calcula igual, y sellarlo haría pasar la
+  fila por más reciente que una nota puesta después en otro aparato (sin
+  base común ganaría la vieja). `nota_prueba` no está en `CAMPOS_DE_NOTA` de
+  `sync.ts` a propósito: una fila retirada no debe revivir por llevarla.
+  **Un aparato sin actualizar calcula el área con la media de los
+  criterios**: hay que actualizar todos.
 - **Un examen se mueve, no se duplica, y mover no mueve notas.** `PruebaEditor`
   lleva siempre el destino a la vista (`[data-destino-examen]`: selectores
   «Instrumento del examen» y «Unidad del examen», con «Todas las unidades» como

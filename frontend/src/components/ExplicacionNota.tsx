@@ -23,7 +23,7 @@ import {
   type RecuperacionAplicada,
 } from '@/db/recuperacion'
 import {
-  calcularNotaArea, calificativo, fundirHijosEnFamilias, fundirUnidades, parsearPesosTrimestres,
+  calcularNotaArea, calificativo, fundirHijosEnFamilias, fundirUnidades, parsearPesosTrimestres, notaDePruebaDe,
   pesosCriterioDeUnidades, pesosVinculoDeUnidades, porcentajesEnFamilia, type NotaArea,
   normalizarReglaArea, normalizarReglaFinal, REGLAS_AREA, REGLAS_FINAL, pesosDeUnidades,
 } from '@/db/calculo'
@@ -178,6 +178,16 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
     return `${porcentajesEnFamilia(hermanos.map(h => h.peso))[hermanos.findIndex(h => h.id === ins.id)]} % de ${fam.nombre}`
   }
 
+  /** La nota del examen entero, si la casilla la lleva y no es la del criterio. */
+  const examenDe = (c: Calificacion): number | null => {
+    const n = notaDePruebaDe(c)
+    return n != null && n !== c.valor ? n : null
+  }
+  /** ¿Algún examen cuenta con su propia nota en lo que se explica de este instrumento? */
+  const hayExamenCon = (id: number) => (cals ?? []).some(c =>
+    (c.instrumento_id === id || familiaDe(c.instrumento_id) === id)
+    && (trimestre == null || c.trimestre === trimestre) && examenDe(c) != null)
+
   const filaCruda = (c: Calificacion) => {
     const unidad = nombreUnidad(c.unidad_id)
     return (
@@ -187,6 +197,11 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
           {unidad ? <>anotada en <b>{unidad}</b></> : 'sin unidad anotada'}
           <span className="suave"> · {origenDe(c)}{c.fecha ? ` · ${c.fecha.slice(0, 10)}` : ''}
             {c.valor_anterior != null ? ` · antes ${c.valor_anterior} (no cuenta)` : ''}</span>
+          {examenDe(c) != null && (
+            <span data-explicacion-nota-examen className="suave" style={{ display: 'block' }}>
+              Es lo que el examen da a este criterio. El examen entero: <b>{examenDe(c)}</b>, que es lo que cuenta para su instrumento.
+            </span>
+          )}
         </span>
       </li>
     )
@@ -347,7 +362,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
           }}>{r1(nota.trimestres[t]) ?? '—'}</span>
           <div style={{ fontSize: 12.5 }}><strong style={{ color: 'var(--azul-900)' }}>{asig.nombre_display}</strong> · {ordinal(t)}
             <div style={{ color: 'var(--gris-600)', fontSize: 12 }}>{porInstrumento
-              ? 'media de los instrumentos con nota, ponderada por su peso; cada instrumento, la media de sus criterios'
+              ? `media de los instrumentos con nota, ponderada por su peso; cada instrumento, la media de sus criterios${filasInstr(t).some(i => i.con_examen?.[t]) ? ' (un examen entra con su propia nota)' : ''}`
               : 'media de los criterios con nota, ponderada por su peso'}</div></div>
         </div>
         {filas(t).length === 0
@@ -357,7 +372,8 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
               {filasInstr(t).map(i => (
                 <li key={i.instrumento_id} data-explicacion-instrumento-area className="explicacion-fila">
                   <strong style={{ color: calificativo(i.trimestres[t]).color }}>{r1(i.trimestres[t])}</strong>
-                  <span><b>{i.nombre}</b><span className="suave"> · {pct(i, t)} % · media de {i.criterios[t]} {i.criterios[t] === 1 ? 'criterio' : 'criterios'}</span></span>
+                  <span><b>{i.nombre}</b><span className="suave"> · {pct(i, t)} % · media de {i.criterios[t]} {i.criterios[t] === 1 ? 'criterio' : 'criterios'}</span>
+                    {i.con_examen?.[t] && <span data-explicacion-con-examen className="suave"> · el examen cuenta con su nota, no con la de cada criterio</span>}</span>
                 </li>
               ))}
             </ul>
@@ -439,6 +455,12 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
               <p style={{ fontSize: 12.5, color: 'var(--gris-600)', margin: '0 0 12px', lineHeight: 1.5 }}>
                 La casilla es la media de lo que {alumno.nombre} tiene con <strong>{instrumento.nombre}</strong> en los
                 {' '}{instrumento.criterios.length} criterio{instrumento.criterios.length !== 1 ? 's' : ''} que evalúa. Cada criterio, con lo suyo:
+                {hayExamenCon(instrumento.id) && (
+                  <span data-explicacion-examen-entero style={{ display: 'block', marginTop: 4 }}>
+                    Un examen cuenta en esa media con <strong>su propia nota</strong>, no con la que da a cada criterio: por eso la casilla
+                    puede no coincidir con la media de las notas de abajo, que son las de los criterios.
+                  </span>
+                )}
               </p>
               {instrumento.criterios.map(cr => bloqueCriterio(cr, false))}
             </>

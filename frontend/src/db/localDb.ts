@@ -327,6 +327,23 @@ export interface Calificacion extends Sincronizable {
    */
   prueba_id?: number | null
   /**
+   * La nota del EXAMEN entero (en esta unidad) con el que se puso la de esta
+   * casilla. Sin índice ni versión de esquema.
+   *
+   * `valor` es lo que el examen da a ESTE criterio (sus preguntas); `nota` es
+   * lo que el alumno sacó en el examen. Para el criterio y las competencias
+   * clave cuenta `valor`; para la nota del instrumento —y con ella la del
+   * área, con la regla «por instrumento»— cuenta `nota`: un examen es una
+   * prueba y entra con su nota, no con la media de sus criterios (decisión
+   * de Luis, 30/11/2026).
+   *
+   * Va con el `valor` junto al que se anotó, y solo vale mientras la casilla
+   * siga teniendo ese valor (`notaDePruebaDe` en `calculo.ts`): una nota
+   * cambiada a mano, o por un aparato sin actualizar que no conoce este
+   * campo, la deja sin efecto sin que nadie tenga que acordarse de borrarla.
+   */
+  nota_prueba?: { nota: number; valor: number } | null
+  /**
    * Nota «fantasma»: la que había en esta casilla antes de que un recálculo
    * (cambiar un examen ya corregido) la sustituyera o la dejara sin nota.
    *
