@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.1.1] — 2026-11-30
+
 ### Arreglado
 - **El panel de la casilla enseña la nota del examen, no la de un criterio**:
   con un examen que reparte por criterios, el recuadro grande daba la nota
