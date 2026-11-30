@@ -224,6 +224,13 @@ try {
   ok(Object.keys(d.notas[0]).length === 2, 'y ningún otro criterio recibe nota', Object.keys(d.notas[0]).join(', '))
   ok(d.notas[0][cA].respuestas === 4 && d.notas[0][cB].respuestas === 4, 'las respuestas quedan guardadas en los dos')
   ok(Object.keys(d.notas[1]).length === 0, 'el otro alumno no se toca')
+  // El recuadro grande es la nota del EXAMEN (6,5) y la del criterio abierto
+  // va aparte, con su nombre: Luis leyó la de un criterio como la del examen.
+  const recuadro = panel.locator('[data-nota-actual]')
+  ok(await recuadro.getAttribute('data-nota-de') === 'examen' && (await recuadro.textContent()).startsWith('6.5'),
+    'el recuadro del panel enseña la nota del examen, no la del criterio', await recuadro.textContent())
+  ok((await panel.locator('[data-nota-criterio]').textContent()) === `En ${cA} cuenta 5.`,
+    `y dice aparte lo que cuenta en ${cA}`, await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))
   await cerrarPanel()
 
   console.log('\n4. Reabrir desde otro criterio')
@@ -238,6 +245,8 @@ try {
   await abrirCelda(0, cC)
   ok(await aparece(panel.getByText(new RegExp(`no tiene ninguna pregunta de ${cC.replace('.', '\\.')}`))), `${cC} no está en el examen: lo dice`)
   ok(await aparece(examen.getByText(/4 de 4 anotadas/)), 'y aun así enseña el examen ya corregido, no uno en blanco')
+  ok((await panel.locator('[data-nota-actual]').textContent()).startsWith('5') && (await panel.locator('[data-nota-criterio]').textContent()) === `En ${cC} no pone nota.`,
+    'el recuadro da la nota del examen y dice que en ese criterio no pone nota', await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))
   await cerrarPanel()
 
   console.log('\n5. «Todo el curso» no corrige: explica de dónde sale la nota del examen')

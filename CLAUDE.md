@@ -605,6 +605,16 @@ edumind_miclase/
   montando las notas en la pantalla: se corrige desde el panel de la casilla y
   desde la evaluación rápida, y las dos tienen que repartir igual. Cambiar un
   examen ya corregido ofrece `recalcularNotasDeExamen`; no se hace sin preguntar.
+- **Con un examen corregido, el recuadro del panel es la nota del examen.**
+  `[data-nota-actual]` lleva `data-nota-de="examen"` y la nota de
+  `notaDePrueba` sobre `pruebaDeUnidad` (la misma del corrector); la del
+  criterio abierto va aparte en `[data-nota-criterio]` («En CE1.1 cuenta
+  9,87» o «no pone nota») y solo si es distinta. Sin respuestas anotadas, el
+  recuadro sigue siendo la nota del criterio (`data-nota-de="criterio"`).
+  Solo pinta: lo guardado y lo que cuenta no cambian. Luis leyó el 9,87 de
+  CE1.1 como la nota de un examen con 9,07 (nov 2026). **Sin decidir**: con
+  reparto por criterios y una pregunta «de todos» que vale el 60 %, lo que
+  cuenta para el área es la media de los criterios (9,53), no la del examen.
 - **Un examen se mueve, no se duplica, y mover no mueve notas.** `PruebaEditor`
   lleva siempre el destino a la vista (`[data-destino-examen]`: selectores
   «Instrumento del examen» y «Unidad del examen», con «Todas las unidades» como
