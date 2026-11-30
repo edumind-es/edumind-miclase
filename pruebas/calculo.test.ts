@@ -7,6 +7,7 @@ import {
   notaFinal, normalizarReglaFinal, REGLAS_FINAL,
   normalizarReglaArea, REGLAS_AREA,
   pesosDeUnidades, normalizarReglaUnidades, REGLAS_UNIDADES,
+  notaDePruebaDe, notaParaInstrumento, paraLaNotaDelInstrumento,
 } from '../frontend/src/db/calculo'
 
 let fallos = 0
@@ -528,6 +529,97 @@ console.log('\n14. Porcentajes dentro de la familia')
   ok(j(pesosAlFijarPorcentaje([1, 1, 1], 1, 50)) === '25 · 50 · 25', 'el fijado conserva su sitio', j(pesosAlFijarPorcentaje([1, 1, 1], 1, 50)))
   const r = pesosAlFijarPorcentaje([1, 1, 1], 1, 50)
   ok(j(porcentajesEnFamilia(r)) === j(r), 'lo guardado se enseña tal cual: ya son porcentajes')
+}
+
+console.log('\n15. Un examen cuenta para su instrumento con su propia nota')
+{
+  const casi = (a: number | null | undefined, b: number) => a != null && Math.abs(a - b) < 0.011
+  // La casilla de un examen: lo que da a su criterio y, anotada, la nota del examen entero.
+  const deExamen = (instrumento: number, criterio: string, valor: number, nota: number, extra: object = {}) =>
+    ({ ...cal(1, instrumento, criterio, 1, valor), unidad_id: 1, nota_prueba: { nota, valor }, ...extra })
+  const T1 = '{"1":100,"2":0,"3":0}'
+
+  // El caso de Luis (30/11/2026): examen 9,07 que reparte 9,87 · 9,48 · 9,23
+  // porque las preguntas «de todos» cuentan en cada criterio.
+  const instrs = [instr(10, 'Proba escrita', 80), instr(20, 'Táboa de indicadores', 20)]
+  const examen = [deExamen(10, 'CE1.1', 9.87, 9.07), deExamen(10, 'CE1.4', 9.48, 9.07), deExamen(10, 'CE2.1', 9.23, 9.07)]
+  const taboa = { ...cal(1, 20, 'CE1.1', 1, 8), unidad_id: 1 }
+  const r = calcularNotaArea(1, [...examen, taboa], instrs, T1)
+  const proba = r.instrumentos.find(i => i.instrumento_id === 10)!
+  ok(proba.trimestres[1] === 9.07, 'el instrumento vale la nota del examen, no la media de sus criterios', String(proba.trimestres[1]))
+  ok(proba.con_examen?.[1] === true && !proba.con_examen?.[2], 'y lo dice, en el trimestre en que pasa')
+  ok(!r.instrumentos.find(i => i.instrumento_id === 20)!.con_examen, 'un instrumento sin examen no lleva la marca')
+  // Área: 9,07 · 80 % + 8 · 20 % = 8,856
+  ok(r.trimestres[1] === 8.86, 'el área pondera la nota del examen', String(r.trimestres[1]))
+  const porId = Object.fromEntries(r.criterios.map(c => [c.criterio_id, c.trimestres[1]]))
+  // CE1.1: 9,87 · 80 % + 8 · 20 % = 9,496
+  ok(porId['CE1.1'] === 9.5 && porId['CE1.4'] === 9.48 && porId['CE2.1'] === 9.23,
+    'cada criterio sigue con la nota que el examen le da', JSON.stringify(porId))
+
+  // Lo mismo sin la nota del examen anotada: todo como antes del cambio.
+  const sinAnotar = [...examen.map(c => ({ ...c, nota_prueba: null })), taboa]
+  const antes = calcularNotaArea(1, sinAnotar, instrs, T1)
+  ok(antes.instrumentos.find(i => i.instrumento_id === 10)!.trimestres[1] === 9.53 && antes.trimestres[1] === 9.22,
+    'sin nota de examen anotada, el instrumento es la media de sus criterios, como siempre',
+    `${antes.instrumentos.find(i => i.instrumento_id === 10)!.trimestres[1]} · ${antes.trimestres[1]}`)
+  ok(!antes.instrumentos.some(i => i.con_examen), 'y nadie lleva la marca')
+  ok(JSON.stringify(antes.criterios) === JSON.stringify(r.criterios), 'los criterios son idénticos con y sin ella')
+
+  // La regla «por criterio» no mira instrumentos: no cambia.
+  const porCriterio = (cals: any[]) => calcularNotaArea(1, cals, instrs, T1, new Map(), undefined, 'ponderada', 'criterio').trimestres[1]
+  ok(porCriterio([...examen, taboa]) === porCriterio(sinAnotar), 'con la regla por criterio el área no cambia', String(porCriterio([...examen, taboa])))
+
+  // La nota anotada solo vale mientras la casilla siga teniendo su valor.
+  const aMano = { ...examen[0], valor: 5 }
+  ok(notaDePruebaDe(examen[0]) === 9.07 && notaDePruebaDe(aMano) === null && notaParaInstrumento(aMano) === 5,
+    'una nota cambiada a mano deja sin efecto la del examen que llevaba')
+  ok(notaParaInstrumento({ valor: null, nota_prueba: { nota: 9, valor: 9 } } as any) === null, 'una casilla sin nota no cuenta, lleve lo que lleve')
+  ok(notaParaInstrumento(taboa) === 8, 'una casilla sin examen cuenta con la suya')
+  const mezclado = calcularNotaArea(1, [aMano, examen[1], examen[2], taboa], instrs, T1)
+  // CE1.1 a mano (5) y los otros dos con el examen (9,07): (5 + 9,07 + 9,07) / 3
+  ok(casi(mezclado.instrumentos.find(i => i.instrumento_id === 10)!.trimestres[1], 7.71),
+    'y en el instrumento esa casilla entra con su nota, las demás con la del examen',
+    String(mezclado.instrumentos.find(i => i.instrumento_id === 10)!.trimestres[1]))
+  ok(paraLaNotaDelInstrumento(sinAnotar) === null, 'sin ninguna nota de examen no hay segunda cuenta que hacer')
+  ok(paraLaNotaDelInstrumento([{ ...taboa, nota_prueba: { nota: 8, valor: 8 } }]) === null, 'ni cuando la del examen es la misma del criterio (nota única)')
+
+  // Dos actividades en el instrumento: examen 60 %, cuaderno 40 %.
+  const familia = [instr(10, 'Proba escrita', 80), { ...instr(11, 'Examen', 60), familia_id: 10 }, { ...instr(12, 'Cuaderno', 40), familia_id: 10 }]
+  const dos = calcularNotaArea(1, [
+    deExamen(11, 'CE1.1', 9.87, 9.07), deExamen(11, 'CE1.4', 9.48, 9.07),
+    { ...cal(1, 12, 'CE1.1', 1, 6), unidad_id: 1 },
+  ], familia, T1)
+  // Criterio CE1.1: 9,87 · 0,6 + 6 · 0,4 = 8,322. Instrumento: CE1.1 = 9,07 · 0,6 + 6 · 0,4 = 7,842; CE1.4 = 9,07 → 8,456
+  ok(casi(dos.criterios.find(c => c.criterio_id === 'CE1.1')!.trimestres[1], 8.32), 'con otra actividad al lado, el criterio pondera lo que el examen le da',
+    String(dos.criterios.find(c => c.criterio_id === 'CE1.1')!.trimestres[1]))
+  ok(casi(dos.instrumentos[0].trimestres[1], 8.46) && dos.instrumentos[0].con_examen?.[1] === true,
+    'y el instrumento, la nota del examen con el peso de esa actividad', String(dos.instrumentos[0].trimestres[1]))
+
+  // El mismo examen en dos unidades del trimestre: cada una con su nota, y se funden igual.
+  const unidades = calcularNotaArea(1, [
+    deExamen(10, 'CE1.1', 10, 9), deExamen(10, 'CE1.1', 8, 7, { unidad_id: 2 }),
+  ], instrs, T1)
+  ok(unidades.criterios[0].trimestres[1] === 9 && unidades.instrumentos[0].trimestres[1] === 8,
+    'dos unidades: el criterio promedia sus notas y el instrumento las de los exámenes',
+    `${unidades.criterios[0].trimestres[1]} · ${unidades.instrumentos[0].trimestres[1]}`)
+
+  // Con una recuperación: recupera lo suyo en las dos cuentas, con la misma regla.
+  const conRecu = [instr(10, 'Proba escrita', 80), { ...instr(11, 'Examen', 1), familia_id: 10 },
+    { ...instr(13, 'Recuperación', 1), familia_id: 10, recuperacion: 'mejor' }]
+  const recu = calcularNotaArea(1, [
+    deExamen(11, 'CE1.1', 3, 4.5), deExamen(11, 'CE1.4', 6, 4.5),
+    { ...cal(1, 13, 'CE1.1', 1, 6), unidad_id: 1 },
+  ], conRecu, T1)
+  const crit = Object.fromEntries(recu.criterios.map(c => [c.criterio_id, c.trimestres[1]]))
+  ok(crit['CE1.1'] === 6 && crit['CE1.4'] === 6, 'la recuperación sube el criterio suspenso', JSON.stringify(crit))
+  // Instrumento: CE1.1 = la mejor de 4,5 y 6 = 6; CE1.4 = 4,5 → 5,25
+  ok(recu.instrumentos[0].trimestres[1] === 5.25, 'y en el instrumento mejora la nota del examen en ese criterio', String(recu.instrumentos[0].trimestres[1]))
+
+  // Las fusiones no arrastran la nota de examen de una de sus filas.
+  const fundidaU = fundirUnidades([deExamen(10, 'CE1.1', 10, 9), deExamen(10, 'CE1.1', 8, 7, { unidad_id: 2 })] as any)
+  ok(fundidaU.length === 1 && fundidaU[0].nota_prueba == null, 'la casilla fundida de dos unidades no hereda la nota de examen de una')
+  const fundidaF = fundirHijosEnFamilias([deExamen(11, 'CE1.1', 9.87, 9.07), { ...cal(1, 12, 'CE1.1', 1, 6), unidad_id: 1 }] as any, familia)
+  ok(fundidaF.length === 1 && fundidaF[0].nota_prueba == null, 'ni la del instrumento fundido la de una de sus actividades')
 }
 
 console.log(`\n${fallos === 0 ? '✅ TODO CORRECTO' : `❌ ${fallos} FALLO(S)`}\n`)

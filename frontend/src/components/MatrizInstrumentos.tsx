@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom'
 import { getInstrConfig, abreviatura } from '@/ia/instrumentosConfig'
 import { etiquetaAgregacion, miniTendencia } from '@/db/diario'
 import { faltaHerramienta } from './ElegirHerramienta'
-import { aplicaEnTrimestre } from '@/db/calculo'
+import { aplicaEnTrimestre, notaParaInstrumento } from '@/db/calculo'
 import type { CeldaInstrumento, MatrizEvaluacion } from '@/db/queries'
 import type { Alumno } from '@/db/localDb'
 import { verNeae } from '@/db/datosSensibles'
@@ -113,21 +113,25 @@ export type ResumenCelda = {
   total: number
   /** Últimos niveles del diario, si los hay. */
   diario: number[] | null
+  /** Algún examen entra en la media con su propia nota, distinta de la del criterio. */
+  conExamen: boolean
 }
 
 /** Lo que resume una casilla alumno × instrumento. Puro: se prueba sin pantalla. */
 export function resumenCelda(matriz: MatrizEvaluacion, alumnoId: number, col: ColumnaInstrumento, trimestre: number): ResumenCelda {
-  let suma = 0, conNota = 0
+  let suma = 0, conNota = 0, conExamen = false
   let diario: number[] | null = null
   for (const cr of col.criterios) {
     const c = matriz.calificaciones[`${alumnoId}:${cr.id}:${col.ins.instrumento_id}:${trimestre}`]
-    if (c?.valor != null) { suma += c.valor; conNota++ }
+    // Un examen cuenta para su instrumento con su propia nota, no con la de cada criterio.
+    const n = c ? notaParaInstrumento(c) : null
+    if (n != null) { suma += n; conNota++; if (n !== c!.valor) conExamen = true }
     const d = matriz.diario[`${alumnoId}:${cr.id}:${col.ins.instrumento_id}`]
     if (d && (!diario || d.niveles.length > diario.length)) diario = d.niveles
   }
   return {
     valor: conNota ? Math.round((suma / conNota) * 10) / 10 : null,
-    conNota, total: col.criterios.length, diario,
+    conNota, total: col.criterios.length, diario, conExamen,
   }
 }
 
@@ -522,8 +526,9 @@ export default function MatrizInstrumentos({ matriz, columnas, alumnos, trimestr
                   <td key={col.ins.instrumento_id} className="celda">
                     <button type="button" className={`celda-btn ${claseNota(r.valor)}${apagada ? ' no-cuenta' : ''}`} data-celda-instr
                       data-no-cuenta={apagada ? '' : undefined}
+                      data-con-examen={r.conExamen ? '' : undefined}
                       onClick={() => onCelda(idx, col)}
-                      title={`${al.apellidos}, ${al.nombre} · ${col.ins.nombre}\n${r.valor == null ? 'Sin calificar' : `Media: ${r.valor} (${r.conNota} de ${r.total} criterios con nota)`}${r.diario ? `\nDiario: ${r.diario.join(' · ')}` : ''}${apagada ? `\n${apagada}` : ''}`}>
+                      title={`${al.apellidos}, ${al.nombre} · ${col.ins.nombre}\n${r.valor == null ? 'Sin calificar' : `Media: ${r.valor} (${r.conNota} de ${r.total} criterios con nota${r.conExamen ? '; el examen cuenta con su nota, no con la de cada criterio' : ''})`}${r.diario ? `\nDiario: ${r.diario.join(' · ')}` : ''}${apagada ? `\n${apagada}` : ''}`}>
                       <span>{r.valor == null ? '·' : r.valor}</span>
                       {(parcial || r.diario) && (
                         <span className="celda-instr">

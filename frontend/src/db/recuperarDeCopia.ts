@@ -143,6 +143,8 @@ export async function recuperarNotasDeCopia(
           valor: c.valor ?? null,
           niveles_rubrica: c.niveles_rubrica ?? null,
           prueba_id: c.prueba_id ?? null,
+          // La nota del examen entero vuelve con la suya (si la copia la traía).
+          nota_prueba: c.nota_prueba ?? null,
           origen: c.origen ?? null,
           ...(cambia ? { valor_anterior: actual.valor, anterior_motivo: MOTIVO_RECUPERADA_DE_COPIA } : {}),
           deleted_at: null,
@@ -153,7 +155,7 @@ export async function recuperarNotasDeCopia(
       if (!e.quitarNuevas) continue
       for (const n of g.nuevas) {
         await db.calificaciones.update(n.id!, {
-          valor: null, niveles_rubrica: null, prueba_id: null, origen: null,
+          valor: null, niveles_rubrica: null, prueba_id: null, nota_prueba: null, origen: null,
           valor_anterior: n.valor, anterior_motivo: MOTIVO_NO_ESTABA_EN_COPIA,
           updated_at: sello(),
         })
