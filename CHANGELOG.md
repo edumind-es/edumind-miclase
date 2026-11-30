@@ -20,6 +20,60 @@ sitios y sella esa sección con la versión y la fecha.
   la app, y se prueba con su lanzador antes de subirla. El despliegue avisa si
   falta y `npm run test:prod` lo comprueba.
 
+## [2.2.0] — 2026-11-30
+
+### Añadido
+- **«Qué evalúo → Por unidad» deja quitar y eliminar**: cada actividad y cada
+  instrumento llevan «Quitar», que enseña lo que guardan y ofrece quitarlos
+  solo de la unidad que se mira (las notas se conservan y las demás unidades
+  no cambian) o eliminarlos del área entera, preguntando antes con cifras.
+  Hasta ahora solo se podía desde «Pesos del área».
+
+### Cambiado
+- **Un examen cuenta para su instrumento, y con él para el área, con su
+  propia nota**, no con la media de lo que reparte a sus criterios. Un examen
+  de 9,07 que daba 9,87 · 9,48 · 9,23 a sus tres criterios (las preguntas «de
+  todos» cuentan en cada uno) entraba en el área con 9,53; ahora entra con
+  9,07. La nota de cada criterio y las competencias clave no cambian, y
+  tampoco el área con la regla «por criterio».
+  - **Pueden cambiar notas de área ya calculadas**, también las del trimestre
+    en curso: unas décimas, en los exámenes que reparten por criterios.
+  - Los exámenes ya corregidos reciben la nota de su examen al abrir la app y
+    tras sincronizar, sin tocar ninguna nota. Si un examen se cambió después
+    de corregir y no se recalculó, o una nota se tocó a mano, esa casilla
+    sigue contando con la nota del criterio.
+  - La columna del examen, «Todo el curso» por instrumento y «de dónde sale
+    esta nota» enseñan y explican esa misma cuenta.
+  - **Hay que actualizar todos los aparatos**: uno sin actualizar sigue
+    calculando el área con la media de los criterios.
+
+## [2.1.1] — 2026-11-30
+
+### Arreglado
+- **El panel de la casilla enseña la nota del examen, no la de un criterio**:
+  con un examen que reparte por criterios, el recuadro grande daba la nota
+  del criterio abierto (un 9,87) junto al nombre del examen (que tenía un
+  9,07). Ahora da la del examen y dice aparte lo que cuenta en ese criterio.
+  No cambia ninguna nota guardada.
+
+## [2.1.0] — 2026-11-27
+
+### Añadido
+- **Permisos de cámara y micrófono en «Acerca de»**: dice cómo está cada uno
+  en este aparato, deja volver a pedirlo y, si el aparato lo tiene bloqueado,
+  explica dónde se cambia (la app no puede desbloquearlo por su cuenta).
+- **Prompt de repaso** en el informe de una prueba: con lo que más falló el
+  grupo, o lo que falló un alumno, monta el texto para pedir a una IA tareas
+  de repaso o refuerzo. Lleva el examen y cifras, nunca nombres.
+- En «Exámenes y pruebas», el acceso rápido a lo que queda por corregir abre
+  también el **informe** de cada prueba.
+
+### Cambiado
+- **«Exámenes y pruebas» se ordena así**: primero las áreas, después los
+  modelos y al final el acceso rápido a lo que queda por corregir.
+- La fila de la versión, al pie del menú, dice **«Configuración»** con su
+  icono, y debajo el número.
+
 ## [2.0.3] — 2026-11-26
 
 ### Arreglado

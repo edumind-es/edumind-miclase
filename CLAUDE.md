@@ -65,7 +65,8 @@ edumind_miclase/
   instrumento → nota de criterio; después la nota del área según
   `Asignatura.regla_area` (sin índice; `REGLAS_AREA`, `normalizarReglaArea`):
   **por instrumento** (por defecto: cada familia vale la media de sus
-  criterios con nota y el área pondera las familias por su peso, el 80/20 de
+  criterios con nota —un examen entra con su propia nota, ver más abajo— y
+  el área pondera las familias por su peso, el 80/20 de
   PROENS; `NotaArea.instrumentos` lo desglosa) o **por criterio** (media de
   los criterios por su peso, con el instrumento pesando solo dentro de cada
   criterio). Luego pesos de trimestre → nota final. La regla se elige en la
@@ -605,6 +606,55 @@ edumind_miclase/
   montando las notas en la pantalla: se corrige desde el panel de la casilla y
   desde la evaluación rápida, y las dos tienen que repartir igual. Cambiar un
   examen ya corregido ofrece `recalcularNotasDeExamen`; no se hace sin preguntar.
+- **Con un examen corregido, el recuadro del panel es la nota del examen.**
+  `[data-nota-actual]` lleva `data-nota-de="examen"` y la nota de
+  `notaDePrueba` sobre `pruebaDeUnidad` (la misma del corrector); la del
+  criterio abierto va aparte en `[data-nota-criterio]` («En CE1.1 cuenta
+  9,87» o «no pone nota») y solo si es distinta. Sin respuestas anotadas, el
+  recuadro sigue siendo la nota del criterio (`data-nota-de="criterio"`).
+  Solo pinta: lo guardado y lo que cuenta no cambian. Luis leyó el 9,87 de
+  CE1.1 como la nota de un examen con 9,07 (nov 2026).
+- **Un examen cuenta para su instrumento con su propia nota; para el
+  criterio, con la del criterio** (decisión de Luis, 30/11/2026: «es
+  diferente el cómputo como prueba para la asignatura que para las
+  competencias»). Con reparto por criterios las preguntas «de todos» cuentan
+  en cada criterio, y un examen de 9,07 daba 9,87 · 9,48 · 9,23: el área
+  tomaba la media de esos (9,53). Cada casilla de una corrección guarda
+  además `Calificacion.nota_prueba` = `{ nota, valor }` (sin índice ni
+  esquema): la nota del examen en esa unidad (`pruebaDeUnidad`) y el `valor`
+  junto al que se anotó. **Solo vale mientras la casilla siga con ese valor**
+  (`notaDePruebaDe`, `calculo.ts`): una nota cambiada a mano, o por un
+  aparato sin actualizar que no conoce el campo, la deja sin efecto sin que
+  nadie la borre. La escriben `guardarExamenDeAlumno` y
+  `recalcularNotasDeExamen` por `saveCalificaciones` (`CalItem.nota_prueba`,
+  solo la cifra), que la quita si llegan marcas nuevas o cambia la nota; va
+  con la corrección en vaciar/deshacer, copiar nota y recuperar de copia.
+  `notaParaInstrumento(c)` es lo que la casilla cuenta para su instrumento.
+  El cálculo no tiene una segunda regla: `paraLaNotaDelInstrumento` devuelve
+  las casillas con esa nota en `valor` y pasan por la MISMA tubería
+  (`aplicarRecuperaciones` → `fundirUnidades` → `fundirHijosEnFamilias`); de
+  esa segunda pasada sale SOLO `NotaArea.instrumentos` (con `con_examen` por
+  trimestre) y lo que pondera la regla «por instrumento». Criterios,
+  aportaciones, regla «por criterio» y `competenciasClave.ts` leen `valor`,
+  como siempre; sin ninguna nota de examen no hay segunda pasada. Las
+  fusiones no arrastran `nota_prueba` (la ponen a null):
+  `getMatrizEvaluacion` hace las dos pasadas y la anota en las casillas
+  fundidas, y `resumenCelda` (columna del instrumento, `[data-con-examen]`) y
+  `mediaEnCriterios` («Todo el curso») leen `notaParaInstrumento`.
+  `ExplicacionNota` lo dice (`[data-explicacion-con-examen]`,
+  `[data-explicacion-nota-examen]`, `[data-explicacion-examen-entero]`). Las
+  correcciones anteriores, y las de un aparato sin actualizar, la reciben con
+  `anotarNotasDePrueba` (al abrir, `main.tsx`, y tras cada sync): solo donde
+  la nota de la casilla ES la que el examen de su sitio da con esas
+  respuestas (`notasDePruebaParaAnotar`, puro); si el examen cambió sin
+  recalcular o la nota se tocó, no anota nada y esa casilla cuenta con la
+  del criterio. **Esa pasada no sella la fila** (`updated_at` intacto): es
+  un dato derivado que cada aparato calcula igual, y sellarlo haría pasar la
+  fila por más reciente que una nota puesta después en otro aparato (sin
+  base común ganaría la vieja). `nota_prueba` no está en `CAMPOS_DE_NOTA` de
+  `sync.ts` a propósito: una fila retirada no debe revivir por llevarla.
+  **Un aparato sin actualizar calcula el área con la media de los
+  criterios**: hay que actualizar todos.
 - **Un examen se mueve, no se duplica, y mover no mueve notas.** `PruebaEditor`
   lleva siempre el destino a la vista (`[data-destino-examen]`: selectores
   «Instrumento del examen» y «Unidad del examen», con «Todas las unidades» como
@@ -1069,6 +1119,16 @@ edumind_miclase/
   contestar): antes mandaba a la otra pestaña (`[data-unidad-primera-con-datos]`,
   que ya no existe) y Luis no podía añadir un segundo examen a la unidad. Los
   criterios de la unidad que nada evalúa van en `[data-unidad-sin-actividad]`.
+  **Quitar y eliminar también se hace aquí** (30/11/2026; Luis: «nos
+  olvidamos de esta función»): cada actividad lleva `[data-unidad-quitar]` y
+  cada instrumento `[data-unidad-instrumento-quitar]`, que despliegan
+  `[data-unidad-quitar-panel]` con lo que guardan (`[data-quitar-uso]`,
+  `usoDeInstrumento`) y dos salidas, cada una con su `confirmar`:
+  `[data-quitar-de-unidad]` (`retirarInstrumentoDeUnidad`: solo la unidad
+  que se mira, las notas se conservan; no se ofrece si ahí no se usa) y
+  `[data-quitar-del-area]` (`eliminarInstrumento`, con cifras y `peligro`).
+  La fila directa de un instrumento sin actividades se quita desde su
+  cabecera. No hay borrado nuevo: son las funciones de «Pesos del área».
   Las pruebas que trabajan con lo de toda el área llaman a
   `gestorEnPesosDelArea(p)` (`pruebas/lib/entorno.mjs`) antes de navegar. La
   ficha «Editar» cierra con Esc sin cerrar lo de debajo y acepta `capa`.
@@ -1743,6 +1803,24 @@ edumind_miclase/
   nada lo decía (Luis lo vio el 26/11/2026). El evento de instalar del navegador se
   recoge al importar `InstalarApp.tsx` (`useEventoInstalacion`,
   `lanzarInstalacion`), no en un componente: llega una vez, al cargar.
+- **Peticiones de Luis del 27/11/2026 (2.1.0).** (1) **Permisos del
+  aparato en «Acerca de»** (`components/PermisosAparato.tsx`,
+  `[data-permisos]`, `[data-permiso="camera"|"microphone"]` con `data-estado`
+  y `[data-permiso-pedir]`): una web NO puede desbloquear un permiso negado;
+  se dice el estado (`navigator.permissions`, «desconocido» si el navegador
+  no lo da), «Pedir permiso» abre la cámara un instante y la suelta, y con
+  bloqueo se explica dónde se cambia (`[data-permisos-como]`). Solo en el
+  marco Lámina. (2) La fila `[data-marco-version]` dice «Configuración» con
+  el icono `ajustes` y debajo la versión. (3) **Orden del hub de «Exámenes y
+  pruebas»**: áreas (`[data-examenes-hub]`), modelos (`[data-modelos]`, que
+  en el hub va en medio y fuera de él sigue al final) y el acceso rápido
+  (`[data-examenes-cola]`), que lleva además `[data-examenes-cola-informe]`
+  (apagado sin ningún corregido). (4) **Prompt de repaso**
+  (`ia/repasoPrompt.ts`, puro; `[data-repaso-abrir]` → `[data-repaso]`,
+  `[data-repaso-prompt]`, `[data-repaso-copiar]` en `InformePrueba`): del
+  grupo, las preguntas con menos del 60 % de acierto (hasta 8; si ninguna
+  baja, las tres más flojas); de un alumno, sus falladas, sin su nombre. No
+  llama a ninguna IA: se copia. Nunca lleva alumnado.
 - **Desde la 2.0.0 (25/11/2026) el aspecto por defecto es Lámina**, tras
   probarla Luis en el iPad. Manda sobre lo que las notas siguientes dicen de
   «apagado hasta la 2.0.0», «Lámina encendida» como excepción o
@@ -1999,7 +2077,7 @@ Desplegada en https://miclase.edumind.es (verificado 2026-08-24):
   - `/etc/nginx/conf.d/miclase-rate-limit.conf` — zonas `limit_req` (auth 10r/m, sync 120r/m, resto 60r/m; 429)
 - systemd: `edumind-miclase-api.service` — backend Fastify con NODE_ENV=production.
   Los secretos (`JWT_SECRET`, `AUTHENTIK_CLIENT_SECRET`) **no están en el unit**:
-  viven en `/etc/edumind-miclase-api.env` con permisos 600.
+  viven en `RUTA_SECRETOS/miclase-api.env` con permisos 600.
 - Despliegue: `./desplegar.sh` (pruebas → compila en `frontend/releases/…` →
   cambia el enlace simbólico de golpe → comprueba → vuelve atrás si falla).
   `./desplegar.sh --volver` deshace. Nunca automático.

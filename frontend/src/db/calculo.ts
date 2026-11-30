@@ -10,6 +10,8 @@
  *   nota de criterio (trimestre) = Σ(nota · peso_instrumento) / Σ(peso_instrumento)
  *   nota de área (trimestre), según `ReglaArea`:
  *     'instrumento' (por defecto) = Σ(media de criterios del instrumento · peso_instrumento) / Σ(peso_instrumento)
+ *                                   (un examen entra en esa media con SU nota, no con la de cada criterio:
+ *                                   `notaParaInstrumento`)
  *     'criterio'                  = Σ(nota_criterio · peso_criterio) / Σ(peso_criterio)
  *   nota de área (final)         = Σ(nota_trimestre · peso_trimestre) / Σ(peso_trimestre)
  *                                  …o la regla que el área declare (`ReglaFinal`)
@@ -40,6 +42,11 @@ export type NotaInstrumento = {
   trimestres: Record<number, number | null>
   /** Cuántos criterios con nota entran en cada trimestre */
   criterios: Record<number, number>
+  /**
+   * Trimestres en los que algún examen ha entrado con su propia nota, distinta
+   * de la de sus criterios (`Calificacion.nota_prueba`): para explicarlo.
+   */
+  con_examen?: Record<number, boolean>
 }
 
 export type NotaArea = {
@@ -159,7 +166,7 @@ export function normalizarReglaFinal(valor: unknown): ReglaFinal {
  * iPad (nov 2026) y lo tomó por una media aritmética.
  */
 export const REGLAS_AREA: { id: ReglaArea; nombre: string; descripcion: string }[] = [
-  { id: 'instrumento', nombre: 'Por instrumento', descripcion: 'Cada instrumento vale la media de sus criterios y el área pondera los instrumentos por su peso (80/20).' },
+  { id: 'instrumento', nombre: 'Por instrumento', descripcion: 'Cada instrumento vale la media de sus criterios (un examen entra con su propia nota) y el área pondera los instrumentos por su peso (80/20).' },
   { id: 'criterio', nombre: 'Por criterio', descripcion: 'El área es la media de los criterios por su peso; el instrumento pesa solo dentro de cada criterio.' },
 ]
 
@@ -311,6 +318,54 @@ export function pesosCriterioDeUnidades(
   return pesos
 }
 
+// ─── El examen cuenta para su instrumento con su propia nota ────────────────
+
+/**
+ * La nota del examen entero que una casilla lleva anotada, o null si no la
+ * lleva o ya no vale: solo cuenta mientras la casilla siga teniendo el valor
+ * junto al que se anotó (ver `Calificacion.nota_prueba`).
+ */
+export function notaDePruebaDe(c: Pick<Calificacion, 'valor' | 'nota_prueba'>): number | null {
+  const n = c.nota_prueba
+  if (c.valor == null || !n || typeof n.nota !== 'number' || typeof n.valor !== 'number') return null
+  return Math.abs(n.valor - c.valor) < 0.005 ? n.nota : null
+}
+
+/**
+ * Lo que una casilla cuenta para la nota de su INSTRUMENTO: la del examen
+ * entero si se puso con uno, y si no la suya. Para el criterio y las
+ * competencias clave cuenta siempre `valor`.
+ *
+ * Decisión de Luis (30/11/2026): un examen de 9,07 que reparte 9,87 · 9,48 ·
+ * 9,23 entre sus criterios entraba en el área con la media de esos tres
+ * (9,53), porque las preguntas «de todos» cuentan en cada criterio. El
+ * examen es una prueba y para la asignatura vale lo que vale.
+ */
+export function notaParaInstrumento(c: Pick<Calificacion, 'valor' | 'nota_prueba'>): number | null {
+  return c.valor == null ? null : notaDePruebaDe(c) ?? c.valor
+}
+
+/**
+ * Las mismas casillas con, en `valor`, lo que cuentan para la nota de su
+ * instrumento, listas para pasar por la MISMA tubería que las de siempre
+ * (`aplicarRecuperaciones` → `fundirUnidades` → `fundirHijosEnFamilias`): así
+ * recuperaciones, pesos de unidad y pesos dentro del instrumento valen igual
+ * para las dos cuentas y no hay una segunda regla que mantener.
+ *
+ * Devuelve null si ninguna casilla lleva una nota de examen distinta de la
+ * suya: no hay nada distinto que calcular y todo sale como siempre.
+ */
+export function paraLaNotaDelInstrumento(cals: Calificacion[]): Calificacion[] | null {
+  let alguna = false
+  const salida = cals.map(c => {
+    const n = notaDePruebaDe(c)
+    if (n == null || n === c.valor) return c
+    alguna = true
+    return { ...c, valor: n, nota_prueba: null }
+  })
+  return alguna ? salida : null
+}
+
 // ─── Familias e hijos ────────────────────────────────────────────────────────
 
 /** Peso de un hijo dentro de su familia: el suyo, o 1 si no tiene. */
@@ -369,7 +424,9 @@ export function fundirUnidades(cals: Calificacion[], pesosUnidad?: PesosUnidad):
         ? conNota.reduce((s, c) => s + c.valor! * pesoDe(c), 0) / conNota.reduce((s, c) => s + pesoDe(c), 0)
         : null,
       valor_anterior: null, anterior_motivo: null, observacion: null, origen: null,
-      niveles_rubrica: null, virtual: true,
+      // La nota de examen de UNA unidad no es la de la fusión: quien la
+      // necesita funde aparte (`paraLaNotaDelInstrumento`).
+      niveles_rubrica: null, nota_prueba: null, virtual: true,
     })
   }
   return salida
@@ -419,6 +476,7 @@ export function fundirHijosEnFamilias(
       id: undefined,
       instrumento_id: g.familia,
       valor: valor == null ? null : Math.round(valor * 100) / 100,
+      nota_prueba: null,
       virtual: true,
     })
   }
@@ -482,6 +540,11 @@ export function calcularNotaArea(
   // trimestre) y después los hijos en su familia: de aquí en adelante solo
   // hay instrumentos de primer nivel, con su peso en el área.
   const conValor: Calificacion[] = []
+  // Lo mismo, pero con cada examen contando con su propia nota: de aquí sale
+  // la nota de cada instrumento. Sin exámenes así, es la misma lista.
+  const paraInstrumento: Calificacion[] = []
+  const conExamen = new Set<string>()
+  const familiaDe = new Map(instrumentos.map(i => [i.id!, i.familia_id != null && instrumentos.some(f => f.id === i.familia_id) ? i.familia_id : i.id!]))
   for (const t of TRIMESTRES) {
     const insT = instrumentosParaAlumno(instrumentos, medidas, t)
     const byId = new Map(insT.map(i => [i.id!, i]))
@@ -496,8 +559,18 @@ export function calcularNotaArea(
       && !(ajustado && byId.has(c.instrumento_id) && byId.get(c.instrumento_id)!.peso <= 0))
     // Antes de fundir, las recuperaciones: mejoran la nota del instrumento
     // en su unidad y no entran como una actividad más.
-    const recuperadas = aplicarRecuperaciones(deT, insT)
-    conValor.push(...fundirHijosEnFamilias(fundirUnidades(recuperadas, opciones.pesosUnidad), insT).filter(c => c.valor != null))
+    const fundir = (lista: Calificacion[]) =>
+      fundirHijosEnFamilias(fundirUnidades(aplicarRecuperaciones(lista, insT), opciones.pesosUnidad), insT).filter(c => c.valor != null)
+    const fundidas = fundir(deT)
+    conValor.push(...fundidas)
+    const deExamen = paraLaNotaDelInstrumento(deT)
+    paraInstrumento.push(...(deExamen ? fundir(deExamen) : fundidas))
+    if (deExamen) {
+      for (const c of deT) {
+        const n = notaDePruebaDe(c)
+        if (n != null && n !== c.valor) conExamen.add(`${familiaDe.get(c.instrumento_id) ?? c.instrumento_id}:${t}`)
+      }
+    }
   }
 
   // criterio → trimestre → aportaciones
@@ -553,7 +626,9 @@ export function calcularNotaArea(
 
   // Nota de cada instrumento (ya fundidos los hijos en su familia) por
   // trimestre: la media de sus criterios con nota, ponderada por el peso del
-  // criterio. Es la misma cuenta que la casilla de «Todo el curso».
+  // criterio. Es la misma cuenta que la casilla de «Todo el curso». Un
+  // examen entra en cada uno de sus criterios con la nota del examen entero
+  // (`paraInstrumento`), no con la que reparte a ese criterio.
   const instrById = new Map(instrumentos.map(i => [i.id!, i]))
   // Peso del instrumento para este alumno en el trimestre: el que fija su
   // refuerzo, si lo hay; si no, el de la clase. Un instrumento retirado
@@ -565,7 +640,7 @@ export function calcularNotaArea(
     return ins ? (ins.peso > 0 ? ins.peso : 0) : 1
   }
   const porInstrumento = new Map<number, Map<number, { valor: number; peso: number }[]>>()
-  for (const c of conValor) {
+  for (const c of paraInstrumento) {
     if (!porInstrumento.has(c.instrumento_id)) porInstrumento.set(c.instrumento_id, new Map())
     const porTrim = porInstrumento.get(c.instrumento_id)!
     if (!porTrim.has(c.trimestre)) porTrim.set(c.trimestre, [])
@@ -592,6 +667,9 @@ export function calcularNotaArea(
         pesos: { 1: pesoEn(1, instrumento_id), 2: pesoEn(2, instrumento_id), 3: pesoEn(3, instrumento_id) },
         trimestres,
         criterios: cuenta,
+        ...(TRIMESTRES.some(t => conExamen.has(`${instrumento_id}:${t}`))
+          ? { con_examen: { 1: conExamen.has(`${instrumento_id}:1`), 2: conExamen.has(`${instrumento_id}:2`), 3: conExamen.has(`${instrumento_id}:3`) } }
+          : {}),
       }
     })
 

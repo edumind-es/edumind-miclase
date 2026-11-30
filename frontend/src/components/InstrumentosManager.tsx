@@ -239,7 +239,7 @@ export default function InstrumentosManager({ asignaturaId, asignaturaNombre, ni
                 pestanas={[{ id: 'unidad', etiqueta: 'Por unidad' }, { id: 'pesos', etiqueta: 'Pesos del área' }]} style={{ marginBottom: 10 }} />
             )}
             {porUnidad ? (
-              <>Lo que usas en <strong>una unidad</strong>: cada instrumento con sus actividades, con qué se evalúan y qué criterios cubren. Los pesos, los trimestres y borrar están en «Pesos del área».</>
+              <>Lo que usas en <strong>una unidad</strong>: cada instrumento con sus actividades, con qué se evalúan y qué criterios cubren. Para dejar de usar algo, «Quitar». Los pesos y los trimestres están en «Pesos del área».</>
             ) : (<>
             Cada bloque es un <strong>instrumento</strong>: lo que la programación pesa en el área. Dentro de cada uno van sus <strong>actividades</strong>: lo que haces de verdad. Reparto por defecto:{' '}
             <strong style={{ color: totalOk ? 'var(--verde-500)' : 'var(--ambar-500)' }}>

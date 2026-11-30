@@ -239,7 +239,7 @@ instalación, sin borrar nada:
    hace `DELETE /api/sync/`, que el buzón cerrado sigue admitiendo con
    sesión). La copia guarda los sobres cifrados: se borra cuando ya no haga
    falta. Así se cerró el de producción el 1/11/2026.
-3. Añadir `MICLASE_BUZON=cerrado` a `/etc/edumind-miclase-api.env` y reiniciar:
+3. Añadir `MICLASE_BUZON=cerrado` a `RUTA_SECRETOS/miclase-api.env` y reiniciar:
    `sudo systemctl restart edumind-miclase-api`.
 4. Comprobar: `curl https://miclase.edumind.es/api/sync/disponible` →
    `{"abierto":false}`.
@@ -450,13 +450,13 @@ El icono adaptativo ya está generado (primer plano y color de fondo).
 ## Configuración de sistema (auditoría 2026-08-24)
 
 Los dos pendientes que había aquí están resueltos. Todos los cambios se
-aplicaron con scripts en `/var/www/.edumind_ops/`, que hacen copia con fecha y
+aplicaron con scripts en `RUTA_OPS/` (carpeta privada de administración; `RUTA_OPS` y `RUTA_SECRETOS` son marcadores), que hacen copia con fecha y
 revierten solos si `nginx -t` falla:
 
 | Script | Qué hace |
 |---|---|
 | `fix_miclase_headers_20260824.py` | Cabeceras de seguridad a un `.inc` incluido en **cada** `location`, y `Permissions-Policy` de `camera=()` a `camera=(self)` |
-| `fix_miclase_secretos_20260824.py` | Secretos del unit a `/etc/edumind-miclase-api.env` (600), `JWT_SECRET` rotado, `HOST` eliminada |
+| `fix_miclase_secretos_20260824.py` | Secretos del unit a `RUTA_SECRETOS/miclase-api.env` (600), `JWT_SECRET` rotado, `HOST` eliminada |
 | `fix_miclase_api_nostore_20260824.py` | `Cache-Control: no-store` en `/api/` |
 | `fix_miclase_ratelimit_20260824.py` | Zonas `limit_req` y `miclase-proxy.inc` |
 | `fix_miclase_429_20260824.py` | `limit_req_status 429` |
