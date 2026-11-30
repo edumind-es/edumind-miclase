@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.2.0] — 2026-11-30
+
 ### Añadido
 - **«Qué evalúo → Por unidad» deja quitar y eliminar**: cada actividad y cada
   instrumento llevan «Quitar», que enseña lo que guardan y ofrece quitarlos
