@@ -13,6 +13,13 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **«Qué evalúo → Por unidad» deja quitar y eliminar**: cada actividad y cada
+  instrumento llevan «Quitar», que enseña lo que guardan y ofrece quitarlos
+  solo de la unidad que se mira (las notas se conservan y las demás unidades
+  no cambian) o eliminarlos del área entera, preguntando antes con cifras.
+  Hasta ahora solo se podía desde «Pesos del área».
+
 ## [2.1.1] — 2026-11-30
 
 ### Arreglado

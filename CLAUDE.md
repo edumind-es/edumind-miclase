@@ -1079,6 +1079,16 @@ edumind_miclase/
   contestar): antes mandaba a la otra pestaña (`[data-unidad-primera-con-datos]`,
   que ya no existe) y Luis no podía añadir un segundo examen a la unidad. Los
   criterios de la unidad que nada evalúa van en `[data-unidad-sin-actividad]`.
+  **Quitar y eliminar también se hace aquí** (30/11/2026; Luis: «nos
+  olvidamos de esta función»): cada actividad lleva `[data-unidad-quitar]` y
+  cada instrumento `[data-unidad-instrumento-quitar]`, que despliegan
+  `[data-unidad-quitar-panel]` con lo que guardan (`[data-quitar-uso]`,
+  `usoDeInstrumento`) y dos salidas, cada una con su `confirmar`:
+  `[data-quitar-de-unidad]` (`retirarInstrumentoDeUnidad`: solo la unidad
+  que se mira, las notas se conservan; no se ofrece si ahí no se usa) y
+  `[data-quitar-del-area]` (`eliminarInstrumento`, con cifras y `peligro`).
+  La fila directa de un instrumento sin actividades se quita desde su
+  cabecera. No hay borrado nuevo: son las funciones de «Pesos del área».
   Las pruebas que trabajan con lo de toda el área llaman a
   `gestorEnPesosDelArea(p)` (`pruebas/lib/entorno.mjs`) antes de navegar. La
   ficha «Editar» cierra con Esc sin cerrar lo de debajo y acepta `capa`.
