@@ -32,7 +32,7 @@ export function AvisoLimitesIALocal({ que }: { que: 'rúbrica' | 'examen' | 'pla
         : 'Por eso genera un solo día; para la semana entera, usa «Copiar prompt» con una IA externa.'
   return (
     <div data-aviso-limites-ia-local
-      style={{ padding: '8px 12px', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 8, fontSize: 12, color: '#92400e' }}>
+      style={{ padding: '8px 12px', background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', fontSize: 12, color: 'var(--aviso-tinta)' }}>
       ⚠️ <strong>La IA local es pequeña.</strong> Lee unas tres páginas contando las instrucciones y
       escribe poco más de una; tarda entre uno y tres minutos y se equivoca más que una IA externa. {consejo}
     </div>

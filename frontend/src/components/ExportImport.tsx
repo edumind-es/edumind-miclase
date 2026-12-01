@@ -222,7 +222,7 @@ export default function ExportImport({ onClose }: Props) {
 
   // Lo elegido es un paquete de sincronización: se dice qué es y dónde se abre.
   const avisoPaquete = esPaquete && (
-    <div data-es-paquete style={{ fontSize: 13, background: 'var(--azul-100)', color: 'var(--azul-900)', padding: '10px 12px', borderRadius: 8, lineHeight: 1.55 }}>
+    <div data-es-paquete style={{ fontSize: 13, background: 'var(--azul-100)', color: 'var(--azul-900)', padding: '10px 12px', lineHeight: 1.55 }}>
       <strong>Esto es un paquete de sincronización</strong>, no una copia de seguridad: lo
       generó «Compartir paquete» en otro dispositivo para pasarte sus cambios, y se aplica
       sin borrar nada. Ábrelo en{' '}
