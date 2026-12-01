@@ -300,11 +300,10 @@ try {
     await q.retirarInstrumentoDeUnidad(proba.id, unidad)
   }, inicio.ud.id)
   // Cambiar de trimestre y volver recarga la matriz.
-  const barraT = p.getByLabel('Trimestre')
-  const tAhora = await barraT.inputValue()
-  await barraT.selectOption(tAhora === '1' ? '2' : '1')
+  const tAhora = await trimestreElegido(p)
+  await elegirTrimestre(p, tAhora === '1' ? 2 : 1)
   await p.waitForTimeout(400)
-  await barraT.selectOption(tAhora)
+  await elegirTrimestre(p, Number(tAhora))
   await conmutador.waitFor({ timeout: 6000 })
   if (await conmutador.getAttribute('aria-expanded') !== 'true') await conmutador.click()
   await sinColumna.waitFor({ timeout: 6000 }).catch(() => {})
@@ -317,7 +316,7 @@ try {
   ok(conNota(d.notasProba) === 0 && d.notasProba.filter(n => n.anterior != null && /Sin columna/.test(n.motivo ?? '')).length === notasAntes,
     '«Que dejen de contar» las deja como nota anterior, sin contar', `${conNota(d.notasProba)} con nota · ${d.notasProba.filter(n => n.anterior != null).length} fantasmas de ${notasAntes}`)
   ok(d.notasProbaOtra.length === otrasAntes && conNota(d.notasProbaOtra) > 0, 'y la otra unidad no se toca')
-  ok(await sinColumna.count() === 0, 'el aviso desaparece')
+  ok(await sinColumna.waitFor({ state: 'detached', timeout: 6000 }).then(() => true, () => false), 'el aviso desaparece', (await sinColumna.textContent().catch(() => '') ?? '').slice(0, 200))
   // La barra en otro trimestre que el de la unidad: se dice a la vista y se ofrece volver.
   const trimestreUnidad = await p.evaluate(async (id) => {
     const { db } = await import('/src/db/localDb.ts')
