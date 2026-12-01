@@ -370,6 +370,7 @@ async function principal() {
     await suite('nada cortado en cuatro tamaños','node', ['pruebas/nada-cortado-ui.test.mjs'], entorno)
     await suite('Calificador en Lámina: filete y relleno','node', ['pruebas/calificador-lamina-ui.test.mjs'], entorno)
     await suite('datos sensibles (NEAE y evidencias) apagados por defecto', 'node', ['pruebas/datos-sensibles-ui.test.mjs'], entorno)
+    await suite('evidencias desde una pasada de clase', 'node', ['pruebas/evidencias-pasada-ui.test.mjs'], entorno)
     await suite('plegado por competencia y cobertura', 'node', ['pruebas/cobertura-ui.test.mjs'], entorno)
     await suite('importar backup reconoce un paquete', 'node', ['pruebas/importar-paquete-ui.test.mjs'], entorno)
     await suite('«Todo el curso»: los tres trimestres a la vez', 'node', ['pruebas/resumen-curso-ui.test.mjs'], entorno)

@@ -26,6 +26,7 @@ import SesionRubrica, { type IndicadorRubrica, type NivelRubrica } from './Sesio
 import RubricaEditor from './RubricaEditor'
 import { BotonesHerramienta, esDeObservacion } from './ElegirHerramienta'
 import { BotonEditarActividad } from './FichaActividad'
+import { BotonEvidenciaClase } from './EvidenciaDeClase'
 import type { HerramientaSimple } from '@/ia/rubricaPlantillas'
 import { ETIQUETAS_NIVEL, NIVELES_DIARIO, etiquetaAgregacion, nivelDiarioANota, notaDeDiario } from '@/db/diario'
 import { calificativo } from '@/db/calculo'
@@ -197,6 +198,7 @@ function SesionDiario({
             <input type="date" value={dia} max={diaLocal()} onChange={e => e.target.value && setDia(e.target.value)}
               style={{ fontSize: 13, padding: '4px 6px' }} />
           </label>
+          <BotonEvidenciaClase instrumento={instrumento} criterios={criterios} alumnos={alumnos} trimestre={trimestre} unidadId={unidadId} />
           <BotonEditarActividad instrumento={instrumento} criterios={criterios} unidadNombre={unidadNombre} unidadId={unidadId} area={area} onCambio={onCambio} onHerramienta={onRubricaEditada} />
           <button onClick={onCerrar} className="modal-close" aria-label="Cerrar">✕</button>
         </div>

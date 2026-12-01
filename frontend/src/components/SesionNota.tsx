@@ -16,6 +16,7 @@
  * criterio lo que tenía antes de la última pulsación.
  */
 import { BotonEditarActividad } from './FichaActividad'
+import { BotonEvidenciaClase } from './EvidenciaDeClase'
 import { useEffect, useRef, useState } from 'react'
 import { saveCalificaciones, type DatosDeArea, type MatrizEvaluacion } from '@/db/queries'
 import { resumenCelda, type ColumnaInstrumento } from './MatrizInstrumentos'
@@ -151,6 +152,7 @@ export default function SesionNota({ columna, matriz, alumnos, trimestre, unidad
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <BotonEvidenciaClase instrumento={ins} criterios={columna.criterios} alumnos={alumnos} trimestre={trimestre} unidadId={unidadId} alumnoActual={actual} />
               <BotonEditarActividad instrumento={ins} criterios={columna.criterios} unidadNombre={unidadNombre} unidadId={unidadId} area={area} onCambio={onCambio} onHerramienta={() => { onCambio(); onCerrar() }} />
               <button className="modal-close" onClick={onCerrar} aria-label="Cerrar">✕</button>
             </div>

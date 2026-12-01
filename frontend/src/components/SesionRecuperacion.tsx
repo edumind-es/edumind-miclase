@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { notasParaRecuperar, saveCalificaciones, type DatosDeArea, type MatrizEvaluacion } from '@/db/queries'
 import type { ColumnaInstrumento } from './MatrizInstrumentos'
 import { BotonEditarActividad } from './FichaActividad'
+import { BotonEvidenciaClase } from './EvidenciaDeClase'
 import { ESCALA_RAPIDA } from './SesionNota'
 import { calificativo } from '@/db/calculo'
 import { claveUnidad } from '@/db/migracionUnidades'
@@ -150,6 +151,7 @@ export default function SesionRecuperacion({ columna, matriz, alumnos, trimestre
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <BotonEvidenciaClase instrumento={ins} criterios={columna.criterios} alumnos={alumnos} trimestre={trimestre} unidadId={unidadId} />
               <BotonEditarActividad instrumento={ins} criterios={columna.criterios} unidadNombre={unidadNombre} unidadId={unidadId} area={area} onCambio={onCambio} onHerramienta={() => { onCambio(); onCerrar() }} />
               <button className="modal-close" onClick={onCerrar} aria-label="Cerrar">✕</button>
             </div>

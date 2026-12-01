@@ -495,10 +495,28 @@ edumind_miclase/
   Orden fijo de `CeldaEvaluacion`: franja del instrumento con la nota,
   selector solo si hay varios, y el instrumento en sí (examen, rúbrica o
   diario con los cuatro niveles ya a la vista). Todo lo demás —criterio
-  entero, otros criterios, copiar o vincular, observación, evidencias,
-  ajustes— va plegado en «Más» (`[data-mas-toggle]`), que las pruebas abren
+  entero, otros criterios, copiar o vincular, ajustes— va plegado en «Más» (`[data-mas-toggle]`), que las pruebas abren
   con `abrirMas()` tras esperar el panel. Decisión de Luis: la docente
   evalúa con prisa y la rúbrica no puede quedar detrás de una maraña de datos.
+- **Las evidencias se añaden desde la franja del instrumento, no desde
+  «Más»** (1/12/2026). `[data-evidencia-abrir]` («Evidencia», con la cuenta
+  en `[data-evidencia-cuantas]`) abre bajo la franja `[data-evidencia-menu]`:
+  foto, audio y vídeo (`CapturaEvidencia`), el texto de la observación
+  (`[data-evidencia-texto]`) y las miniaturas. Cerrado no estorba a la nota y
+  se queda abierto al pasar de alumno. Con las evidencias apagadas en el
+  aparato el botón sigue y el menú lo dice (`[data-evidencia-apagadas]`, con
+  enlace a Alumnado): plegadas al final y sin aviso, Luis las dio por
+  desaparecidas. Las pasadas de clase («Evaluar hoy», rúbrica, nota directa
+  y recuperación) llevan `BotonEvidenciaClase` (`EvidenciaDeClase.tsx`,
+  `[data-evidencia-clase-abrir]`) en la cabecera, junto a «Editar»: abre
+  `[data-evidencia-clase]`, donde se elige al alumno (una `Lista`,
+  `[data-evidencia-clase-alumno]`; la nota directa propone el alumno por el
+  que va) y se le añade foto, audio o vídeo con su texto, que va en
+  `descripcion`. Va en la cabecera y no en cada fila, que ya van justas. La
+  evidencia se anota con el primer criterio del instrumento y el área
+  (`asignaturaDeInstrumento`). Con las evidencias apagadas, en las pasadas el
+  botón no sale. Un examen se corrige en el panel, que ya lo tiene. Prueba:
+  `evidencias-pasada-ui.test.mjs`.
 - **La PWA se actualiza sola** cuando no hay nada a medias que perder
   (`ActualizacionApp`): en los primeros 20 s tras abrir y al volver del
   segundo plano; entre medias, aviso con «Actualizar». `registerType:

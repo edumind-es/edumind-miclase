@@ -3546,6 +3546,11 @@ export async function crearEvidencia(data: Omit<Evidencia, 'id' | 'fecha'>): Pro
   return reg.id
 }
 
+/** El área de un instrumento: una evidencia la anota para que galería e informes la encuentren. */
+export async function asignaturaDeInstrumento(instrumento_id: number): Promise<number | null> {
+  return (await db.instrumentos.get(instrumento_id))?.asignatura_id ?? null
+}
+
 export async function getEvidenciasAlumno(alumno_id: number): Promise<Evidencia[]> {
   const evs = vivos(await db.evidencias.where('alumno_id').equals(alumno_id).toArray())
   evs.sort((a, b) => b.fecha.localeCompare(a.fecha))
