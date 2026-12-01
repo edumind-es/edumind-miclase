@@ -65,7 +65,8 @@ edumind_miclase/
   instrumento → nota de criterio; después la nota del área según
   `Asignatura.regla_area` (sin índice; `REGLAS_AREA`, `normalizarReglaArea`):
   **por instrumento** (por defecto: cada familia vale la media de sus
-  criterios con nota y el área pondera las familias por su peso, el 80/20 de
+  criterios con nota —un examen entra con su propia nota, ver más abajo— y
+  el área pondera las familias por su peso, el 80/20 de
   PROENS; `NotaArea.instrumentos` lo desglosa) o **por criterio** (media de
   los criterios por su peso, con el instrumento pesando solo dentro de cada
   criterio). Luego pesos de trimestre → nota final. La regla se elige en la
@@ -605,6 +606,55 @@ edumind_miclase/
   montando las notas en la pantalla: se corrige desde el panel de la casilla y
   desde la evaluación rápida, y las dos tienen que repartir igual. Cambiar un
   examen ya corregido ofrece `recalcularNotasDeExamen`; no se hace sin preguntar.
+- **Con un examen corregido, el recuadro del panel es la nota del examen.**
+  `[data-nota-actual]` lleva `data-nota-de="examen"` y la nota de
+  `notaDePrueba` sobre `pruebaDeUnidad` (la misma del corrector); la del
+  criterio abierto va aparte en `[data-nota-criterio]` («En CE1.1 cuenta
+  9,87» o «no pone nota») y solo si es distinta. Sin respuestas anotadas, el
+  recuadro sigue siendo la nota del criterio (`data-nota-de="criterio"`).
+  Solo pinta: lo guardado y lo que cuenta no cambian. Luis leyó el 9,87 de
+  CE1.1 como la nota de un examen con 9,07 (nov 2026).
+- **Un examen cuenta para su instrumento con su propia nota; para el
+  criterio, con la del criterio** (decisión de Luis, 30/11/2026: «es
+  diferente el cómputo como prueba para la asignatura que para las
+  competencias»). Con reparto por criterios las preguntas «de todos» cuentan
+  en cada criterio, y un examen de 9,07 daba 9,87 · 9,48 · 9,23: el área
+  tomaba la media de esos (9,53). Cada casilla de una corrección guarda
+  además `Calificacion.nota_prueba` = `{ nota, valor }` (sin índice ni
+  esquema): la nota del examen en esa unidad (`pruebaDeUnidad`) y el `valor`
+  junto al que se anotó. **Solo vale mientras la casilla siga con ese valor**
+  (`notaDePruebaDe`, `calculo.ts`): una nota cambiada a mano, o por un
+  aparato sin actualizar que no conoce el campo, la deja sin efecto sin que
+  nadie la borre. La escriben `guardarExamenDeAlumno` y
+  `recalcularNotasDeExamen` por `saveCalificaciones` (`CalItem.nota_prueba`,
+  solo la cifra), que la quita si llegan marcas nuevas o cambia la nota; va
+  con la corrección en vaciar/deshacer, copiar nota y recuperar de copia.
+  `notaParaInstrumento(c)` es lo que la casilla cuenta para su instrumento.
+  El cálculo no tiene una segunda regla: `paraLaNotaDelInstrumento` devuelve
+  las casillas con esa nota en `valor` y pasan por la MISMA tubería
+  (`aplicarRecuperaciones` → `fundirUnidades` → `fundirHijosEnFamilias`); de
+  esa segunda pasada sale SOLO `NotaArea.instrumentos` (con `con_examen` por
+  trimestre) y lo que pondera la regla «por instrumento». Criterios,
+  aportaciones, regla «por criterio» y `competenciasClave.ts` leen `valor`,
+  como siempre; sin ninguna nota de examen no hay segunda pasada. Las
+  fusiones no arrastran `nota_prueba` (la ponen a null):
+  `getMatrizEvaluacion` hace las dos pasadas y la anota en las casillas
+  fundidas, y `resumenCelda` (columna del instrumento, `[data-con-examen]`) y
+  `mediaEnCriterios` («Todo el curso») leen `notaParaInstrumento`.
+  `ExplicacionNota` lo dice (`[data-explicacion-con-examen]`,
+  `[data-explicacion-nota-examen]`, `[data-explicacion-examen-entero]`). Las
+  correcciones anteriores, y las de un aparato sin actualizar, la reciben con
+  `anotarNotasDePrueba` (al abrir, `main.tsx`, y tras cada sync): solo donde
+  la nota de la casilla ES la que el examen de su sitio da con esas
+  respuestas (`notasDePruebaParaAnotar`, puro); si el examen cambió sin
+  recalcular o la nota se tocó, no anota nada y esa casilla cuenta con la
+  del criterio. **Esa pasada no sella la fila** (`updated_at` intacto): es
+  un dato derivado que cada aparato calcula igual, y sellarlo haría pasar la
+  fila por más reciente que una nota puesta después en otro aparato (sin
+  base común ganaría la vieja). `nota_prueba` no está en `CAMPOS_DE_NOTA` de
+  `sync.ts` a propósito: una fila retirada no debe revivir por llevarla.
+  **Un aparato sin actualizar calcula el área con la media de los
+  criterios**: hay que actualizar todos.
 - **Un examen se mueve, no se duplica, y mover no mueve notas.** `PruebaEditor`
   lleva siempre el destino a la vista (`[data-destino-examen]`: selectores
   «Instrumento del examen» y «Unidad del examen», con «Todas las unidades» como
@@ -1069,6 +1119,16 @@ edumind_miclase/
   contestar): antes mandaba a la otra pestaña (`[data-unidad-primera-con-datos]`,
   que ya no existe) y Luis no podía añadir un segundo examen a la unidad. Los
   criterios de la unidad que nada evalúa van en `[data-unidad-sin-actividad]`.
+  **Quitar y eliminar también se hace aquí** (30/11/2026; Luis: «nos
+  olvidamos de esta función»): cada actividad lleva `[data-unidad-quitar]` y
+  cada instrumento `[data-unidad-instrumento-quitar]`, que despliegan
+  `[data-unidad-quitar-panel]` con lo que guardan (`[data-quitar-uso]`,
+  `usoDeInstrumento`) y dos salidas, cada una con su `confirmar`:
+  `[data-quitar-de-unidad]` (`retirarInstrumentoDeUnidad`: solo la unidad
+  que se mira, las notas se conservan; no se ofrece si ahí no se usa) y
+  `[data-quitar-del-area]` (`eliminarInstrumento`, con cifras y `peligro`).
+  La fila directa de un instrumento sin actividades se quita desde su
+  cabecera. No hay borrado nuevo: son las funciones de «Pesos del área».
   Las pruebas que trabajan con lo de toda el área llaman a
   `gestorEnPesosDelArea(p)` (`pruebas/lib/entorno.mjs`) antes de navegar. La
   ficha «Editar» cierra con Esc sin cerrar lo de debajo y acepta `capa`.
@@ -1728,9 +1788,19 @@ edumind_miclase/
   la SPA y, con el puerto ocupado, solo dicen «ya está en marcha» si quien
   responde es MiClase (su manifiesto). Sin servidor de EDUmind no hay buzón:
   el paquete lleva `api/sync/disponible` = `{"abierto":false}`, porque un
-  404 contaría como abierto. Con `--publicar` sube el .zip como versión de
-  GitHub; la página enlaza `releases/latest/download/miclase.zip`, así que el
-  fichero se tiene que llamar así. El evento de instalar del navegador se
+  404 contaría como abierto. La página enlaza
+  `releases/latest/download/miclase.zip`, así que el fichero se tiene que
+  llamar así, y **ese enlace solo existe si alguien publica**: `--publicar`
+  sube el .zip a GitHub con el MISMO número que la app, sobre la etiqueta
+  `vX.Y.Z` que pone `desplegar.sh` (no crea etiquetas; se niega si la etiqueta
+  no está en GitHub o si la carpeta no es esa versión), después de probar el
+  paquete con su lanzador. Va después de cada despliegue, tras
+  `git push origin vX.Y.Z`; `--comprobar` dice si la descarga responde y de
+  qué versión es, y lo usan `desplegar.sh` (avisa, no para) y
+  `npm run test:prod`. `descargable.test.mjs` (rápida) vigila que la página,
+  los lanzadores y el guion nombren los mismos ficheros y el mismo puerto.
+  Estuvo sin publicar de la 1.9.0 a la 2.0.3: el botón daba «no encontrado» y
+  nada lo decía (Luis lo vio el 26/11/2026). El evento de instalar del navegador se
   recoge al importar `InstalarApp.tsx` (`useEventoInstalacion`,
   `lanzarInstalacion`), no en un componente: llega una vez, al cargar.
 - **Peticiones de Luis del 27/11/2026 (2.1.0).** (1) **Permisos del
@@ -1982,7 +2052,8 @@ edumind_miclase/
 - Empaquetar el currículo para la app a mano: `npm run curriculo` (el build lo hace solo)
 - Build: `npm run build`
 - Subir la versión antes de desplegar: `npm run version:subir -- parche` (o `menor`, `mayor`)
-- Versión descargable: `./scripts/empaquetar_descargable.sh` (`--publicar` la sube a GitHub)
+- Versión descargable: `./scripts/empaquetar_descargable.sh` (`--publicar` la sube a GitHub
+  tras desplegar y subir la etiqueta; `--comprobar` dice si la descarga responde)
 
 ## Archivos críticos — pedir confirmación SIEMPRE antes de tocar
 - `backend/data/miclase.db` — base de datos principal

@@ -4,10 +4,12 @@
  * actividad en la unidad y traerla a otra, cambiar sus criterios y abrir su
  * ficha; «Pesos del área» conserva el gestor de siempre y la pestaña elegida
  * se recuerda. Esc con la ficha abierta cierra la ficha y no el gestor.
+ * «Quitar» quita una actividad o un instrumento de la unidad (conservando
+ * las notas) o lo elimina del área entera, preguntando antes con cifras.
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, rechazarSiguienteConfirmacion, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -27,7 +29,8 @@ const ctx = await navegador.newContext({ viewport: { width: 1500, height: 1100 }
 const p = await ctx.newPage()
 const erroresConsola = []
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
-await aceptarConfirmaciones(p)
+const preguntas = []
+await aceptarConfirmaciones(p, t => preguntas.push(t))
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: true })
 
 
@@ -222,6 +225,65 @@ try {
     return (await l.db.calificaciones.toArray()).find(c => !c.deleted_at && c.valor === 6)?.instrumento_id
   })
   ok(dentro.some(i => i.id === nota && i.nombre !== 'Problemas'), 'la nota que había pasa a la actividad que recoge lo de antes')
+
+  console.log('\n8. «Quitar»: de esta unidad o del área entera')
+  ok(!/borrar están en «Pesos del área»/.test(await gestor.textContent()), 'la pestaña ya no manda a «Pesos del área» para borrar')
+  await speaking.locator('[data-unidad-quitar]').click()
+  const panelSpeaking = speaking.locator('[data-unidad-quitar-panel]')
+  await panelSpeaking.waitFor({ timeout: 5000 })
+  ok(/en esta unidad: \d+ criterio/.test(await panelSpeaking.locator('[data-quitar-uso]').textContent()), 'dice lo que tiene en esta unidad', await panelSpeaking.locator('[data-quitar-uso]').textContent())
+  ok(/en toda el área: 2 unidades/.test(await panelSpeaking.locator('[data-quitar-uso]').textContent()), 'y en toda el área')
+  await panelSpeaking.locator('[data-quitar-de-unidad]').click()
+  await speaking.waitFor({ state: 'detached', timeout: 8000 })
+  ok(/Speaking.*ya no se usa/.test(await vista.locator('[data-que-aviso]').textContent()), 'dice lo que ha hecho', await vista.locator('[data-que-aviso]').textContent())
+  ok(/solo de/.test(preguntas.at(-1) ?? ''), 'tras preguntar, diciendo que es solo de esta unidad')
+  e = await leer()
+  ok(e.instrumentos.some(i => i.id === insSpeaking.id), 'la actividad sigue existiendo')
+  ok(!e.ci.some(f => f.instrumento_id === insSpeaking.id && String(f.unidad_id) === unidadCal), 'ya no evalúa nada en esta unidad')
+  ok(e.ci.some(f => f.instrumento_id === insSpeaking.id && String(f.unidad_id) === otra), 'y en la otra unidad sigue igual')
+  await selector.selectOption(otra)
+  await speaking.waitFor({ timeout: 8000 })
+  ok(true, 'en la otra unidad sigue saliendo')
+  await selector.selectOption(unidadCal)
+  await p.waitForTimeout(800)
+
+  const problemas = vista.locator('[data-unidad-actividad][data-nombre="Problemas"]')
+  await problemas.locator('[data-unidad-quitar]').click()
+  const panelProblemas = problemas.locator('[data-unidad-quitar-panel]')
+  await panelProblemas.waitFor({ timeout: 5000 })
+  await foto('que-evaluo-04-quitar')
+  await rechazarSiguienteConfirmacion(p)
+  await panelProblemas.locator('[data-quitar-del-area]').click()
+  await p.waitForTimeout(600)
+  ok(/TODAS las unidades/.test(preguntas.at(-1) ?? '') && /actividad «Problemas»/.test(preguntas.at(-1) ?? ''), 'eliminar pregunta antes y dice que es de todas las unidades')
+  e = await leer()
+  ok(e.instrumentos.some(i => i.nombre === 'Problemas') && await problemas.count() === 1, 'si se cancela, no se elimina nada')
+  await panelProblemas.locator('[data-quitar-del-area]').click()
+  await problemas.waitFor({ state: 'detached', timeout: 8000 })
+  e = await leer()
+  ok(!e.instrumentos.some(i => i.nombre === 'Problemas'), 'al aceptar, la actividad se elimina del área')
+  ok(e.instrumentos.some(i => i.id === nota), 'sin tocar la otra actividad del instrumento, que conserva su nota')
+  await foto('que-evaluo-04-eliminada')
+
+  // El instrumento entero: primero de esta unidad, después del área.
+  await taboa.locator('[data-unidad-instrumento-quitar]').click()
+  const panelTaboa = taboa.locator('[data-unidad-quitar-panel]')
+  await panelTaboa.waitFor({ timeout: 5000 })
+  ok(/1 actividad dentro/.test(await panelTaboa.locator('[data-quitar-uso]').textContent()), 'en un instrumento cuenta sus actividades', await panelTaboa.locator('[data-quitar-uso]').textContent())
+  await panelTaboa.locator('[data-quitar-de-unidad]').click()
+  await taboa.locator('[data-unidad-sin-uso]').waitFor({ timeout: 8000 })
+  e = await leer()
+  ok(!e.ci.some(f => f.instrumento_id === insTaboa.id && String(f.unidad_id) === unidadCal), 'el instrumento deja de usarse en esta unidad')
+  ok(e.ci.some(f => f.instrumento_id === insTaboa.id && String(f.unidad_id) === otra), 'y sigue en las demás')
+  await taboa.locator('[data-unidad-instrumento-quitar]').click()
+  await panelTaboa.waitFor({ timeout: 5000 })
+  ok(await panelTaboa.locator('[data-quitar-de-unidad]').count() === 0, 'lo que no se usa en la unidad solo ofrece eliminarlo del área')
+  await panelTaboa.locator('[data-quitar-del-area]').click()
+  await taboa.waitFor({ state: 'detached', timeout: 8000 })
+  ok(/instrumento «/.test(preguntas.at(-1) ?? '') && /se lleva también 1 actividad/.test(preguntas.at(-1) ?? ''), 'la pregunta dice que se lleva su actividad', (preguntas.at(-1) ?? '').slice(0, 160))
+  e = await leer()
+  ok(!e.instrumentos.some(i => i.id === insTaboa.id || i.id === insSpeaking.id), 'el instrumento y su actividad se eliminan del área')
+  ok(await bloques.count() === 1, 'queda un instrumento en la pantalla')
 
   ok(erroresConsola.length === 0, 'sin errores de página', erroresConsola.join(' | '))
 } catch (e) {

@@ -55,7 +55,9 @@ const bd = () => p.evaluate(async () => {
     ?? unidades.find(u => u.id !== ud1.id)
   const notasEn = (u) => alumnos.map(a => Object.fromEntries(cals
     .filter(c => c.alumno_id === a.id && c.instrumento_id === prueba?.id && c.unidad_id === u?.id)
-    .map(c => [c.criterio_id, { valor: c.valor, anterior: c.valor_anterior ?? null, respuestas: Object.keys(c.niveles_rubrica || {}).length }])))
+    .map(c => [c.criterio_id, { valor: c.valor, anterior: c.valor_anterior ?? null, respuestas: Object.keys(c.niveles_rubrica || {}).length,
+      // La nota del examen entero anotada en la casilla, si sigue valiendo para su valor.
+      examen: c.nota_prueba && c.nota_prueba.valor === c.valor ? c.nota_prueba.nota : null }])))
   return {
     instrumento: prueba?.nombre,
     /** Posición de esa unidad entre las pestañas (la 0 es «Todo el curso»). */
@@ -223,7 +225,16 @@ try {
   ok(d.notas[0][cB]?.valor === 6, `${cB}, la de la suya: 6`, JSON.stringify(d.notas[0][cB]))
   ok(Object.keys(d.notas[0]).length === 2, 'y ningún otro criterio recibe nota', Object.keys(d.notas[0]).join(', '))
   ok(d.notas[0][cA].respuestas === 4 && d.notas[0][cB].respuestas === 4, 'las respuestas quedan guardadas en los dos')
+  ok(d.notas[0][cA].examen === 6.5 && d.notas[0][cB].examen === 6.5, 'y cada casilla anota la nota del examen entero: 6,5',
+    `${d.notas[0][cA].examen} · ${d.notas[0][cB].examen}`)
   ok(Object.keys(d.notas[1]).length === 0, 'el otro alumno no se toca')
+  // El recuadro grande es la nota del EXAMEN (6,5) y la del criterio abierto
+  // va aparte, con su nombre: Luis leyó la de un criterio como la del examen.
+  const recuadro = panel.locator('[data-nota-actual]')
+  ok(await recuadro.getAttribute('data-nota-de') === 'examen' && (await recuadro.textContent()).startsWith('6.5'),
+    'el recuadro del panel enseña la nota del examen, no la del criterio', await recuadro.textContent())
+  ok((await panel.locator('[data-nota-criterio]').textContent()) === `En ${cA} cuenta 5.`,
+    `y dice aparte lo que cuenta en ${cA}`, await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))
   await cerrarPanel()
 
   console.log('\n4. Reabrir desde otro criterio')
@@ -238,7 +249,73 @@ try {
   await abrirCelda(0, cC)
   ok(await aparece(panel.getByText(new RegExp(`no tiene ninguna pregunta de ${cC.replace('.', '\\.')}`))), `${cC} no está en el examen: lo dice`)
   ok(await aparece(examen.getByText(/4 de 4 anotadas/)), 'y aun así enseña el examen ya corregido, no uno en blanco')
+  ok((await panel.locator('[data-nota-actual]').textContent()).startsWith('5') && (await panel.locator('[data-nota-criterio]').textContent()) === `En ${cC} no pone nota.`,
+    'el recuadro da la nota del examen y dice que en ese criterio no pone nota', await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))
   await cerrarPanel()
+
+  console.log('\n4b. Para su instrumento el examen cuenta con su nota, no con la de cada criterio')
+  {
+    // Ana: el examen vale 5 (2 + 1,5 + 1,5 + 0 de 10); a sus criterios les da
+    // 5 y 3. Para «Proba escrita» —y con ella para el área— cuenta el 5 del
+    // examen, no la media de los criterios (4). Decisión de Luis, 30/11/2026.
+    d = await bd()
+    ok(d.notas[0][cA].valor === 5 && d.notas[0][cB].valor === 3 && d.notas[0][cA].examen === 5 && d.notas[0][cB].examen === 5,
+      'los criterios guardan 5 y 3, y los dos anotan el 5 del examen', JSON.stringify(d.notas[0]))
+    await p.locator('[data-vista="instrumentos"]').click()
+    const columna = p.locator('table.matriz tbody tr').nth(0).locator('[data-celda-instr]').first()
+    await columna.waitFor({ timeout: 6000 })
+    ok((await columna.textContent()).trim().startsWith('5') && await columna.getAttribute('data-con-examen') === '',
+      'la columna del instrumento enseña el 5 del examen, no el 4 de la media de criterios', await columna.textContent())
+    ok(/el examen cuenta con su nota/.test(await columna.getAttribute('title')), 'y lo dice al pasar por encima')
+    await p.locator('[data-vista="criterios"]').click()
+    await p.locator('th.criterio-th').first().waitFor({ timeout: 6000 })
+
+    const r = await p.evaluate(async () => {
+      const q = await import('/src/db/queries.ts')
+      const { db } = await import('/src/db/localDb.ts')
+      const vivo = (x) => !x.deleted_at
+      const ins = (await db.instrumentos.toArray()).filter(vivo).find(i => i.tipo === 'prueba-escrita')
+      const ana = (await db.alumnos.toArray()).filter(vivo).sort((a, b) => a.apellidos.localeCompare(b.apellidos))[0]
+      const suyas = async () => (await db.calificaciones.where('instrumento_id').equals(ins.id).toArray())
+        .filter(c => vivo(c) && c.alumno_id === ana.id && c.valor != null).sort((a, b) => a.criterio_id.localeCompare(b.criterio_id))
+      const delArea = async () => {
+        const n = (await q.getResumenCurso(ins.asignatura_id)).notas.get(ana.id)
+        const i = n.instrumentos.find(x => x.instrumento_id === ins.id)
+        const t = [1, 2, 3].find(k => i.trimestres[k] != null)
+        return { instrumento: i.trimestres[t], conExamen: i.con_examen?.[t] === true, criterios: n.criterios.map(c => c.trimestres[t]).filter(v => v != null) }
+      }
+      const conExamen = await delArea()
+      // Como estaban las correcciones antes de este cambio: sin la nota del examen.
+      const sellos = (await suyas()).map(c => c.updated_at)
+      await db.calificaciones.where('instrumento_id').equals(ins.id).modify(c => { delete c.nota_prueba })
+      const antes = await delArea()
+      // La pasada que se hace al abrir la app y tras sincronizar.
+      const anotadas = await q.anotarNotasDePrueba()
+      const despues = await delArea()
+      const filas = await suyas()
+      const otraVez = await q.anotarNotasDePrueba()
+      // Una nota tocada fuera del examen (un aparato sin actualizar): la del examen deja de valer.
+      await db.calificaciones.update(filas[0].id, { valor: 9 })
+      const tocada = await delArea()
+      const trasTocar = await q.anotarNotasDePrueba()
+      await db.calificaciones.update(filas[0].id, { valor: filas[0].valor })
+      return {
+        conExamen, antes, despues, anotadas, otraVez, tocada, trasTocar,
+        notas: filas.map(c => c.nota_prueba), mismosSellos: filas.every((c, k) => c.updated_at === sellos[k]),
+        valores: filas.map(c => c.valor),
+      }
+    })
+    ok(r.conExamen.instrumento === 5 && r.conExamen.conExamen, 'en la nota del área, «Proba escrita» vale el 5 del examen', JSON.stringify(r.conExamen))
+    ok(r.conExamen.criterios.join() === '5,3', 'y sus criterios siguen con 5 y 3', r.conExamen.criterios.join())
+    ok(r.antes.instrumento === 4 && !r.antes.conExamen, 'una corrección anterior, sin la nota del examen, daba la media de criterios: 4', JSON.stringify(r.antes))
+    ok(r.anotadas === 2 && r.despues.instrumento === 5, 'la pasada se la anota a las dos casillas y vuelve a valer 5', `${r.anotadas} · ${r.despues.instrumento}`)
+    ok(r.valores.join() === '5,3' && r.notas.every(n => n?.nota === 5), 'sin tocar ninguna nota', JSON.stringify(r.notas))
+    ok(r.mismosSellos, 'ni el sello de la fila: no la hace pasar por más reciente de lo que es')
+    ok(r.otraVez === 0, 'repetirla no escribe nada')
+    // 9 a mano en un criterio y el 5 del examen en el otro: (9 + 5) / 2
+    ok(r.tocada.instrumento === 7 && r.trasTocar === 0, 'una nota cambiada sin pasar por el examen cuenta con la suya, y la pasada no la «arregla»',
+      `${r.tocada.instrumento} · ${r.trasTocar}`)
+  }
 
   console.log('\n5. «Todo el curso» no corrige: explica de dónde sale la nota del examen')
   await elegirUnidad(p, 0)

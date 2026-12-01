@@ -13,6 +13,75 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Exámenes duplicados y notas sin columna se resuelven desde su aviso.** Si
+  dos aparatos crearon un examen cada uno en el mismo sitio, «Exámenes y
+  pruebas» deja elegir con cuál te quedas (el otro va a tu banco) y el
+  Calificador lo avisa. Las notas que cuentan sin columna llevan dos botones:
+  volver a asignar el criterio o que dejen de contar.
+- **«Importar backup» reconoce un paquete de sincronización**: en vez de «no
+  es válido», dice qué es y lleva a Sincronizar → Recibir un paquete. También
+  al recuperar notas de una copia.
+- Junto al botón de la IA local (examen, planilla, rúbrica y semana) va un
+  aviso de lo que el modelo no puede: cuánto lee, cuánto escribe y qué hacer
+  si se queda corto.
+
+### Arreglado
+- **La IA local ya no se queda colgada en «Detener».** Tras detener una
+  generación, la siguiente esperaba para siempre hasta recargar la página.
+  «Detener» actúa al pulsar, y un texto que no cabe en el modelo se dice en
+  castellano.
+
+## [2.2.1] — 2026-12-01
+
+### Arreglado
+- **«Descargar MiClase (.zip)», en Instalar MiClase, llevaba a una página «no
+  encontrado» de GitHub**: la versión descargable estaba hecha pero nunca se
+  había publicado. Ahora se publica con cada versión, con el mismo número que
+  la app, y se prueba con su lanzador antes de subirla. El despliegue avisa si
+  falta y `npm run test:prod` lo comprueba.
+
+### Mantenimiento
+- Dependencias al día (16 actualizaciones menores y de parche, entre ellas
+  `better-sqlite3`, `jose`, `vite` y `react-router-dom`). Nada cambia a la
+  vista.
+
+## [2.2.0] — 2026-11-30
+
+### Añadido
+- **«Qué evalúo → Por unidad» deja quitar y eliminar**: cada actividad y cada
+  instrumento llevan «Quitar», que enseña lo que guardan y ofrece quitarlos
+  solo de la unidad que se mira (las notas se conservan y las demás unidades
+  no cambian) o eliminarlos del área entera, preguntando antes con cifras.
+  Hasta ahora solo se podía desde «Pesos del área».
+
+### Cambiado
+- **Un examen cuenta para su instrumento, y con él para el área, con su
+  propia nota**, no con la media de lo que reparte a sus criterios. Un examen
+  de 9,07 que daba 9,87 · 9,48 · 9,23 a sus tres criterios (las preguntas «de
+  todos» cuentan en cada uno) entraba en el área con 9,53; ahora entra con
+  9,07. La nota de cada criterio y las competencias clave no cambian, y
+  tampoco el área con la regla «por criterio».
+  - **Pueden cambiar notas de área ya calculadas**, también las del trimestre
+    en curso: unas décimas, en los exámenes que reparten por criterios.
+  - Los exámenes ya corregidos reciben la nota de su examen al abrir la app y
+    tras sincronizar, sin tocar ninguna nota. Si un examen se cambió después
+    de corregir y no se recalculó, o una nota se tocó a mano, esa casilla
+    sigue contando con la nota del criterio.
+  - La columna del examen, «Todo el curso» por instrumento y «de dónde sale
+    esta nota» enseñan y explican esa misma cuenta.
+  - **Hay que actualizar todos los aparatos**: uno sin actualizar sigue
+    calculando el área con la media de los criterios.
+
+## [2.1.1] — 2026-11-30
+
+### Arreglado
+- **El panel de la casilla enseña la nota del examen, no la de un criterio**:
+  con un examen que reparte por criterios, el recuadro grande daba la nota
+  del criterio abierto (un 9,87) junto al nombre del examen (que tenía un
+  9,07). Ahora da la del examen y dice aparte lo que cuenta en ese criterio.
+  No cambia ninguna nota guardada.
+
 ## [2.1.0] — 2026-11-27
 
 ### Añadido

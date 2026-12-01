@@ -41,6 +41,7 @@ import InformeActividad from './InformeActividad'
 import { BotonEditarActividad } from './FichaActividad'
 
 import { confirmar } from '@/utils/confirmar'
+import { notaDePrueba, pruebaDeUnidad } from '@/db/prueba'
 type NivelRubrica = { nombre: string; valor: number; descripcion?: string }
 
 /** Los instrumentos de la casilla, agrupados por familia y en su orden. */
@@ -519,7 +520,17 @@ export default function CeldaEvaluacion({
     onGuardado()
   }
 
-  const cal = calificativo(valorActual)
+  // Con un examen corregido, el recuadro grande es la nota del EXAMEN —la de
+  // esta unidad, la misma que da el corrector— y la del criterio abierto va
+  // aparte y con su nombre. Antes iba la del criterio junto al nombre del
+  // examen: con reparto por criterios, Luis leyó un 9,87 (CE1.1) como la nota
+  // de un examen que tenía un 9,07. No calcula nada nuevo ni cambia lo guardado.
+  const notaExamen = prueba && Object.keys(marcado).length > 0
+    ? notaDePrueba(pruebaDeUnidad(prueba.def, unidadId), marcado, destinosPrueba).nota
+    : null
+  const notaRecuadro = notaExamen ?? valorActual
+  const cal = calificativo(notaRecuadro)
+  const conComa = (n: number) => String(n).replace('.', ',')
 
   return (
     <>
@@ -667,17 +678,29 @@ export default function CeldaEvaluacion({
                   area={{ asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa, comunidad: asig.comunidad || grupo.comunidad }}
                   onCambio={trasEditarConfig} />
               )}
-              <div data-nota-actual style={{
+              <div data-nota-actual data-nota-de={notaExamen != null ? 'examen' : 'criterio'} style={{
                 width: 60, height: 60, borderRadius: 12, display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
-                background: valorActual == null ? 'white' : cal.color, border: valorActual == null ? '1.5px dashed var(--gris-300)' : 'none',
-                color: valorActual == null ? 'var(--gris-500)' : 'white',
+                background: notaRecuadro == null ? 'white' : cal.color, border: notaRecuadro == null ? '1.5px dashed var(--gris-300)' : 'none',
+                color: notaRecuadro == null ? 'var(--gris-500)' : 'white',
               }}>
-                <span style={{ fontSize: 23, fontWeight: 800, lineHeight: 1 }}>{valorActual == null ? '—' : valorActual}</span>
+                <span style={{ fontSize: 23, fontWeight: 800, lineHeight: 1 }}>{notaRecuadro == null ? '—' : notaRecuadro}</span>
                 <span style={{ fontSize: 9.5, fontWeight: 700, opacity: .9 }}>{cal.sigla}</span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--gris-600)', lineHeight: 1.4, maxWidth: 150 }}>
-                {valorActual == null
+                {notaExamen != null
+                  ? <>
+                      {cal.etiqueta} en el examen de <strong>{instrumentoSel?.nombre}</strong>.
+                      {/* La nota del criterio abierto solo se dice si no es la del examen. */}
+                      {valorActual !== notaExamen && (
+                        <span data-nota-criterio style={{ display: 'block', marginTop: 2, color: 'var(--gris-900)' }}>
+                          {valorActual == null
+                            ? <>En {criterio.id} no pone nota.</>
+                            : <>En {criterio.id} cuenta <strong>{conComa(valorActual)}</strong>.</>}
+                        </span>
+                      )}
+                    </>
+                  : valorActual == null
                   ? <>Sin calificar con <strong>{instrumentoSel?.nombre ?? 'este instrumento'}</strong>.</>
                   : origenActual === 'diario'
                     ? <>{cal.etiqueta} con <strong>{instrumentoSel?.nombre}</strong> · calculada del diario ({etiquetaAgregacion(instrumentoSel?.agregacion).toLowerCase()} de {registros.length} registro{registros.length !== 1 ? 's' : ''}).</>

@@ -1,6 +1,6 @@
 {
   "name": "edumind-miclase",
-  "version": "2.1.0",
+  "version": "2.2.1",
   "author": "Luis Vilela Acuña <contacto@edumind.es>",
   "private": true,
   "scripts": {
@@ -18,6 +18,6 @@
     "nativo:android": "npm run nativo:sync && cd frontend && npx cap open android"
   },
   "devDependencies": {
-    "playwright": "^1.65.0"
+    "playwright": "^1.65.1"
   }
 }
