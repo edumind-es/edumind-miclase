@@ -565,6 +565,40 @@ export function notaDePrueba(
 }
 
 /**
+ * La nota del examen entero que le toca anotar a cada casilla de UNA
+ * corrección ya hecha (un alumno, un trimestre, una unidad): criterio → nota
+ * del examen en esa unidad. Puro.
+ *
+ * Es para las correcciones anteriores a que la casilla guardase la nota de
+ * su examen (`Calificacion.nota_prueba`) y para las que llegan de un aparato
+ * sin actualizar. Solo entra una casilla cuya nota ES la que este examen da
+ * a su criterio con esas respuestas: si el examen cambió después sin
+ * recalcular, o la nota se tocó a mano, no se sabe qué examen la puso y se
+ * deja como está —para su instrumento seguirá contando la nota del criterio,
+ * que es lo que contaba—.
+ */
+export function notasDePruebaParaAnotar(
+  def: PruebaDef,
+  unidad_id: number,
+  respuestas: Record<string, number> | null | undefined,
+  casillas: { criterio_id: string; valor?: number | null }[],
+  criteriosDestino: string[],
+): Map<string, number> {
+  const salida = new Map<string, number>()
+  const deUnidad = pruebaDeUnidad(def, unidad_id)
+  if (!deUnidad.preguntas.length) return salida
+  const destinos = [...new Set([...criteriosDestino, ...casillas.map(c => c.criterio_id)])]
+  const r = notaDePrueba(deUnidad, respuestas, destinos)
+  if (r.nota == null) return salida
+  for (const c of casillas) {
+    const suya = r.porCriterio[c.criterio_id]
+    if (c.valor == null || suya == null || Math.abs(suya - c.valor) >= 0.005) continue
+    salida.set(c.criterio_id, r.nota)
+  }
+  return salida
+}
+
+/**
  * Cambia de criterio todas las preguntas que nombran `de`: a otro criterio
  * (`a`) o a «todos» (`null`, cuentan para todos los del examen). Es lo que
  * hace el docente cuando el fichero trae un criterio que el instrumento no

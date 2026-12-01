@@ -65,7 +65,8 @@ edumind_miclase/
   instrumento → nota de criterio; después la nota del área según
   `Asignatura.regla_area` (sin índice; `REGLAS_AREA`, `normalizarReglaArea`):
   **por instrumento** (por defecto: cada familia vale la media de sus
-  criterios con nota y el área pondera las familias por su peso, el 80/20 de
+  criterios con nota —un examen entra con su propia nota, ver más abajo— y
+  el área pondera las familias por su peso, el 80/20 de
   PROENS; `NotaArea.instrumentos` lo desglosa) o **por criterio** (media de
   los criterios por su peso, con el instrumento pesando solo dentro de cada
   criterio). Luego pesos de trimestre → nota final. La regla se elige en la
@@ -605,6 +606,55 @@ edumind_miclase/
   montando las notas en la pantalla: se corrige desde el panel de la casilla y
   desde la evaluación rápida, y las dos tienen que repartir igual. Cambiar un
   examen ya corregido ofrece `recalcularNotasDeExamen`; no se hace sin preguntar.
+- **Con un examen corregido, el recuadro del panel es la nota del examen.**
+  `[data-nota-actual]` lleva `data-nota-de="examen"` y la nota de
+  `notaDePrueba` sobre `pruebaDeUnidad` (la misma del corrector); la del
+  criterio abierto va aparte en `[data-nota-criterio]` («En CE1.1 cuenta
+  9,87» o «no pone nota») y solo si es distinta. Sin respuestas anotadas, el
+  recuadro sigue siendo la nota del criterio (`data-nota-de="criterio"`).
+  Solo pinta: lo guardado y lo que cuenta no cambian. Luis leyó el 9,87 de
+  CE1.1 como la nota de un examen con 9,07 (nov 2026).
+- **Un examen cuenta para su instrumento con su propia nota; para el
+  criterio, con la del criterio** (decisión de Luis, 30/11/2026: «es
+  diferente el cómputo como prueba para la asignatura que para las
+  competencias»). Con reparto por criterios las preguntas «de todos» cuentan
+  en cada criterio, y un examen de 9,07 daba 9,87 · 9,48 · 9,23: el área
+  tomaba la media de esos (9,53). Cada casilla de una corrección guarda
+  además `Calificacion.nota_prueba` = `{ nota, valor }` (sin índice ni
+  esquema): la nota del examen en esa unidad (`pruebaDeUnidad`) y el `valor`
+  junto al que se anotó. **Solo vale mientras la casilla siga con ese valor**
+  (`notaDePruebaDe`, `calculo.ts`): una nota cambiada a mano, o por un
+  aparato sin actualizar que no conoce el campo, la deja sin efecto sin que
+  nadie la borre. La escriben `guardarExamenDeAlumno` y
+  `recalcularNotasDeExamen` por `saveCalificaciones` (`CalItem.nota_prueba`,
+  solo la cifra), que la quita si llegan marcas nuevas o cambia la nota; va
+  con la corrección en vaciar/deshacer, copiar nota y recuperar de copia.
+  `notaParaInstrumento(c)` es lo que la casilla cuenta para su instrumento.
+  El cálculo no tiene una segunda regla: `paraLaNotaDelInstrumento` devuelve
+  las casillas con esa nota en `valor` y pasan por la MISMA tubería
+  (`aplicarRecuperaciones` → `fundirUnidades` → `fundirHijosEnFamilias`); de
+  esa segunda pasada sale SOLO `NotaArea.instrumentos` (con `con_examen` por
+  trimestre) y lo que pondera la regla «por instrumento». Criterios,
+  aportaciones, regla «por criterio» y `competenciasClave.ts` leen `valor`,
+  como siempre; sin ninguna nota de examen no hay segunda pasada. Las
+  fusiones no arrastran `nota_prueba` (la ponen a null):
+  `getMatrizEvaluacion` hace las dos pasadas y la anota en las casillas
+  fundidas, y `resumenCelda` (columna del instrumento, `[data-con-examen]`) y
+  `mediaEnCriterios` («Todo el curso») leen `notaParaInstrumento`.
+  `ExplicacionNota` lo dice (`[data-explicacion-con-examen]`,
+  `[data-explicacion-nota-examen]`, `[data-explicacion-examen-entero]`). Las
+  correcciones anteriores, y las de un aparato sin actualizar, la reciben con
+  `anotarNotasDePrueba` (al abrir, `main.tsx`, y tras cada sync): solo donde
+  la nota de la casilla ES la que el examen de su sitio da con esas
+  respuestas (`notasDePruebaParaAnotar`, puro); si el examen cambió sin
+  recalcular o la nota se tocó, no anota nada y esa casilla cuenta con la
+  del criterio. **Esa pasada no sella la fila** (`updated_at` intacto): es
+  un dato derivado que cada aparato calcula igual, y sellarlo haría pasar la
+  fila por más reciente que una nota puesta después en otro aparato (sin
+  base común ganaría la vieja). `nota_prueba` no está en `CAMPOS_DE_NOTA` de
+  `sync.ts` a propósito: una fila retirada no debe revivir por llevarla.
+  **Un aparato sin actualizar calcula el área con la media de los
+  criterios**: hay que actualizar todos.
 - **Un examen se mueve, no se duplica, y mover no mueve notas.** `PruebaEditor`
   lleva siempre el destino a la vista (`[data-destino-examen]`: selectores
   «Instrumento del examen» y «Unidad del examen», con «Todas las unidades» como
@@ -934,6 +984,26 @@ edumind_miclase/
   siguiente»** y dice qué guardó (`[data-escaner-guardada]`: alumno, nota y
   «Enseña la hoja siguiente», o que ya están todas). Corrigiendo a mano no
   se avanza solo: decisión de Luis (nov 2026).
+- **El lector de hojas busca la tinta antes de medir, y el corrector por
+  cámara dice de qué es la nota** (nov 2026). En una foto real el papel se
+  comba y la lente deforma: la parrilla cae a 1,3–1,8 mm de donde la pone la
+  homografía de las cuatro marcas, y medir al lado daba 0,30–0,45 donde la
+  tinta da 0,70 (a Luis, 13 dudosas de 15). `leerBurbujas` busca por
+  pregunta el corrimiento común a sus burbujas con el que la más oscura da
+  más (`buscarTinta`, hasta `DESFASE_MAXIMO` = 2,5 mm, centro de la meseta);
+  las preguntas con tinta (≥ `UMBRAL_MARCADA`) usan el suyo y las demás el de
+  las dos más cercanas que la tienen, nunca su propio máximo (encontrarían el
+  número de la pregunta o el borde del círculo). Los umbrales no cambian.
+  `LecturaPregunta.desfase` (mm) dice dónde se midió y `EscanerHojas` pinta
+  ahí los aros. Y la nota: `EscanerHojas` enseña la de la unidad que se mira
+  (`pruebaDeUnidad`), que con preguntas etiquetadas por unidad sale de menos
+  preguntas de las que lista; ahora lo dice (`[data-escaner-unidad]`:
+  «cuentan 8 de las 15»), marca las ajenas (`[data-escaner-otra-unidad]`),
+  da los aciertos del examen entero (`[data-escaner-entero]`) y al guardar la
+  nota de cada unidad (`[data-escaner-guardada-unidades]`). No calcula nada
+  nuevo ni cambia lo guardado. Probado con la foto de una captura de Luis y
+  con la parrilla corrida en `hoja-escaner.test.mjs` (caso 1b); **con la
+  cámara del iPad, todavía no**.
 - **El análisis de un alumno lo compara con su grupo y no calcula ninguna
   nota.** `db/analisisAlumno.ts` y `db/estadistica.ts` (puros,
   `analisis-alumno.test.ts`) parten de las `NotaArea` de toda la clase que
@@ -1074,6 +1144,16 @@ edumind_miclase/
   contestar): antes mandaba a la otra pestaña (`[data-unidad-primera-con-datos]`,
   que ya no existe) y Luis no podía añadir un segundo examen a la unidad. Los
   criterios de la unidad que nada evalúa van en `[data-unidad-sin-actividad]`.
+  **Quitar y eliminar también se hace aquí** (30/11/2026; Luis: «nos
+  olvidamos de esta función»): cada actividad lleva `[data-unidad-quitar]` y
+  cada instrumento `[data-unidad-instrumento-quitar]`, que despliegan
+  `[data-unidad-quitar-panel]` con lo que guardan (`[data-quitar-uso]`,
+  `usoDeInstrumento`) y dos salidas, cada una con su `confirmar`:
+  `[data-quitar-de-unidad]` (`retirarInstrumentoDeUnidad`: solo la unidad
+  que se mira, las notas se conservan; no se ofrece si ahí no se usa) y
+  `[data-quitar-del-area]` (`eliminarInstrumento`, con cifras y `peligro`).
+  La fila directa de un instrumento sin actividades se quita desde su
+  cabecera. No hay borrado nuevo: son las funciones de «Pesos del área».
   Las pruebas que trabajan con lo de toda el área llaman a
   `gestorEnPesosDelArea(p)` (`pruebas/lib/entorno.mjs`) antes de navegar. La
   ficha «Editar» cierra con Esc sin cerrar lo de debajo y acepta `capa`.
@@ -1580,6 +1660,15 @@ edumind_miclase/
   de la matriz descarta la respuesta que llega tarde (`vigente`): abrir
   directamente en una unidad dejaba que la de todo el curso, más lenta, la
   pisara.
+- **La identidad de Lámina está preparada y sin aplicar.**
+  `scripts/generar_iconos.py --lamina` genera icono, favicon y splash con
+  papel claro de fondo, los mundos desaturados y la clase en tinta;
+  `--salida <carpeta>` los escribe fuera del proyecto para verlos
+  (`MAQUETA_LAMINA_ICONO.png` es esa vista previa). Sin `--lamina` el guion
+  da exactamente los iconos de hoy. El icono, el splash y el `theme_color`
+  del manifiesto los ve todo el mundo, con el aspecto que sea, así que se
+  cambian el día de la 2.0.0 y no antes. La marca del menú sí cambia ya con
+  Lámina encendida (`circulosDeMarca(lado, 'lamina')`).
 - **Los iconos se generan, no se editan a mano**: `scripts/generar_iconos.py`
   produce los de web, iOS y Android desde una única definición.
   La marca es un **corro de clase**: cinco círculos (Los Cinco Mundos)
@@ -1687,6 +1776,295 @@ edumind_miclase/
   enlaces (`trozosConEnlaces` en `exportar.ts`, solo http/https) en el detalle
   y en la lámina; lo guardado y el .md exportado no cambian.
 
+- **La app habla castellano o galego, y se traduce por fases** (nov 2026,
+  decisión de Luis: «el paso fundamental»). Sin librería: `src/i18n/textos.ts`
+  (puro) tiene los dos diccionarios —el castellano manda las claves y el
+  galego es `Record<Clave, string>`, así que no compila si falta una— y
+  `src/i18n/index.ts` da `useT()` (repinta al cambiar), `t()` fuera de React
+  y `localeAhora()` para fechas. El idioma es del aparato
+  (`miclase.idioma`, no se sincroniza); sin él, `ElegirIdioma` pregunta al
+  abrir, en los dos idiomas a la vez, proponiendo el del navegador
+  (`idiomaPropuesto`), y `SelectorIdioma` (`[data-selector-idioma]`, panel
+  bajo del menú) lo cambia sin recargar. `<html lang>` lo sigue
+  (`prepararIdioma` en `main.tsx`). **Fase 1 traducida**: menú, Inicio,
+  puesta en marcha, invitación a instalar, «Instalar MiClase» y página no
+  encontrada. El resto sigue en castellano escrito a mano: **una pantalla que
+  se toque pasa sus textos a `textos.ts`**, con su galego, y
+  `idiomas.test.ts` exige las mismas variables `{…}` en los dos. Vocabulario
+  en galego: Cualificador, cualificar, avaliar, titorías, cartafol, ligazón,
+  copia de seguranza. El navegador de pruebas (`navegadorChromium`) nace con
+  el castellano elegido para que la pregunta no tape nada;
+  `idioma-ui.test.mjs` la borra para verla. Los informes impresos y el
+  currículo no se traducen (el currículo ya viene en el idioma de cada
+  comunidad).
+- **MiClase se puede instalar sin EDUmind, para siempre** (nov 2026, como la
+  versión descargable de Liga de Valores). `/instalar` (`InstalarPage`,
+  entrada «Instalar MiClase» del menú) ofrece tres caminos: la PWA (el
+  service worker la abre sin red aunque el servidor desapareciera), la
+  **versión descargable** y el servidor del centro. La descargable la monta
+  `scripts/empaquetar_descargable.sh` (compila en una carpeta temporal, nunca
+  en `frontend/dist`) en `descargas/miclase.zip` (gitignored) con la app,
+  los lanzadores de `distribucion/` —`servidor.py` (macOS, Linux, Abalar) y
+  `servidor.ps1` con su `.bat` (Windows, PowerShell de serie; el `.ps1` va
+  con BOM para que PowerShell 5 lea bien los acentos)—, `docker-compose.yml`
+  con `nginx-miclase.conf`, `LEEME.txt` bilingüe, LICENSE y NOTICE. Los
+  lanzadores sirven SIEMPRE en `localhost:8765` (los datos van con el
+  origen: otro puerto = app vacía), devuelven `index.html` en las rutas de
+  la SPA y, con el puerto ocupado, solo dicen «ya está en marcha» si quien
+  responde es MiClase (su manifiesto). Sin servidor de EDUmind no hay buzón:
+  el paquete lleva `api/sync/disponible` = `{"abierto":false}`, porque un
+  404 contaría como abierto. La página enlaza
+  `releases/latest/download/miclase.zip`, así que el fichero se tiene que
+  llamar así, y **ese enlace solo existe si alguien publica**: `--publicar`
+  sube el .zip a GitHub con el MISMO número que la app, sobre la etiqueta
+  `vX.Y.Z` que pone `desplegar.sh` (no crea etiquetas; se niega si la etiqueta
+  no está en GitHub o si la carpeta no es esa versión), después de probar el
+  paquete con su lanzador. Va después de cada despliegue, tras
+  `git push origin vX.Y.Z`; `--comprobar` dice si la descarga responde y de
+  qué versión es, y lo usan `desplegar.sh` (avisa, no para) y
+  `npm run test:prod`. `descargable.test.mjs` (rápida) vigila que la página,
+  los lanzadores y el guion nombren los mismos ficheros y el mismo puerto.
+  Estuvo sin publicar de la 1.9.0 a la 2.0.3: el botón daba «no encontrado» y
+  nada lo decía (Luis lo vio el 26/11/2026). El evento de instalar del navegador se
+  recoge al importar `InstalarApp.tsx` (`useEventoInstalacion`,
+  `lanzarInstalacion`), no en un componente: llega una vez, al cargar.
+- **Peticiones de Luis del 27/11/2026 (2.1.0).** (1) **Permisos del
+  aparato en «Acerca de»** (`components/PermisosAparato.tsx`,
+  `[data-permisos]`, `[data-permiso="camera"|"microphone"]` con `data-estado`
+  y `[data-permiso-pedir]`): una web NO puede desbloquear un permiso negado;
+  se dice el estado (`navigator.permissions`, «desconocido» si el navegador
+  no lo da), «Pedir permiso» abre la cámara un instante y la suelta, y con
+  bloqueo se explica dónde se cambia (`[data-permisos-como]`). Solo en el
+  marco Lámina. (2) La fila `[data-marco-version]` dice «Configuración» con
+  el icono `ajustes` y debajo la versión. (3) **Orden del hub de «Exámenes y
+  pruebas»**: áreas (`[data-examenes-hub]`), modelos (`[data-modelos]`, que
+  en el hub va en medio y fuera de él sigue al final) y el acceso rápido
+  (`[data-examenes-cola]`), que lleva además `[data-examenes-cola-informe]`
+  (apagado sin ningún corregido). (4) **Prompt de repaso**
+  (`ia/repasoPrompt.ts`, puro; `[data-repaso-abrir]` → `[data-repaso]`,
+  `[data-repaso-prompt]`, `[data-repaso-copiar]` en `InformePrueba`): del
+  grupo, las preguntas con menos del 60 % de acierto (hasta 8; si ninguna
+  baja, las tres más flojas); de un alumno, sus falladas, sin su nombre. No
+  llama a ninguna IA: se copia. Nunca lleva alumnado.
+- **Desde la 2.0.0 (25/11/2026) el aspecto por defecto es Lámina**, tras
+  probarla Luis en el iPad. Manda sobre lo que las notas siguientes dicen de
+  «apagado hasta la 2.0.0», «Lámina encendida» como excepción o
+  `VITE_ASPECTO=lamina`: `ASPECTO_POR_DEFECTO` es `'lamina'` y
+  `VITE_ASPECTO=clasico` compila con el de siempre. `npm test` pasa con
+  Lámina y el CI pasa además `pruebas-clasico` (no obligatorio). El aspecto
+  de siempre se CONSERVA —`Layout` de `App.tsx` y todo lo que no cuelga de
+  `:root[data-aspecto="lamina"]`— para quien lo elija: «Acerca de» → «El de
+  siempre», y se vuelve con `[data-aspecto-elegir="lamina"]` al pie del menú
+  clásico o `?aspecto=lamina`. Retirarlo es otra decisión de Luis, no tomada.
+  Icono, splash, favicon y `theme_color` son ya los de Lámina:
+  `generar_iconos.py` los da por defecto y `--clasico` da los azules.
+- **El aspecto Lámina va tras un interruptor apagado hasta la 2.0.0**
+  (`src/aspecto.ts`, `src/lamina.css`; plan en `LAMINA_APP_ARQUITECTURA.md`,
+  PR 134). Es preferencia del aparato (`miclase.aspecto`, sin sincronizar):
+  `prepararAspecto()` en `main.tsx` pone `<html data-aspecto="lamina">` y el
+  `theme-color`; sin el atributo la app es la de siempre. Hasta que exista
+  «Acerca de» se enciende con `?aspecto=lamina` y se apaga con
+  `?aspecto=clasico` (el parámetro se limpia de la dirección). **Todo lo que
+  cambie el aspecto cuelga de `:root[data-aspecto="lamina"]`**; fuera de ese
+  selector `lamina.css` solo declara nombres nuevos (`--papel`, `--tinta`,
+  `--pelo`, `--mundo-*`, `--area-1…10`, `--f-display`, `--f-mono`).
+  Encendido, los tokens de siempre (`--azul-*`, `--gris-*`, `--blanco`,
+  `--radio-*`, `--sombra*`, `--fuente`) y los `--lm-*` del canon vendorizado
+  pasan a la paleta de la skill, y `border-radius` es 0 con `!important`
+  para todo. Las fuentes se llaman «Outfit Lamina» y «Plex Mono Lamina» a
+  propósito: con el nombre «Outfit», las pantallas que la tenían de reserva
+  en `--lm-display` la descargaban con el interruptor apagado. Sin
+  `@container`, `:has()` ni `color-mix()`: la app nativa admite iOS 15.
+  `aspecto-ui.test.mjs` vigila los dos lados: apagado no cambia nada ni
+  descarga fuentes; encendido da papel, Outfit y cero radios. Decisiones de
+  Luis (nov 2026): paleta de la skill para todo, nada visible en producción
+  hasta que esté entero.
+- **Con Lámina encendida el marco es otro** (`components/marco/MarcoLamina`,
+  `lamina-marco.css`, clases `ml-…`); con Lámina apagada sigue montándose
+  `Layout` de `App.tsx`, que no se toca hasta la 2.0.0. `Layout` prepara las
+  rutas y lo que flota (`rutas`, `flotantes`) y se las da a uno u otro, así
+  que una pantalla o un aviso nuevo se añade una vez. El marco nuevo ocupa
+  la ventana (100dvh) y lo que se desplaza es `[data-marco-desplaza]`, no el
+  documento. Su forma (`data-forma`: ancho · rail · movil) sale de
+  `formaDe(ancho, elegido)`: menos de 700 px es móvil (menú fuera, barra
+  inferior con cuatro destinos y «Más»), menos de 1100 plegado con icono y
+  nombre corto, y el docente puede fijar ancho o plegado
+  (`miclase.marco.menu`). La cabecera del menú y la barra superior miden
+  `--alto-barra` para que su filete sea continuo. «Instalar» y el idioma no
+  están en el menú: van en «Acerca de» (la fila de la versión,
+  `[data-marco-version]` → `[data-acerca-dialogo]`), con la cuenta y el
+  interruptor de vuelta al aspecto de siempre. Decisiones de Luis sobre la
+  maqueta (nov 2026). Los textos del marco están en `i18n/textos.ts`
+  (`marco.*`, `acerca.*`), en castellano y galego.
+- **Con Lámina, el Calificador entra por el hub de áreas, y cada área tiene
+  sigla y color** (`pages/Areas/HubAreas`, ruta `/areas`; `db/areas.ts`,
+  puro, `areas.test.ts`). Petición de Luis (nov 2026): elegir el área a la
+  vista de todas simplifica la navegación y evita calificar en la
+  equivocada. La entrada «Calificador» del marco va a `/areas` y también se
+  marca en `/evaluacion` (`Entrada.tambien`; el marco usa `Link` y su propio
+  `aria-current`, no `NavLink`). Con el aspecto de siempre `/areas` redirige
+  a `/evaluacion`. El hub no calcula notas: `getResumenDeAreas` cuenta
+  unidades del trimestre, notas puestas y la fecha de la última. Sigla y
+  color salen de `identidadDeAreas`: los propios del área
+  (`Asignatura.color`, `.sigla`, sin índice ni esquema; se eligen en Mis
+  clases → Áreas con `ColorDeArea`, `[data-color-area]`, solo con Lámina
+  encendida y solo entre los diez tonos de la paleta) o, si no, el color por orden entre las áreas de la
+  clase (`PALETA_AREAS`, diez tonos con 4,5:1 bajo la sigla en blanco) y la
+  sigla por el nombre (MAT, LG, LC, CN, CS, ING, EF…; dos áreas no la
+  comparten). **El color nunca va solo** —siempre con la pieza `Sigla`— y
+  **no entra en la tabla de notas**: vive en el hub, en la franja bajo la
+  barra superior (`[data-marco-franja]`) y en el selector de área, cuya
+  primera opción en el Calificador es «Todas las áreas».
+- **Con Lámina, las pestañas de `Pestanas` con aspecto `area` no se cortan**:
+  las que no caben pasan enteras a «Más · N» (`[data-pestanas-mas]`, una
+  `Lista`) y la elegida queda siempre a la vista. El reparto es
+  `pestanasQueNoCaben` (`utils/reparto.ts`, puro, `reparto.test.ts`): una vez
+  que una no cabe, las siguientes tampoco entran, para no desordenarlas. Los
+  anchos se miden una vez con todas a la vista y se reparte al cambiar el
+  hueco (`ResizeObserver`) o la elegida. Las de aspecto `unidad` saltan de
+  línea y no lo necesitan. Una pestaña escondida lleva `hidden`: las pruebas
+  que busquen una pestaña por su nombre en pantalla estrecha con Lámina
+  pasan antes por «Más».
+- **El hub de áreas solo sale con dos áreas o más.** Con una (o ninguna),
+  `/areas` redirige a `/evaluacion` y «Exámenes y pruebas» entra directo a
+  sus unidades: elegir entre una opción es un paso de más. Y **las pruebas
+  de pantalla valen para los dos marcos**: `VITE_ASPECTO=lamina npm test`
+  pasa la tanda entera con Lámina por defecto (`ASPECTO_POR_DEFECTO` en
+  `aspecto.ts`, que es el valor que cambiará la 2.0.0). Para eso
+  `pruebas/lib/entorno.mjs` trae ayudas que hacen lo mismo en los dos:
+  `enLamina`, `menuPrincipal`, `menuLateral`, `botonPlegar`,
+  `elegirTrimestre`, `trimestreElegido`, `elegirIdioma`, `idiomaMarcado`,
+  `irAInstalar`, `irAlCalificador` (pasa por el hub si lo hay) y
+  `areasEnLaBarra`. Una prueba nueva no busca `.sidebar`, ni
+  `getByLabel('Trimestre')`, ni el color de fondo de una casilla: usa las
+  ayudas. Un escuchador de teclado del marco Lámina se registra una vez y
+  lee su función por referencia: el marco de siempre sigue montando sus
+  ganchos por debajo y repinta en mitad de una pulsación de verdad, lo que
+  quitaba y reponía un escuchador registrado en cada pintado (Ctrl+B no
+  hacía nada; un evento sintético no lo reproduce).
+- **Con Lámina, «Exámenes y pruebas» también entra por un hub de áreas**
+  (`ExamenesConHoja`: `enHub` mientras `areaId` es null). Sustituye a las
+  pestañas de áreas, que con diez áreas dejaban la mitad en «Más»; con el
+  aspecto de siempre siguen las pestañas. `[data-examenes-hub]` con
+  `[data-examenes-hub-area]`, y dentro de un área `[data-examenes-dentro]`
+  con `[data-examenes-todas]` para volver; `AreaDeExamenes` no cambia.
+  Encima del mosaico va la cola «Por corregir» (`[data-examenes-cola]`,
+  `getExamenesPorCorregir`): los exámenes de la clase a los que les faltan
+  alumnos, con «n de m corregidos» —la misma cuenta del informe de la
+  prueba, `respuestasDeExamen`; no calcula notas— y «Corregir». Entra uno a
+  medias sea del trimestre que sea, y uno sin empezar solo si es del
+  trimestre de la barra, para que un examen viejo sin corregir no se quede
+  ahí para siempre.
+- **Con Lámina, la nota se pinta en filete o en relleno, y lo elige el
+  docente** (`src/notas.ts`, `miclase.notas`, sin sincronizar; conmutador en
+  «Acerca de», `[data-notas-elegir]`). Filete, el valor por defecto: cifra en
+  tinta sobre el papel y raya de 4 px del color del semáforo. Relleno: la
+  casilla de ese color con la cifra en blanco. `prepararNotas()` pone
+  `<html data-notas>` y `lamina.css` cuelga de ahí; solo cambia cómo se ve,
+  la nota y su tramo salen de `calculo.ts`. Lo obedecen las casillas que
+  usan las clases `.cal-N` (la tabla del Calificador y las parrillas 0-10);
+  y también las notas que un diálogo pinta en línea con
+  `calificativo().color` de fondo: `lamina.css` las alcanza por el texto de
+  su estilo (`[style*="background: var(--cal-…)"]`). `calificador-lamina-ui.test.mjs`
+  lo comprueba sobre una clase sembrada con `pruebas/lib/sembrar.mjs`
+  (6ºA, PROENS, tres alumnos y notas de varios tramos), que es la siembra a
+  reutilizar en las pruebas de aspecto. Decisión de Luis (nov 2026).
+- **Lámina alcanza lo escrito en línea por el texto del estilo.** Al final de
+  `lamina.css` hay reglas `[style*="…"]` (el estilo tal como lo serializa
+  React) con `!important`, porque un estilo en línea gana a cualquier hoja:
+  blanco puro → papel claro (`background: white` y `rgb(255, 255, 255)`),
+  ninguna sombra (`box-shadow`), y las notas con el semáforo de fondo → en
+  filete salvo que el aparato pida relleno. Sirven para no tocar los ~2.700
+  estilos en línea uno a uno; lo correcto a la larga sigue siendo pasarlos a
+  clases y piezas. Si React cambiase cómo escribe un estilo (un espacio, el
+  orden) dejarían de casar: `calificador-lamina-ui.test.mjs` lo vigila
+  (nota del panel en filete, ningún fondo blanco).
+- **Los colores de aviso tienen nombre** (`index.css`: `--aviso-tinta`,
+  `--aviso-fuerte`, `--aviso-fondo`, `--aviso-borde`, `--bien-tinta`,
+  `--bien-fondo`, `--mal-tinta`, `--mal-fuerte`, `--mal-fondo`,
+  `--borde-suave`). Eran diez colores escritos a mano 255 veces en 46
+  pantallas (`#92400e`, `#fffbeb`…); con nombre valen lo mismo en el aspecto
+  de siempre y Lámina los cambia de una vez (sin fondos pastel: papel, y el
+  color en el filete y la tinta). Un aviso nuevo usa esos nombres, no un
+  color. Los de `ia/instrumentosConfig.ts` siguen en hexadecimal porque se
+  les añade transparencia por sufijo. Las piezas comunes de Lámina (botones,
+  campos, tarjetas, diálogos, pestañas, títulos) están al final de
+  `lamina.css`, escritas una vez sobre las clases de siempre
+  (`.btn-primary`, `.card`, `.dialogo`, `.tab-area`…). La regla de enlaces
+  solo alcanza a `.main-content a:not([class])`: pintarlos todos dejó la
+  entrada activa del menú en tinta sobre tinta.
+- **Un desplegable nuevo es una `Lista`** (`components/comunes/Lista`), no un
+  `<select>`: el del sistema lo dibuja cada sistema a su manera. Hoja desde
+  abajo en táctil o pantalla estrecha, bajo su campo con ratón; `listbox`
+  con flechas, Inicio y Fin, Intro, Esc y escribir para buscar; el foco
+  vuelve al campo. Va en un portal a `body` con `[data-lista-abierta]`. El
+  foco entra cuando la lista ya se ve: mientras se coloca está oculta y a
+  algo oculto no se le puede dar. Las pruebas esperan a `aria-current`
+  tras navegar: el cambio de pantalla entra en una transición.
+- **Con Lámina, los emoji del código se ven como iconos de línea, y eso lo
+  hace una fuente.** `frontend/public/fonts/EmojiLamina.woff` (generada por
+  `scripts/generar_fuente_emoji.py` desde `scripts/emoji_lamina.json`, con
+  fontTools) dibuja cada emoji de la interfaz —75 distintos, unas 365
+  apariciones— como un icono de la familia, de una tinta y del color del
+  texto. Va la primera en `--f-display` y `--f-mono`, y su `@font-face`
+  (`src/emoji-lamina.css`, GENERADO, no se edita) lleva el `unicode-range`
+  exacto, así que solo atiende a esos caracteres y al selector de variación
+  U+FE0F. Con el aspecto de siempre no se usa ni se descarga: por eso los
+  emoji no hubo que quitarlos uno a uno, que habría cambiado también ese
+  aspecto. El generador convierte cada línea en su contorno (un rectángulo
+  por tramo con extremos cuadrados, un anillo por círculo) y solo sabe trazar
+  M L H V Z C S, sin arcos. **Un emoji nuevo en la interfaz necesita dibujo
+  en el JSON y regenerar la fuente**: `emoji-lamina.test.mjs` (rápida) falla
+  si alguno de `frontend/src` no lo tiene, y `aspecto-ui.test.mjs` comprueba
+  por píxeles que se pintan de una sola tinta. El service worker precachea
+  `woff` además de `woff2`. La fuente declara cada emoji también CON su
+  selector de variación (tabla de secuencias, `uvs` al generarla): sin eso,
+  donde hay emoji de color instalados el navegador se iba a la fuente del
+  sistema con «⚠️», «⬇️» y los otros diez que lo llevan en el código. **Eso
+  solo se ve donde hay fuente de color: el CI y los aparatos reales, no el
+  servidor de desarrollo**, así que la prueba por píxeles es la del CI.
+  Comprobado en Chromium; **no en Safari**.
+- **Los iconos son propios, de línea y de un solo color** (`src/iconos.ts`,
+  puro; pieza `components/comunes/Icono`). Sustituyen a los emoji, que cada
+  sistema dibuja a su manera: decisión de Luis (nov 2026), que descartó los
+  números por poco operativos. Rejilla de 24, trazo de 1,5 sin relleno,
+  extremos cuadrados, `currentColor`; eso lo pone la pieza, no cada dibujo.
+  Junto a su palabra el icono es adorno (`aria-hidden`); si va solo lleva
+  `titulo`. `iconoSVG(nombre)` da el mismo dibujo como texto para lo que no
+  pasa por React. **Un emoji nuevo en la interfaz es un paso atrás**: se
+  dibuja el icono en `iconos.ts` con esas reglas. `iconos.test.ts` vigila
+  que quepan en la rejilla y que pieza y texto pinten lo mismo; se empaqueta
+  en CommonJS porque `react-dom/server` no arranca como módulo ES.
+- **Dos pruebas guardan el camino a Lámina.** `trinquete.test.mjs` (rápida)
+  cuenta en `frontend/src` —sin `informes/`— radios, sombras, degradados y
+  emoji, y falla si alguno SUBE sobre `pruebas/trinquete.json`: lo nuevo no
+  puede traer lo que se está retirando. Desplegables, colores a mano y
+  estilos en línea se cuentan pero no se exigen hasta que existan sus piezas
+  (fase 2): se activan quitando `desde` a la medida. El tope se baja al
+  cerrar cada fase con `node pruebas/trinquete.test.mjs --fijar`, no en cada
+  PR, para que dos PR a la vez no choquen en ese fichero.
+  `nada-cortado-ui.test.mjs` (`lib/nadaCortado.mjs`) abre cada pantalla del
+  menú con Lámina encendida en cuatro tamaños (1440, iPad horizontal y
+  vertical, 390) y exige a TODAS que nada desborde de lado, nada asome fuera
+  y ningún texto de botón se corte —hoy se cumple—; los 44 px de lo que se
+  toca solo se exigen a las pantallas de `HECHAS`, que empieza vacía (hoy
+  hay 691 cosas más bajas, casi todas del menú) y crece con cada fase.
+- **La versión es un solo número y nadie lo escribe a mano.** Vive en el
+  `package.json` de la raíz; `scripts/version.mjs` sabe en qué otros sitios
+  está (los otros dos `package.json`, los tres `package-lock.json` y el
+  `versionName` de Android) y `npm run version:subir -- parche|menor|mayor`
+  los sube todos y sella «Sin publicar» del `CHANGELOG.md` con número y
+  fecha. La app la lee al compilar (`__VERSION__` en `vite.config.ts` →
+  `src/version.ts`; también `<meta name="miclase-version">` en el HTML).
+  Cada PR anota su cambio en «Sin publicar» y NO toca el número, para que dos
+  PR a la vez no choquen; se sube antes de desplegar. `desplegar.sh`
+  comprueba que la web servida dice ese número, pone la etiqueta `vX.Y.Z` y
+  no publica otro commit con una etiqueta que ya existe.
+  `pruebas/version.test.mjs` (rápida) es el candado. iOS se sube en Xcode y
+  la prueba solo avisa. Hasta nov 2026 no había nada de esto: 0.1.0 en los
+  `package.json`, «v1.0» a mano en el pie, sin CHANGELOG ni etiquetas. Luis
+  fijó lo que había como 1.9.0; el aspecto Lámina será la 2.0.0.
+
 ## Comandos habituales
 - Dev completo: `./start-dev.sh`
 - Empaquetar nativo: `npm run nativo:sync` (y `nativo:ios` / `nativo:android`
@@ -1698,6 +2076,9 @@ edumind_miclase/
 - Seed DB: `npm run seed`
 - Empaquetar el currículo para la app a mano: `npm run curriculo` (el build lo hace solo)
 - Build: `npm run build`
+- Subir la versión antes de desplegar: `npm run version:subir -- parche` (o `menor`, `mayor`)
+- Versión descargable: `./scripts/empaquetar_descargable.sh` (`--publicar` la sube a GitHub
+  tras desplegar y subir la etiqueta; `--comprobar` dice si la descarga responde)
 
 ## Archivos críticos — pedir confirmación SIEMPRE antes de tocar
 - `backend/data/miclase.db` — base de datos principal
@@ -1721,7 +2102,7 @@ Desplegada en https://miclase.edumind.es (verificado 2026-08-24):
   - `/etc/nginx/conf.d/miclase-rate-limit.conf` — zonas `limit_req` (auth 10r/m, sync 120r/m, resto 60r/m; 429)
 - systemd: `edumind-miclase-api.service` — backend Fastify con NODE_ENV=production.
   Los secretos (`JWT_SECRET`, `AUTHENTIK_CLIENT_SECRET`) **no están en el unit**:
-  viven en `/etc/edumind-miclase-api.env` con permisos 600.
+  viven en `RUTA_SECRETOS/miclase-api.env` con permisos 600.
 - Despliegue: `./desplegar.sh` (pruebas → compila en `frontend/releases/…` →
   cambia el enlace simbólico de golpe → comprueba → vuelve atrás si falla).
   `./desplegar.sh --volver` deshace. Nunca automático.

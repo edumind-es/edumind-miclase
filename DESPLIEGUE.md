@@ -142,6 +142,33 @@ Política (noviembre 2026; configuración en `.github/dependabot.yml`):
 - Node: el servidor y el CI usan Node 22. Si una dependencia exigiera otra
   versión mayor, se decide aparte: no se sube Node del sistema de paso.
 
+## Versiones
+
+La app tiene **un número de versión** (mayor.menor.parche) y vive en el
+`package.json` de la raíz. De ahí lo copian los otros dos `package.json`, sus
+`package-lock.json` y el `versionName` de Android; Vite lo mete en la app al
+compilar (pie del menú) y en el HTML (`<meta name="miclase-version">`).
+
+- **En cada PR**: anotar el cambio en «Sin publicar» de `CHANGELOG.md`. El
+  número no se toca en el PR: así dos PR a la vez no chocan por él.
+- **Antes de desplegar algo nuevo**: `npm run version:subir -- parche` (o
+  `menor`, o `mayor`), revisar el `CHANGELOG.md` y guardar con un commit. El
+  guion se niega si «Sin publicar» está vacío.
+- **Al desplegar**: `desplegar.sh` comprueba que la web servida dice ese
+  número y pone la etiqueta `vX.Y.Z`. Si la etiqueta ya existe en otro commit,
+  no publica: hay que subir la versión. Volver a desplegar el mismo commit sí
+  se puede. La etiqueta se sube a GitHub a mano: `git push origin vX.Y.Z`, y
+  después se publica la versión descargable (ver «Después de desplegar»).
+- **Regla**: mayor = cambia cómo se usa la app o exige actualizar todos los
+  aparatos; menor = función nueva; parche = arreglo.
+- **iOS**: «Version» y «Build» se suben en Xcode (el `project.pbxproj` no se
+  edita a mano); `pruebas/version.test.mjs` avisa si no coincide. En Android,
+  `versionCode` se sube a mano cuando se publique en la tienda.
+
+`pruebas/version.test.mjs` corre en cada commit y en cada despliegue, y falla
+si el número no coincide en todos sus sitios, si no es la primera entrada del
+`CHANGELOG.md` o si alguien lo vuelve a escribir a mano en una pantalla.
+
 ## Desplegar
 
 ```bash
@@ -169,6 +196,31 @@ Qué hace, y por qué así:
 `frontend/dist` es un enlace simbólico a la versión publicada. nginx lo
 resuelve en cada petición, así que el cambio no necesita recargar nginx.
 
+### Después de desplegar: la versión descargable
+
+La página «Instalar MiClase» ofrece un .zip con la app y sus lanzadores. Ese
+fichero **no lo sirve este servidor**: vive en GitHub
+(`releases/latest/download/miclase.zip`), para que la descarga siga viva
+aunque EDUmind cierre. Se publica aparte, con la versión ya desplegada:
+
+```bash
+git push origin vX.Y.Z                            # la etiqueta que puso desplegar.sh
+./scripts/empaquetar_descargable.sh --publicar    # compila, prueba el .zip y lo sube
+./scripts/empaquetar_descargable.sh --comprobar   # ¿responde la descarga y es esta versión?
+```
+
+- Lleva **el mismo número que la app** y se publica sobre su etiqueta
+  `vX.Y.Z`; el guion no crea etiquetas. Se niega si la etiqueta no está en
+  GitHub o si lo que hay en la carpeta no es esa versión.
+- Antes de subir **prueba el paquete con su propio lanzador** (portada, una
+  ruta, manifiesto, service worker, currículo y buzón cerrado).
+- Volver a lanzarlo con la misma versión sustituye el .zip, no duplica nada.
+- `desplegar.sh` avisa al terminar si la descargable publicada no es la que
+  acaba de desplegar, y `npm run test:prod` falla por lo mismo.
+
+Hasta noviembre de 2026 no se había publicado ninguna: el botón de la página
+daba «no encontrado» en GitHub y nada lo vigilaba.
+
 ## Cerrar el buzón de sincronización
 
 El buzón es opcional y está **abierto por defecto**. Para cerrarlo en una
@@ -187,7 +239,7 @@ instalación, sin borrar nada:
    hace `DELETE /api/sync/`, que el buzón cerrado sigue admitiendo con
    sesión). La copia guarda los sobres cifrados: se borra cuando ya no haga
    falta. Así se cerró el de producción el 1/11/2026.
-3. Añadir `MICLASE_BUZON=cerrado` a `/etc/edumind-miclase-api.env` y reiniciar:
+3. Añadir `MICLASE_BUZON=cerrado` a `RUTA_SECRETOS/miclase-api.env` y reiniciar:
    `sudo systemctl restart edumind-miclase-api`.
 4. Comprobar: `curl https://miclase.edumind.es/api/sync/disponible` →
    `{"abierto":false}`.
@@ -398,13 +450,13 @@ El icono adaptativo ya está generado (primer plano y color de fondo).
 ## Configuración de sistema (auditoría 2026-08-24)
 
 Los dos pendientes que había aquí están resueltos. Todos los cambios se
-aplicaron con scripts en `/var/www/.edumind_ops/`, que hacen copia con fecha y
+aplicaron con scripts en `RUTA_OPS/` (carpeta privada de administración; `RUTA_OPS` y `RUTA_SECRETOS` son marcadores), que hacen copia con fecha y
 revierten solos si `nginx -t` falla:
 
 | Script | Qué hace |
 |---|---|
 | `fix_miclase_headers_20260824.py` | Cabeceras de seguridad a un `.inc` incluido en **cada** `location`, y `Permissions-Policy` de `camera=()` a `camera=(self)` |
-| `fix_miclase_secretos_20260824.py` | Secretos del unit a `/etc/edumind-miclase-api.env` (600), `JWT_SECRET` rotado, `HOST` eliminada |
+| `fix_miclase_secretos_20260824.py` | Secretos del unit a `RUTA_SECRETOS/miclase-api.env` (600), `JWT_SECRET` rotado, `HOST` eliminada |
 | `fix_miclase_api_nostore_20260824.py` | `Cache-Control: no-store` en `/api/` |
 | `fix_miclase_ratelimit_20260824.py` | Zonas `limit_req` y `miclase-proxy.inc` |
 | `fix_miclase_429_20260824.py` | `limit_req_status 429` |

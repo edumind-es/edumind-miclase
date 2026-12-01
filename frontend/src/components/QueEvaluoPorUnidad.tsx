@@ -7,6 +7,8 @@
  * ella: cada instrumento con sus actividades, con qué se evalúa cada una, qué
  * criterios cubre y cuánto pesa. Una actividad que no se usa en la unidad no
  * sale; «+ actividad en esta unidad» crea una o trae una de otra unidad.
+ * «Quitar», en cada actividad y en cada instrumento, la quita de esta unidad
+ * o la elimina del área entera: Luis no encontraba cómo borrar desde aquí.
  *
  * No calcula ni guarda nada por su cuenta: las columnas son las mismas que
  * pinta el Calificador (`getMatrizEvaluacion` + `columnasPorInstrumento`) y
@@ -17,7 +19,8 @@ import { useEffect, useState } from 'react'
 import {
   getUnidades, getMatrizEvaluacion, getHijos, crearInstrumentoHijo, datosDirectosDeFamilia,
   asignarCriterioAColumna, quitarCriterioDeColumna,
-  type UnidadConCriterios, type MatrizEvaluacion, type CeldaInstrumento,
+  usoDeInstrumento, retirarInstrumentoDeUnidad, eliminarInstrumento,
+  type UnidadConCriterios, type MatrizEvaluacion, type CeldaInstrumento, type UsoDeInstrumento,
 } from '@/db/queries'
 import type { Instrumento } from '@/db/localDb'
 import { columnasPorInstrumento, type ColumnaInstrumento } from './MatrizInstrumentos'
@@ -28,6 +31,8 @@ import { confirmar } from '@/utils/confirmar'
 import ConvertirFamilia from './ConvertirFamilia'
 import { REGLAS_RECUPERACION, esRecuperacion, type ReglaRecuperacion } from '@/db/recuperacion'
 import type { DatosDirectosDeFamilia } from '@/db/queries'
+import Boton from './comunes/Boton'
+import { describeUso } from './InstrumentosManager'
 
 interface Props {
   asignaturaId: number
@@ -36,9 +41,14 @@ interface Props {
   /** La unidad abierta en el Calificador, si se viene de una. */
   unidadInicial?: number | null
   capa?: string
-  /** Lo que es de toda el área (pesos, trimestres, borrar) está en la otra pestaña. */
+  /** Lo que es de toda el área (pesos, trimestres) está en la otra pestaña. */
   onIrAPesos: () => void
 }
+
+/** Lo que se puede quitar: una actividad (`dentroDe` nombra su instrumento) o un instrumento entero. */
+type Quitable = { id: number; nombre: string; dentroDe: string | null }
+
+const cuantos = (n: number, uno: string, varios = uno + 's') => `${n} ${n === 1 ? uno : varios}`
 
 type Anadir = { familia: number; cual: string; nombre: string; tipo: string; criterios: string[]; recuperacion: ReglaRecuperacion | null }
 
@@ -62,6 +72,8 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
   const [conversion, setConversion] = useState<{ familia: Instrumento; datos: DatosDirectosDeFamilia } | null>(null)
   const [anadir, setAnadir] = useState<Anadir | null>(null)
   const [editando, setEditando] = useState<number | null>(null)
+  /** La actividad o el instrumento cuyo «Quitar» está desplegado, con lo que guarda. */
+  const [quitando, setQuitando] = useState<{ id: number; uso: UsoDeInstrumento } | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
@@ -130,6 +142,82 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
     if (ultimo) setEditando(null)
   }
 
+  const abrirQuitar = async (id: number) => {
+    setAviso(null); setError(null)
+    if (quitando?.id === id) { setQuitando(null); return }
+    try { setQuitando({ id, uso: await usoDeInstrumento(id) }); setAnadir(null); setEditando(null) }
+    catch (e) { setError((e as Error).message) }
+  }
+
+  /** Quitar de ESTA unidad es programación: las notas se conservan y en las demás unidades no cambia nada. */
+  const quitarDeUnidad = async (q: Quitable, uso: UsoDeInstrumento) => {
+    const aqui = uso.unidades.find(x => x.unidad_id === unidad.id)
+    const guarda = aqui ? [
+      aqui.calificaciones ? cuantos(aqui.calificaciones, 'nota') : '',
+      aqui.diario ? `${cuantos(aqui.diario, 'registro')} del diario` : '',
+    ].filter(Boolean).join(' y ') : ''
+    if (!await confirmar({
+      texto: [
+        `Quitar «${q.nombre}» solo de «${unidad.nombre}».`,
+        '',
+        `Deja de evaluar ${aqui ? cuantos(aqui.criterios, 'criterio') : 'sus criterios'} en esta unidad; en las demás sigue igual.`
+          + (uso.hijos ? ' Sus actividades dejan de usarse también aquí.' : '')
+          + (guarda ? ` Lo que guarda en esta unidad (${guarda}) se conserva, sin columna hasta que lo vuelvas a añadir.` : ''),
+      ].join('\n'),
+      aceptar: 'Quitar de esta unidad',
+    })) return
+    await hacer(async () => { await retirarInstrumentoDeUnidad(q.id, unidad.id!); setQuitando(null) },
+      `«${q.nombre}» ya no se usa en «${unidad.nombre}».${guarda ? ' Sus notas de esta unidad siguen guardadas.' : ''}`)
+  }
+
+  /** Eliminar es de TODA el área, y la pregunta lo dice con cifras. */
+  const eliminarDelArea = async (q: Quitable, uso: UsoDeInstrumento) => {
+    if (!await confirmar({
+      texto: [
+        q.dentroDe
+          ? `Eliminar la actividad «${q.nombre}» (de «${q.dentroDe}») del área entera.`
+          : `Eliminar el instrumento «${q.nombre}» del área entera.`,
+        '',
+        `Se retira de TODAS las unidades (${describeUso(uso)}${uso.hijos ? `; se lleva también ${cuantos(uso.hijos, 'actividad', 'actividades')} de dentro` : ''}).`,
+        'Las notas quedan guardadas en este aparato, pero sin columna: no se ven ni cuentan. No se puede deshacer desde la app.',
+        'Si tiene rúbrica o examen, se conserva una copia en tu banco.',
+        ...(q.dentroDe ? [] : ['Los pesos de los instrumentos que quedan se revisan después en «Pesos del área».']),
+        '',
+        'Si solo sobra en esta unidad, cancela y usa «Quitar de esta unidad».',
+      ].join('\n'),
+      aceptar: 'Eliminar del área', cancelar: 'No eliminar', peligro: true,
+    })) return
+    await hacer(async () => { await eliminarInstrumento(q.id); setQuitando(null) },
+      `«${q.nombre}» se ha eliminado del área. Sus notas siguen guardadas en este aparato, sin columna.`)
+  }
+
+  /** Lo que despliega «Quitar»: las cifras y las dos salidas, cada una con su pregunta. */
+  const panelQuitar = (q: Quitable) => {
+    if (quitando?.id !== q.id) return null
+    const uso = quitando.uso
+    const aqui = uso.unidades.find(x => x.unidad_id === unidad.id)
+    const usadoAqui = (aqui?.criterios ?? 0) > 0
+    return (
+      <div data-unidad-quitar-panel data-nombre={q.nombre} role="group" aria-label={`Quitar «${q.nombre}»`}
+        style={{ marginTop: 8, padding: '10px 12px', fontSize: 13, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)' }}>
+        <div data-quitar-uso>
+          <strong>«{q.nombre}»</strong>
+          {usadoAqui && <> · en esta unidad: {cuantos(aqui!.criterios, 'criterio')}, {cuantos(aqui!.calificaciones, 'nota')}{aqui!.diario ? `, ${cuantos(aqui!.diario, 'registro')} del diario` : ''}</>}
+          {' '}· en toda el área: {describeUso(uso)}{uso.hijos ? ` · ${cuantos(uso.hijos, 'actividad', 'actividades')} dentro` : ''}.
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          {usadoAqui && <Boton data-quitar-de-unidad onClick={() => { void quitarDeUnidad(q, uso) }}>Quitar de esta unidad</Boton>}
+          <Boton variante="peligro" data-quitar-del-area onClick={() => { void eliminarDelArea(q, uso) }}>Eliminar del área entera</Boton>
+          <Boton data-quitar-cancelar onClick={() => setQuitando(null)}>Cancelar</Boton>
+        </div>
+        <div style={{ marginTop: 6 }}>
+          {usadoAqui ? '«Quitar de esta unidad» conserva las notas y no toca las demás unidades. ' : ''}
+          «Eliminar del área entera» lo retira de todas y pregunta antes.
+        </div>
+      </div>
+    )
+  }
+
   const abrirAnadir = (f: Instrumento, delInstrumento: string[], recuperacion: ReglaRecuperacion | null = null) => {
     setAviso(null); setError(null)
     // Lo normal es que la actividad evalúe lo que su instrumento evalúa en la unidad.
@@ -186,7 +274,7 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, fontWeight: 700 }}>
           Unidad
           <select data-que-unidad value={String(unidad.id)} style={{ ...boton, padding: '6px 10px', maxWidth: 'min(420px, 70vw)' }}
-            onChange={e => { setUnidadId(Number(e.target.value)); setAnadir(null); setEditando(null); setAviso(null); setError(null) }}>
+            onChange={e => { setUnidadId(Number(e.target.value)); setAnadir(null); setEditando(null); setQuitando(null); setAviso(null); setError(null) }}>
             {unidades.map(u => <option key={u.id} value={String(u.id)}>{u.nombre}{u.trimestre ? ` · ${u.trimestre}.º trim.` : ''}</option>)}
           </select>
         </label>
@@ -195,8 +283,8 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
         </span>
       </div>
 
-      {aviso && <div data-que-aviso role="status" style={{ fontSize: 13, color: '#166534', background: '#dcfce7', padding: '8px 10px', marginBottom: 10 }}>{aviso}</div>}
-      {error && <div data-que-error role="alert" style={{ fontSize: 13, color: '#991b1b', background: '#fee2e2', padding: '8px 10px', marginBottom: 10 }}>{error}</div>}
+      {aviso && <div data-que-aviso role="status" style={{ fontSize: 13, color: 'var(--bien-tinta)', background: 'var(--bien-fondo)', padding: '8px 10px', marginBottom: 10 }}>{aviso}</div>}
+      {error && <div data-que-error role="alert" style={{ fontSize: 13, color: 'var(--mal-tinta)', background: 'var(--mal-fondo)', padding: '8px 10px', marginBottom: 10 }}>{error}</div>}
 
       {familias.length === 0 && matriz && (
         <p style={{ fontSize: 14, color: 'var(--gris-600)' }}>
@@ -215,9 +303,14 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
           return (
             <section key={f.id} data-unidad-instrumento data-nombre={f.nombre}
               style={{ border: '1px solid var(--gris-300)', borderRadius: 10, padding: '10px 12px', background: 'var(--blanco)' }}>
-              <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--azul-900)', margin: 0 }}>
-                {f.nombre} <span style={{ fontWeight: 500, color: 'var(--gris-600)', fontSize: 13 }}>· {f.solo_medidas ? 'solo con medida' : `${f.peso} % del área`}</span>
-              </h3>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <h3 style={{ flex: '1 1 220px', fontSize: 15, fontWeight: 700, color: 'var(--azul-900)', margin: 0 }}>
+                  {f.nombre} <span style={{ fontWeight: 500, color: 'var(--gris-600)', fontSize: 13 }}>· {f.solo_medidas ? 'solo con medida' : `${f.peso} % del área`}</span>
+                </h3>
+                <Boton data-unidad-instrumento-quitar aria-expanded={quitando?.id === f.id} style={boton}
+                  onClick={() => { void abrirQuitar(f.id!) }}>Quitar instrumento</Boton>
+              </div>
+              {panelQuitar({ id: f.id!, nombre: f.nombre, dentroDe: null })}
 
               {cols.length === 0 && (
                 <p data-unidad-sin-uso style={{ fontSize: 13, color: 'var(--gris-600)', margin: '6px 0 0' }}>No se usa en esta unidad.</p>
@@ -249,7 +342,13 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
                         Criterios ({col.criterios.length})
                       </button>
                       {area && <BotonEditarActividad instrumento={ins} criterios={col.criterios} unidadNombre={unidad.nombre} unidadId={unidad.id} area={area} capa={capa} onCambio={releer} />}
+                      {/* La fila directa del instrumento se quita desde su cabecera. */}
+                      {ins.familia_id != null && (
+                        <Boton data-unidad-quitar aria-expanded={quitando?.id === ins.instrumento_id} style={boton}
+                          onClick={() => { void abrirQuitar(ins.instrumento_id) }}>Quitar</Boton>
+                      )}
                     </div>
+                    {ins.familia_id != null && panelQuitar({ id: ins.instrumento_id, nombre: ins.nombre, dentroDe: f.nombre })}
                     <div data-unidad-criterios data-criterios={col.criterios.map(c => c.id).join(' ')} style={{ marginTop: 6 }}>
                       {!abierto && col.criterios.map(c => <span key={c.id} title={c.descripcion} style={chip}>{c.id}</span>)}
                       {abierto && (
@@ -343,10 +442,10 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
 
       {sinActividad.length > 0 && (
         <div data-unidad-sin-actividad data-criterios={sinActividad.map(c => c.id).join(' ')}
-          style={{ marginTop: 12, fontSize: 13, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', padding: '8px 10px' }}>
+          style={{ marginTop: 12, fontSize: 13, color: 'var(--aviso-tinta)', background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', padding: '8px 10px' }}>
           <strong>{sinActividad.length} criterio{sinActividad.length !== 1 ? 's' : ''} de la unidad sin nada que lo{sinActividad.length !== 1 ? 's' : ''} evalúe:</strong>{' '}
           {sinActividad.map(c => (
-            <span key={c.id} title={c.descripcion} style={{ ...chip, color: '#92400e' }}>
+            <span key={c.id} title={c.descripcion} style={{ ...chip, color: 'var(--aviso-tinta)' }}>
               {c.id}{matriz?.criteriosFueraDeTrimestre.has(c.id) ? ' (su instrumento no aplica este trimestre)' : ''}
             </span>
           ))}

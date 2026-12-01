@@ -22,6 +22,20 @@
   --gris-100:  #f5f5f5;
   --blanco:    #ffffff;
 
+  /* Avisos: lo que antes iba escrito a mano en cada pantalla (ámbar de aviso,
+     verde de correcto, rojo de error). Con nombre, el aspecto Lámina puede
+     cambiarlos de una vez; aquí valen lo mismo que valían. */
+  --aviso-tinta:  #92400e;
+  --aviso-fuerte: #b45309;
+  --aviso-fondo:  #fffbeb;
+  --aviso-borde:  #fde68a;
+  --bien-tinta:   #166534;
+  --bien-fondo:   #dcfce7;
+  --mal-tinta:    #991b1b;
+  --mal-fuerte:   #b91c1c;
+  --mal-fondo:    #fee2e2;
+  --borde-suave:  #e5e7eb;
+
   /* Semáforo de calificaciones */
   --cal-sobresaliente: #1e7e43;
   --cal-notable:       #1f6fa5;
@@ -140,9 +154,13 @@ input:focus, select:focus, textarea:focus {
 }
 /* El scroll de un diálogo no sale de él. Al llegar al final, el gesto pasaba
    a la página de detrás y, con dos dedos en el trackpad, al navegador
-   («página anterior»). La propiedad solo actúa en lo que tiene scroll, así
-   que ponerla en todo lo de dentro no cambia nada más. */
-.modal-overlay, .modal-overlay * { overscroll-behavior: contain; }
+   («página anterior»). Va SOLO en el velo y en la tarjeta, no en todo lo de
+   dentro: un botón que recorta su texto (`overflow: hidden`) cuenta para el
+   navegador como algo con scroll propio, y con la propiedad puesta se quedaba
+   el gesto. Luis no podía deslizar la pasada con rúbrica con el cursor sobre
+   los niveles (25/11/2026). Lo que se desplace más adentro pasa el gesto a la
+   tarjeta, y de la página se encarga la regla de `html`. */
+.modal-overlay, .modal-overlay > * { overscroll-behavior: contain; }
 html:has(.modal-overlay), html:has(.modal-overlay) body { overscroll-behavior: none; }
 .modal-close {
   background: none;
@@ -269,6 +287,18 @@ html:has(.modal-overlay), html:has(.modal-overlay) body { overscroll-behavior: n
 }
 .sidebar-btn:hover { background: rgba(255,255,255,0.18); }
 .sidebar-btn--tenue { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6); }
+/* Castellano / galego: dos botones al pie del panel del menú */
+.selector-idioma { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.selector-idioma-titulo { font-size: 14px; opacity: .6; }
+.selector-idioma-boton {
+  flex: 1; min-height: 32px; border-radius: var(--radio-sm); cursor: pointer;
+  font-size: 12px; font-weight: 700; letter-spacing: .04em;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.6);
+}
+.selector-idioma-boton:hover { background: rgba(255,255,255,0.15); }
+.selector-idioma-boton.activo { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.45); color: var(--blanco); }
+.layout.plegado .selector-idioma { flex-direction: column; }
+.layout.plegado .selector-idioma-boton { width: 100%; font-size: 11px; }
 .sidebar-pie {
   padding: 8px 16px 14px;
   font-size: 10px;
@@ -703,6 +733,28 @@ a.accion-grande:hover { box-shadow: var(--sombra-md); transform: translateY(-1px
   line-height: 1.9;
 }
 
+/* ── Página «Instalar MiClase» ────────────────────────────────────────── */
+.instalar-opcion { margin-bottom: 16px; }
+.instalar-opcion p { font-size: 13.5px; color: var(--gris-600); line-height: 1.65; margin-bottom: 10px; max-width: 68ch; }
+.instalar-opcion-titulo { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: var(--azul-900); margin-bottom: 8px; }
+.instalar-num {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 50%; background: var(--azul-700); color: var(--blanco); font-size: 14px;
+}
+.instalar-opcion a.btn-primary,
+.instalar-opcion a.btn-secondary {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
+  border-radius: 8px; font-size: 14px; font-weight: 600;
+}
+.instalar-subtitulo { font-size: 13.5px; font-weight: 700; color: var(--azul-900); margin: 6px 0 4px; }
+.instalar-lista { margin: 6px 0 10px 20px; font-size: 13px; color: var(--gris-600); line-height: 1.8; }
+.instalar-aviso { border-left: 3px solid var(--ambar-500); padding-left: 10px; }
+.instalar-ok { color: var(--verde-500) !important; font-weight: 600; }
+.instalar-codigo {
+  display: inline-block; background: var(--gris-100); border: 1px solid var(--gris-300);
+  border-radius: var(--radio-sm); padding: 6px 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px;
+}
+
 /* ── Menú lateral en bloques ──────────────────────────────────────────── */
 .nav-bloque + .nav-bloque { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
 .nav-bloque-titulo {
@@ -1084,3 +1136,10 @@ td.plan-hoy { background: var(--azul-100); border-radius: var(--radio-sm); }
 }
 .hoja-accion:hover { background: var(--azul-100); border-color: var(--azul-300); }
 .hoja-accion.peligro { color: var(--cal-insuficiente); }
+
+/* Asistencia: historial a la izquierda y pase de lista a la derecha. En una
+   pantalla estrecha van uno debajo del otro: con las columnas fijas, la
+   segunda se quedaba en 78 px en el móvil y su contenido se salía. */
+.sesiones-dos { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.sesiones-nueva { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
+@media (max-width: 700px) { .sesiones-dos { grid-template-columns: minmax(0, 1fr); } }

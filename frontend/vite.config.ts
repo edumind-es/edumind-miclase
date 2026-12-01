@@ -2,7 +2,7 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { resolve } from 'path'
-import { realpathSync } from 'fs'
+import { readFileSync, realpathSync } from 'fs'
 import type { Plugin } from 'vite'
 import { escribirPaquetes } from '../scripts/empaquetar_curriculo.mjs'
 
@@ -30,9 +30,26 @@ function curriculoEmpaquetado(): Plugin {
   }
 }
 
+/**
+ * La versión sale del package.json de la raíz, la única fuente (scripts/version.mjs).
+ * Entra en el código como `__VERSION__` (src/version.ts) y en el HTML como
+ * `<meta name="miclase-version">`, que es lo que desplegar.sh comprueba en la
+ * web ya publicada.
+ */
+const VERSION: string = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')).version
+
+function versionEnElHtml(): Plugin {
+  return {
+    name: 'miclase-version',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'miclase-version', content: VERSION }, injectTo: 'head' }],
+  }
+}
+
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(VERSION) },
   plugins: [
     curriculoEmpaquetado(),
+    versionEnElHtml(),
     react(),
     VitePWA({
       // El registro del service worker lo hace ActualizacionApp.tsx, no la
@@ -51,7 +68,8 @@ export default defineConfig({
         // comunidades (6 MB en el aparato, 0,75 MB por la red una vez; workbox
         // solo vuelve a bajar lo que cambia). Así, sin red, se puede crear una
         // clase de cualquier comunidad y calificar. Decisión de Luis (nov 2026).
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}', 'curriculo/**/*.json'],
+        // `woff`: la fuente de iconos de los emoji (EmojiLamina.woff), para que Lámina no dependa de la red
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,woff}', 'curriculo/**/*.json'],
         // El motor de IA local pesa 6 MB y solo se puede usar en Chrome o Edge
         // de escritorio. Precachearlo obligaba a TODA instalación de la PWA
         // —el iPad incluido, donde no hay WebGPU— a descargarlo para nada.
@@ -97,8 +115,8 @@ export default defineConfig({
         description: 'Cuaderno del profesorado: evaluación competencial LOMLOE, asistencia y programación. Funciona sin conexión.',
         lang: 'es',
         categories: ['education', 'productivity'],
-        theme_color: '#1a4a7a',
-        background_color: '#ffffff',
+        theme_color: '#f4f2ec',
+        background_color: '#f4f2ec',
         display: 'standalone',
         orientation: 'any',
         scope: '/',

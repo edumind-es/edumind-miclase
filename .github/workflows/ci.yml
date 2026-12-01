@@ -72,6 +72,50 @@ jobs:
           path: /tmp/miclase-pruebas-*/tiros/
           if-no-files-found: ignore
 
+  # La misma tanda con el aspecto de siempre puesto por defecto (VITE_ASPECTO).
+  # Desde la 2.0.0 la tanda de arriba pasa con Lámina, que es lo que ve todo el
+  # mundo; el aspecto de siempre se conserva para quien lo elija, y sin esto un
+  # cambio podía romperlo sin que nadie lo viera.
+  #
+  # Va aparte y NO es un check obligatorio de main (el obligatorio es
+  # «pruebas», y por eso no se hace con una matriz, que le cambiaría el
+  # nombre): si falla se ve en rojo en el PR, pero no bloquea.
+  pruebas-clasico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VITE_ASPECTO: clasico
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Instalar dependencias
+        run: |
+          npm ci
+          npm --prefix frontend ci
+          npm --prefix backend ci
+      - name: Instalar poppler-utils
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Instalar el navegador
+        run: npx playwright install --with-deps chromium
+      - name: Preparar la base de datos de pruebas
+        run: npm run seed
+      - name: Pruebas con el aspecto de siempre por defecto
+        run: npm test
+      - name: Guardar capturas si ha fallado
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: capturas-clasico
+          path: /tmp/miclase-pruebas-*/tiros/
+          if-no-files-found: ignore
+
   # Avisos de seguridad de lo que llega a producción: el backend que corre en
   # el servidor y lo que el frontend mete en la app. Las herramientas de
   # compilación (--omit=dev) no salen del ordenador que compila.

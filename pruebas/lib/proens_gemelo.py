@@ -5,8 +5,7 @@ Galicia) para probar el parser de MiClase sin depender del PDF real.
 
 Reproduce lo que importa del original: las mismas tablas, con las mismas
 columnas, celdas combinadas (el instrumento y su % abarcan varios criterios)
-y textos partidos en varias líneas. El contenido es el de la programación de
-Ciencias Sociais de 6º del CEIP de Exemplo (curso 2026/2027).
+y textos partidos en varias líneas. El centro y su código son ficticios.
 
 Uso:  python3 pruebas/lib/proens_gemelo.py salida.pdf
       pdftotext -layout salida.pdf pruebas/fixtures/proens_ccss6.txt
@@ -170,7 +169,7 @@ def main(salida):
     F.append(par('PROGRAMACIÓN DIDÁCTICA LOMLOE', T))
     F.append(par('Centro educativo', H))
     F.append(tabla([[par('Código', PB), par('Centro', PB), par('Concello', PB), par('Ano académico', PB)],
-                    [par('36999999'), par('CEIP de Exemplo'), par('Pontevedra'), par('2026/2027')]],
+                    [par('36999999'), par('CEIP de Exemplo'), par('Exemplo'), par('2026/2027')]],
                    [30 * mm, 60 * mm, 45 * mm, 39 * mm]))
     F.append(par('Área/materia/ámbito', H))
     F.append(tabla([[par('Ensinanza', PB), par('Nome da área/materia/ámbito', PB), par('Curso', PB), par('Sesións semanais', PB), par('Sesións anuais', PB)],

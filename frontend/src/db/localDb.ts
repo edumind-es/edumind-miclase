@@ -97,6 +97,12 @@ export interface Asignatura extends Sincronizable {
    * declarar vale 'iguales'. Sin índice.
    */
   regla_unidades?: ReglaUnidades | null
+  /**
+   * Color (#rrggbb) y sigla propios del área, para reconocerla al calificar.
+   * Sin ellos, los que le tocan por orden y por nombre (`db/areas.ts`). Sin índice.
+   */
+  color?: string | null
+  sigla?: string | null
   orden?: number
   created_at?: string
 }
@@ -320,6 +326,23 @@ export interface Calificacion extends Sincronizable {
    * lo trae; ver `esDeEsteExamen` en `db/prueba.ts`.
    */
   prueba_id?: number | null
+  /**
+   * La nota del EXAMEN entero (en esta unidad) con el que se puso la de esta
+   * casilla. Sin índice ni versión de esquema.
+   *
+   * `valor` es lo que el examen da a ESTE criterio (sus preguntas); `nota` es
+   * lo que el alumno sacó en el examen. Para el criterio y las competencias
+   * clave cuenta `valor`; para la nota del instrumento —y con ella la del
+   * área, con la regla «por instrumento»— cuenta `nota`: un examen es una
+   * prueba y entra con su nota, no con la media de sus criterios (decisión
+   * de Luis, 30/11/2026).
+   *
+   * Va con el `valor` junto al que se anotó, y solo vale mientras la casilla
+   * siga teniendo ese valor (`notaDePruebaDe` en `calculo.ts`): una nota
+   * cambiada a mano, o por un aparato sin actualizar que no conoce este
+   * campo, la deja sin efecto sin que nadie tenga que acordarse de borrarla.
+   */
+  nota_prueba?: { nota: number; valor: number } | null
   /**
    * Nota «fantasma»: la que había en esta casilla antes de que un recálculo
    * (cambiar un examen ya corregido) la sustituyera o la dejara sin nota.

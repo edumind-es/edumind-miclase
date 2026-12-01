@@ -30,13 +30,48 @@ export async function navegadorChromium() {
     '/var/www/pasos_v2/node_modules/playwright/index.mjs',
   ]
   for (const c of candidatos) {
-    try {
-      const mod = await import(c)
-      return mod.chromium
-    } catch { /* siguiente */ }
+    let mod
+    try { mod = await import(c) } catch { continue /* siguiente */ }
+    return conIdiomaElegido(mod.chromium)
   }
   throw new Error(
     'No se encuentra Playwright. Ejecuta `npm install` en la raíz del proyecto.')
+}
+
+/**
+ * La app pregunta el idioma la primera vez que se abre (`ElegirIdioma`), con
+ * un diálogo que tapa todo. Las pruebas abren siempre un navegador nuevo, así
+ * que cada página nace con el castellano ya elegido. Una prueba que quiera ver
+ * la pregunta añade después su propio `addInitScript` que borre
+ * `miclase.idioma`: los scripts de inicio corren en el orden en que se añaden.
+ */
+const IDIOMA_ELEGIDO = () => {
+  try { if (!localStorage.getItem('miclase.idioma')) localStorage.setItem('miclase.idioma', 'es') } catch { /* about:blank */ }
+}
+
+function conIdiomaElegido(chromium) {
+  return new Proxy(chromium, {
+    get(destino, prop) {
+      if (prop !== 'launch') return Reflect.get(destino, prop)
+      return async (...args) => {
+        const navegador = await destino.launch(...args)
+        const newContext = navegador.newContext.bind(navegador)
+        navegador.newContext = async (...a) => {
+          const ctx = await newContext(...a)
+          await ctx.addInitScript(IDIOMA_ELEGIDO)
+          return ctx
+        }
+        // `browser.newPage()` crea su propio contexto sin pasar por newContext
+        const newPage = navegador.newPage.bind(navegador)
+        navegador.newPage = async (...a) => {
+          const p = await newPage(...a)
+          await p.context().addInitScript(IDIOMA_ELEGIDO)
+          return p
+        }
+        return navegador
+      }
+    },
+  })
 }
 
 /**
@@ -192,3 +227,90 @@ export async function irAlAlumnado(p) {
   })
   await p.locator('[data-alumnado-clase]').waitFor()
 }
+
+// ── Los dos marcos ───────────────────────────────────────────────────────
+// Mientras conviven el marco de siempre y el de Lámina, estas ayudas hacen lo
+// mismo en los dos, para que una prueba valga con cualquiera (se pasa la tanda
+// entera con el de siempre con `VITE_ASPECTO=clasico npm test`).
+
+/** ¿Está montado el marco de Lámina? */
+export async function enLamina(p) {
+  return await p.locator('[data-marco-lamina]').count() > 0
+}
+
+/** El menú principal, con el marco que haya. */
+export function menuPrincipal(p) {
+  return p.locator('.sidebar nav, .ml-menu nav')
+}
+
+/** El menú lateral entero y el botón que lo pliega. */
+export function menuLateral(p) {
+  return p.locator('aside.sidebar, aside.ml-menu')
+}
+export function botonPlegar(p) {
+  return p.locator('.sidebar-toggle, [data-marco-plegar]')
+}
+
+/** Elige el trimestre en la barra de la clase: desplegable en un marco, conmutador en el otro. */
+export async function elegirTrimestre(p, n) {
+  if (await enLamina(p)) await p.locator(`[data-marco-trimestre] button[aria-label="Trimestre ${n}"]`).click()
+  else await p.getByLabel('Trimestre').selectOption(String(n))
+}
+
+/** El trimestre que marca la barra, como texto («1», «2», «3»). */
+export async function trimestreElegido(p) {
+  if (await enLamina(p)) return (await p.locator('[data-marco-trimestre] button[aria-pressed="true"]').innerText()).replace(/\D/g, '')
+  return p.getByLabel('Trimestre').inputValue()
+}
+
+/** Cambia el idioma: en el menú con el marco de siempre, en «Acerca de» con Lámina. */
+export async function elegirIdioma(p, idioma) {
+  if (await p.locator('[data-selector-idioma]').count()) return p.locator(`[data-selector-idioma] [data-idioma="${idioma}"]`).click()
+  await p.locator('[data-marco-version]').click()
+  await p.locator(`[data-acerca-dialogo] [data-idioma="${idioma}"]`).click()
+  await p.keyboard.press('Escape')
+  await p.locator('[data-acerca-dialogo]').waitFor({ state: 'detached' })
+}
+
+/** ¿Marca el selector ese idioma como elegido? */
+export async function idiomaMarcado(p, idioma) {
+  if (await p.locator('[data-selector-idioma]').count()) return await p.locator(`[data-selector-idioma] [data-idioma="${idioma}"][aria-pressed="true"]`).count() === 1
+  await p.locator('[data-marco-version]').click()
+  const si = await p.locator(`[data-acerca-dialogo] [data-idioma="${idioma}"][aria-pressed="true"]`).count() === 1
+  await p.keyboard.press('Escape')
+  await p.locator('[data-acerca-dialogo]').waitFor({ state: 'detached' })
+  return si
+}
+
+/** Va a «Instalar MiClase»: entrada del menú en un marco, enlace de «Acerca de» en el otro. */
+export async function irAInstalar(p) {
+  if (await enLamina(p)) await p.locator('[data-marco-version]').click()
+  await p.getByRole('link', { name: /Instalar MiClase/ }).click()
+}
+
+/**
+ * Entra en el Calificador por el menú. Con Lámina y varias áreas el menú lleva
+ * al hub de áreas: se entra en la que la clase tiene activa, que es donde
+ * aterriza el marco de siempre.
+ */
+export async function irAlCalificador(p) {
+  await p.getByRole('link', { name: 'Calificador', exact: true }).click()
+  if (!await enLamina(p)) return
+  const hub = p.locator('[data-hub-areas] [data-hub-area]')
+  await Promise.race([hub.first().waitFor({ timeout: 4000 }), p.waitForURL('**/evaluacion', { timeout: 4000 })]).catch(() => {})
+  if (!await hub.count()) return
+  const activa = await p.evaluate(() => { const g = localStorage.getItem('miclase_clase_activa'); return g ? localStorage.getItem(`miclase_area_activa_${g}`) : null })
+  const suya = p.locator(`[data-hub-areas] [data-hub-area="${activa}"] .hub-abre`)
+  await (await suya.count() ? suya : p.locator('[data-hub-areas] .hub-abre').first()).click()
+  await p.waitForURL('**/evaluacion')
+}
+
+/** Cuántas áreas ofrece la barra de la clase: opciones de un desplegable o de la lista propia. */
+export async function areasEnLaBarra(p) {
+  if (!await enLamina(p)) return p.getByLabel('Área').locator('option').count()
+  await p.locator('[data-marco-area]').click()
+  const n = await p.locator('[data-lista-abierta] [role="option"] .sigla-area').count()
+  await p.keyboard.press('Escape')
+  return n
+}
+

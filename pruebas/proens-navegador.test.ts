@@ -1,7 +1,7 @@
 /**
  * PROENS leído en el aparato: pdf.js + `pdfTexto.ts` frente a `pdftotext -layout`.
  *
- * Los dos PDF de `fixtures/` (el gemelo y la programación real de CCSS 6.º)
+ * El PDF gemelo de `fixtures/` y, si está disponible fuera del repo, una programación real
  * se leen con pdf.js, se maquetan con `textoDeTrozos` y se pasan por
  * `parsearProens`. El resultado tiene que ser el mismo que con el texto de
  * pdftotext guardado al lado, campo a campo: centro, unidades con su peso y
@@ -11,8 +11,8 @@
  * del PDF real cambia «clima.» de línea («…do planeta clima. Terra…»). pdf.js
  * la da en su sitio; aquí se comprueba eso en vez de la igualdad.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parsearProens } from '../frontend/src/programacion/proens'
 import { textoDeDocumento } from '../frontend/src/programacion/pdfTexto'
@@ -30,12 +30,12 @@ const fixtures = join(process.cwd(), 'pruebas/fixtures')
 const n = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim()
 
 async function leerConPdfjs(fichero: string) {
-  const tarea = pdfjs.getDocument({ data: new Uint8Array(readFileSync(join(fixtures, fichero))), verbosity: 0 })
+  const tarea = pdfjs.getDocument({ data: new Uint8Array(readFileSync(isAbsolute(fichero) ? fichero : join(fixtures, fichero))), verbosity: 0 })
   try { return parsearProens(await textoDeDocumento(await tarea.promise)) } finally { await tarea.destroy() }
 }
 
 async function comparar(pdf: string, txt: string, excepciones: Record<string, (a: string, b: string) => boolean> = {}) {
-  const ref = parsearProens(readFileSync(join(fixtures, txt), 'utf8'))
+  const ref = parsearProens(readFileSync(isAbsolute(txt) ? txt : join(fixtures, txt), 'utf8'))
   const nuevo = await leerConPdfjs(pdf)
   const distintos: string[] = []
   let total = 0
@@ -66,14 +66,19 @@ async function comparar(pdf: string, txt: string, excepciones: Record<string, (a
 console.log('\n1. Gemelo de PROENS')
 await comparar('proens_ccss6.pdf', 'proens_ccss6.txt')
 
-console.log('\n2. Programación real de CCSS 6.º')
-await comparar('proens_real_ccss6.pdf', 'proens_real_ccss6.txt', {
-  'UD2.descripcion': (_a, b) => b.includes('do planeta Terra en relación coas características do clima. Determinar'),
-})
+// El documento real no está en el repo: es de un centro y no se publica. Quien lo tenga lo deja
+// en la carpeta que indique MICLASE_FIXTURES_PRIVADAS; si no, los apartados 2 y 3 se omiten.
+const privadas = process.env.MICLASE_FIXTURES_PRIVADAS || ''
+if (!privadas || !existsSync(join(privadas, 'proens_real_ccss6.pdf'))) {
+  console.log('\n2 y 3. Programación real: omitido, falta el documento (MICLASE_FIXTURES_PRIVADAS)')
+} else {
+  console.log('\n2. Programación real de CCSS 6.º')
+  await comparar(join(privadas, 'proens_real_ccss6.pdf'), join(privadas, 'proens_real_ccss6.txt'), {
+    'UD2.descripcion': (_a, b) => b.includes('do planeta Terra en relación coas características do clima. Determinar'),
+  })
 
-console.log('\n3. Lo que pdftotext pondría y no se quiere')
-{
-  const r = await leerConPdfjs('proens_real_ccss6.pdf')
+  console.log('\n3. Lo que pdftotext pondría y no se quiere')
+  const r = await leerConPdfjs(join(privadas, 'proens_real_ccss6.pdf'))
   const todo = JSON.stringify(r)
   ok(!/Borrador/.test(todo), 'la marca de agua «Borrador» (texto girado) no se cuela en ningún campo')
 }

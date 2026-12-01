@@ -19,12 +19,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  getPruebaConContexto, listarPruebas, getMatrizEvaluacion, getAlumnosByGrupo, quedarseConExamen,
+  getPruebaConContexto, listarPruebas, getExamenesPorCorregir, type ExamenPorCorregir, getMatrizEvaluacion, getAlumnosByGrupo, quedarseConExamen,
   getGrupos, getAsignaturas, getUnidades, getInstrumentos, getBancoRubricas, getBancoPruebas,
   type PruebaConContexto, type DatosDeArea, type GrupoConCount, type UnidadConCriterios, type MatrizEvaluacion,
 } from '@/db/queries'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
 import Pestanas from './comunes/Pestanas'
+import Sigla from './comunes/Sigla'
+import Icono from './comunes/Icono'
+import { useAspecto } from '@/useAspecto'
+import { identidadDeAreas } from '@/db/areas'
 import { BotonEditarActividad } from './FichaActividad'
 import { herramientaDe } from './QueEvaluoPorUnidad'
 import { abreviatura } from '@/ia/instrumentosConfig'
@@ -102,6 +106,22 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
   const { grupo, asignaturas, asignaturaId } = useClaseActiva()
   const [areaId, setAreaId] = useState<number | null>(null)
   const [verOtras, setVerOtras] = useState(false)
+  // Con Lámina se entra por un hub de áreas (como en el Calificador) en vez de
+  // por pestañas: con diez áreas, la mitad acababa escondida. Mientras no se
+  // elige ninguna, se ve el hub.
+  const aspecto = useAspecto()
+  // Con una sola área no hay entre qué elegir: se entra directo a sus unidades
+  const conHub = aspecto === 'lamina' && asignaturas.length > 1
+  const enHub = conHub && areaId == null
+  const identidad = identidadDeAreas(asignaturas)
+  // La cola de lo que espera corrección, de toda la clase. Solo se pide para el hub
+  const [porCorregir, setPorCorregir] = useState<ExamenPorCorregir[]>([])
+  useEffect(() => {
+    let vigente = true
+    if (aspecto !== 'lamina' || !grupo?.id) { setPorCorregir([]); return }
+    getExamenesPorCorregir(grupo.id, trimestre).then(l => { if (vigente) setPorCorregir(l) }).catch(() => { if (vigente) setPorCorregir([]) })
+    return () => { vigente = false }
+  }, [aspecto, grupo?.id, trimestre, recarga, lista])
   const areaElegida = asignaturas.find(a => a.id === areaId) ?? asignaturas.find(a => a.id === asignaturaId) ?? asignaturas[0] ?? null
 
   useEffect(() => {
@@ -200,10 +220,10 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
         y se corrige apuntando la cámara a cada hoja.
       </p>
 
-      {aviso && <div data-examenes-aviso style={{ fontSize: 12.5, color: '#92400e', background: '#fffbeb', padding: '8px 10px', borderRadius: 8, marginBottom: 8 }}>{aviso}</div>}
+      {aviso && <div data-examenes-aviso style={{ fontSize: 12.5, color: 'var(--aviso-tinta)', background: 'var(--aviso-fondo)', padding: '8px 10px', borderRadius: 8, marginBottom: 8 }}>{aviso}</div>}
 
       {duplicados.length > 0 && (
-        <div data-examenes-duplicados style={{ fontSize: 12.5, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', padding: '10px 12px', borderRadius: 8, marginBottom: 10, lineHeight: 1.5 }}>
+        <div data-examenes-duplicados style={{ fontSize: 12.5, color: 'var(--aviso-tinta)', background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', padding: '10px 12px', borderRadius: 8, marginBottom: 10, lineHeight: 1.5 }}>
           <strong>Hay más de un examen en el mismo sitio.</strong> Suele pasar cuando dos aparatos crean un examen
           cada uno antes de sincronizar. Se corrige con el más reciente; elige con cuál te quedas y el otro irá a tu
           banco de exámenes.
@@ -246,17 +266,70 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
         return (
           <>
             <div data-examenes-clase style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--gris-700)', marginBottom: 4 }}>{grupo.nombre}</div>
-            <Pestanas
-              pestanas={asignaturas.map(a => ({ id: String(a.id), etiqueta: a.nombre_display }))}
-              activa={String(areaElegida.id)} alCambiar={id => setAreaId(Number(id))}
-              etiqueta="Área de la que se ven las actividades" aspecto="area" style={{ marginBottom: 10 }}
-            />
-            <AreaDeExamenes
-              key={areaElegida.id} grupo={grupo} asig={areaElegida} recarga={recarga} ocupado={ocupado}
-              examenes={lista.filter(f => f.asig.id === areaElegida.id)}
-              onEditarExamen={(ins, unidad) => abrirEditor(ins, areaElegida, grupo, unidad)}
-              onAbrir={abrir} onCambio={() => setRecarga(n => n + 1)} onError={setAviso}
-            />
+            {aspecto !== 'lamina' && (
+              <Pestanas
+                pestanas={asignaturas.map(a => ({ id: String(a.id), etiqueta: a.nombre_display }))}
+                activa={String(areaElegida.id)} alCambiar={id => setAreaId(Number(id))}
+                etiqueta="Área de la que se ven las actividades" aspecto="area" style={{ marginBottom: 10 }}
+              />
+            )}
+            {enHub && (
+              <>
+                {/* Orden pedido por Luis (27/11/2026): primero las áreas, después los
+                    modelos y al final el acceso rápido a lo que queda por corregir */}
+                <p className="hub-rotulo"><span>Por área · {asignaturas.length}</span><span>Toca un área para ver sus unidades</span></p>
+                <ol className="hub-mosaico" data-examenes-hub>
+                  {asignaturas.map(a => { const id = identidad.get(a.id!)!; const n = lista.filter(f => f.asig.id === a.id).length; return (
+                    <li key={a.id} className="hub-casilla" data-examenes-hub-area={a.id} data-sigla={id.sigla}
+                      style={{ '--c': id.color, '--cp': id.papel } as React.CSSProperties}>
+                      <button type="button" className="hub-abre" onClick={() => setAreaId(a.id!)}>
+                        <Sigla sigla={id.sigla} color={id.color} />
+                        <span className="hub-nombre"><b>{a.nombre_display}</b>
+                          <span className="hub-dato">{n === 0 ? 'Sin exámenes definidos' : n === 1 ? '1 examen' : `${n} exámenes`}</span></span>
+                      </button>
+                    </li>
+                  ) })}
+                </ol>
+                <Modelos recarga={recarga} />
+                {porCorregir.length > 0 && (
+                  <>
+                    <p className="hub-rotulo"><span>Acceso rápido · por corregir · {porCorregir.length}</span><span>Corregir o ver el informe sin entrar en el área</span></p>
+                    <ol className="hub-cola" data-examenes-cola>
+                      {porCorregir.map(({ fila: f, corregidos, total }) => { const id = identidad.get(f.asig.id!); return (
+                        <li key={f.prueba.id} data-examenes-cola-examen={f.prueba.id} style={{ '--c': id?.color, '--cp': id?.papel } as React.CSSProperties}>
+                          {id && <Sigla sigla={id.sigla} color={id.color} />}
+                          <span className="hub-nombre"><b>{f.prueba.def.titulo || f.instrumento.nombre}{f.unidad ? ` · ${f.unidad.nombre}` : ''}</b>
+                            <span className="hub-dato">{f.asig.nombre_display} · {corregidos} de {total} corregidos</span></span>
+                          <span className="hub-cola-acciones">
+                            <button type="button" className="btn-secondary" data-examenes-cola-informe disabled={ocupado === f.prueba.id || corregidos === 0}
+                              title={corregidos === 0 ? 'Todavía no hay ningún alumno corregido' : 'El informe de la prueba, con lo corregido hasta ahora'}
+                              onClick={() => abrir(f.prueba.id, 'informe')}>Informe</button>
+                            <button type="button" className="btn-primary" disabled={ocupado === f.prueba.id} onClick={() => abrir(f.prueba.id, 'corregir')}>Corregir</button>
+                          </span>
+                        </li>
+                      ) })}
+                    </ol>
+                  </>
+                )}
+              </>
+            )}
+            {conHub && !enHub && (() => { const id = identidad.get(areaElegida.id!); return (
+              <div className="hub-dentro" data-examenes-dentro style={{ '--c': id?.color, '--cp': id?.papel } as React.CSSProperties}>
+                {id && <Sigla sigla={id.sigla} color={id.color} />}
+                <b>{areaElegida.nombre_display}</b>
+                <button type="button" className="btn-secondary" data-examenes-todas onClick={() => setAreaId(null)}>
+                  <Icono nombre="rejilla" lado={18} /> Todas las áreas
+                </button>
+              </div>
+            ) })()}
+            {!enHub && (
+              <AreaDeExamenes
+                key={areaElegida.id} grupo={grupo} asig={areaElegida} recarga={recarga} ocupado={ocupado}
+                examenes={lista.filter(f => f.asig.id === areaElegida.id)}
+                onEditarExamen={(ins, unidad) => abrirEditor(ins, areaElegida, grupo, unidad)}
+                onAbrir={abrir} onCambio={() => setRecarga(n => n + 1)} onError={setAviso}
+              />
+            )}
             {otras.length > 0 && (
               <div style={{ marginTop: 14 }}>
                 <button type="button" className="btn-secondary" data-examenes-otras-toggle aria-expanded={verOtras}
@@ -274,7 +347,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
         )
       })()}
 
-      <Modelos recarga={recarga} />
+      {!enHub && <Modelos recarga={recarga} />}
 
       {nuevo && (
         <ElegirInstrumentoDePrueba
