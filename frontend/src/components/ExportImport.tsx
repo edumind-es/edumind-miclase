@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { cifrarExport, descifrarExport, descargarBlob, type ExportCifrado } from '@/auth/crypto'
 import { exportarDatos, importarDatos } from '@/db/queries'
+import { EXTENSION as EXTENSION_PAQUETE } from '@/db/transporteFichero'
 import { registrarCopiaEnFichero } from '@/db/copia'
 import { db } from '@/db/localDb'
 import {
@@ -20,6 +22,8 @@ export default function ExportImport({ onClose }: Props) {
   const [trabajando, setTrabajando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [datosImport, setDatosImport] = useState<any>(null)
+  /** Lo elegido es un paquete de sincronización, no una copia: se le dice dónde va. */
+  const [esPaquete, setEsPaquete] = useState(false)
   const [conEvidencias, setConEvidencias] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   // Recuperar notas sueltas: la copia descifrada (solo en memoria), lo que
@@ -71,10 +75,19 @@ export default function ExportImport({ onClose }: Props) {
     if (!file) return
     const reader = new FileReader()
     reader.onload = ev => {
+      setEsPaquete(false)
       try {
-        const cifrado: ExportCifrado = JSON.parse(ev.target?.result as string)
+        const leido = JSON.parse(ev.target?.result as string)
+        // El paquete de AirDrop acaba en .json como la copia, y la copia de
+        // seguridad es la puerta que todo el mundo prueba primero: en vez de
+        // «no es válido», se dice qué es y dónde se abre.
+        if (leido?.formato === 'miclase-sync' || file.name.endsWith(EXTENSION_PAQUETE)) {
+          setEsPaquete(true)
+          setMsg(null)
+          return
+        }
+        const cifrado: ExportCifrado = leido
         if (paso === 'recuperar') {
-          const leido = cifrado as any
           // El índice de la copia automática en carpeta no lleva datos.
           if (leido?.formato === 'miclase-copia') {
             setMsg({ tipo: 'error', texto: 'Ese fichero es el índice de la copia automática en carpeta, no una copia con los datos. Usa una copia de seguridad descargada desde «Exportar / Importar» o desde Informes.' })
@@ -207,6 +220,21 @@ export default function ExportImport({ onClose }: Props) {
 
   // ── UI ────────────────────────────────────────────────────────────
 
+  // Lo elegido es un paquete de sincronización: se dice qué es y dónde se abre.
+  const avisoPaquete = esPaquete && (
+    <div data-es-paquete style={{ fontSize: 13, background: 'var(--azul-100)', color: 'var(--azul-900)', padding: '10px 12px', borderRadius: 8, lineHeight: 1.55 }}>
+      <strong>Esto es un paquete de sincronización</strong>, no una copia de seguridad: lo
+      generó «Compartir paquete» en otro dispositivo para pasarte sus cambios, y se aplica
+      sin borrar nada. Ábrelo en{' '}
+      <Link to="/sincronizar" onClick={onClose} style={{ fontWeight: 700, color: 'var(--azul-700)' }}>
+        Sincronizar → Recibir un paquete →
+      </Link>
+      <div style={{ fontSize: 12, color: 'var(--gris-600)', marginTop: 4 }}>
+        Las copias de seguridad acaban en <code>.miclase</code> y salen de «Exportar».
+      </div>
+    </div>
+  )
+
   return (
     <div
       className="modal-overlay"
@@ -275,6 +303,7 @@ export default function ExportImport({ onClose }: Props) {
             </div>
             <input ref={fileRef} type="file" accept=".miclase,.json" onChange={leerArchivo}
               style={{ padding: '8px 0' }} />
+            {avisoPaquete}
             {msg && <Aviso {...msg} />}
             <button className="btn-secondary" onClick={() => setPaso('menu')}>Cancelar</button>
           </div>
@@ -288,6 +317,7 @@ export default function ExportImport({ onClose }: Props) {
               verás qué notas son distintas ahora y elegirás cuáles vuelven. Lo demás se queda como está.
             </div>
             <input type="file" accept=".miclase,.json" data-recuperar-fichero onChange={leerArchivo} style={{ padding: '8px 0' }} />
+            {avisoPaquete}
             {msg && <Aviso {...msg} />}
             <button className="btn-secondary" onClick={() => setPaso('menu')}>Cancelar</button>
           </div>
