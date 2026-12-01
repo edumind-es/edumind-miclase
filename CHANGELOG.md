@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.3.0] — 2026-12-01
+
 ### Añadido
 - **Exámenes duplicados y notas sin columna se resuelven desde su aviso.** Si
   dos aparatos crearon un examen cada uno en el mismo sitio, «Exámenes y
