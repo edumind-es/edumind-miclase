@@ -1,4 +1,4 @@
-import { navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, irAlAlumnado, menuLateral, botonPlegar, irAlCalificador, areasEnLaBarra } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 import { mkdirSync } from 'node:fs'
@@ -15,13 +15,19 @@ const ok = (cond, msg, extra = '') => {
   if (!cond) fallos++
 }
 
-const navegador = await chromium.launch()
+const navegador = await chromium.launch({
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+})
 const ctx = await navegador.newContext({ viewport: { width: 1400, height: 950 } })
 const p = await ctx.newPage()
 
 const erroresConsola = []
 p.on('console', m => { if (m.type() === 'error') erroresConsola.push(m.text()) })
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
+// El currículo viaja dentro de la app (src/curriculo/): calificar no puede
+// pedirle nada al servidor, o la PWA dejaría de funcionar sin red.
+const curriculoAlServidor = []
+p.on('request', r => { if (r.url().includes('/api/curriculum/')) curriculoAlServidor.push(r.url()) })
 
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: false })
 
@@ -35,20 +41,20 @@ await foto('01-inicio')
 
 // ── 2 · Sidebar plegable ────────────────────────────────────────────────
 console.log('\n2. Menú lateral plegable')
-const anchoAntes = await p.locator('aside.sidebar').evaluate(e => e.getBoundingClientRect().width)
-await p.locator('.sidebar-toggle').click()
+const anchoAntes = await menuLateral(p).evaluate(e => e.getBoundingClientRect().width)
+await botonPlegar(p).click()
 await p.waitForTimeout(350)
-const anchoDespues = await p.locator('aside.sidebar').evaluate(e => e.getBoundingClientRect().width)
+const anchoDespues = await menuLateral(p).evaluate(e => e.getBoundingClientRect().width)
 ok(anchoDespues < anchoAntes - 100, 'el menú se pliega a rail de iconos', `${Math.round(anchoAntes)}px → ${Math.round(anchoDespues)}px`)
 await foto('02-plegado')
 await p.keyboard.press('Control+b')
 await p.waitForTimeout(350)
-const anchoVuelta = await p.locator('aside.sidebar').evaluate(e => e.getBoundingClientRect().width)
+const anchoVuelta = await menuLateral(p).evaluate(e => e.getBoundingClientRect().width)
 ok(Math.abs(anchoVuelta - anchoAntes) < 5, 'Ctrl+B lo despliega otra vez')
 
 await p.reload({ waitUntil: 'networkidle' })
 await p.waitForTimeout(400)
-const anchoTrasRecarga = await p.locator('aside.sidebar').evaluate(e => e.getBoundingClientRect().width)
+const anchoTrasRecarga = await menuLateral(p).evaluate(e => e.getBoundingClientRect().width)
 ok(Math.abs(anchoTrasRecarga - anchoAntes) < 5, 'el estado del menú se recuerda entre recargas')
 
 // ── 3 · Crear clase ─────────────────────────────────────────────────────
@@ -68,11 +74,12 @@ ok(await p.getByRole('tab', { name: 'Áreas y evaluación' }).isVisible(), 'la c
 
 // ── 4 · Alumnado ────────────────────────────────────────────────────────
 console.log('\n4. Alumnado')
-await p.getByRole('link', { name: 'Alumnado', exact: true }).click()
+await irAlAlumnado(p)
 await p.waitForTimeout(500)
-// La clase ya no se elige aquí: la manda la barra de contexto, compartida
-const selClase = p.locator('.barra-clase select').first()
-ok((await selClase.inputValue()) !== '', 'la barra de contexto lleva la clase activa a Alumnado')
+// El alumnado ya no tiene pantalla propia: `/alumnos` lleva a la pestaña de la clase activa
+ok(/\/grupos\/\d+\?pestana=alumnado/.test(p.url()), '/alumnos lleva a la pestaña «Alumnado» de la clase activa', p.url())
+ok(await p.getByRole('link', { name: 'Alumnado', exact: true }).count() === 0, 'el menú ya no tiene una entrada «Alumnado» aparte')
+ok(await p.getByRole('tab', { name: 'Alumnado' }).getAttribute('aria-selected') === 'true', 'y la pestaña queda elegida')
 
 await p.getByRole('button', { name: /Importar lista/ }).click()
 await p.getByPlaceholder('Pega aquí la lista de alumnado…').fill(
@@ -164,22 +171,22 @@ if (await chip.count()) {
 
 // ── 9 · Matriz de evaluación ────────────────────────────────────────────
 console.log('\n9. Calificador: pestañas, subpestañas y matriz')
-await p.getByRole('link', { name: 'Calificador', exact: true }).click()
+await irAlCalificador(p)
 // Esta suite mira la matriz por criterio; la vista por defecto es ya por instrumento.
 await p.locator('[data-vista="criterios"]').click({ timeout: 8000 }).catch(() => {})
 await p.waitForTimeout(2000)
 
-const pestanasArea = await p.locator('.tab-area').count()
-ok(pestanasArea === 3, 'las 3 áreas salen como pestañas', `${pestanasArea} pestañas`)
-const subpestanas = await p.locator('.tab-unidad').count()
-ok(subpestanas > 1, 'las unidades salen como subpestañas', `${subpestanas} subpestañas`)
+const pestanasArea = await areasEnLaBarra(p)
+ok(pestanasArea === 3, 'las 3 áreas salen en el selector de área de la barra', `${pestanasArea} áreas`)
+const subpestanas = await p.locator('[data-unidad-select] option').count()
+ok(subpestanas > 1, 'las unidades salen en el selector de unidad', `${subpestanas} opciones`)
 await foto('09-matriz-todo-el-curso')
 
 if (subpestanas === 0) {
   console.log('\n  ── DIAGNÓSTICO ──')
-  const pestanas = await p.locator('.tab-area').allInnerTexts()
+  const pestanas = await p.getByLabel('Área').locator('option').allInnerTexts()
   console.log('  pestañas de área:', JSON.stringify(pestanas))
-  const activa = await p.locator('.tab-area.activa').innerText().catch(() => '(ninguna)')
+  const activa = await p.getByLabel('Área').evaluate(s => s.selectedOptions[0]?.textContent).catch(() => '(ninguna)')
   console.log('  pestaña activa:', activa)
   const texto = (await p.locator('main').innerText()).slice(0, 700)
   console.log('  contenido:\n   ' + texto.split('\n').join('\n   '))
@@ -209,7 +216,7 @@ if (subpestanas === 0) {
   process.exit(1)
 }
 
-await p.locator('.tab-unidad').nth(1).click()
+await elegirUnidad(p, 1)
 await p.waitForTimeout(1400)
 const celdas = await p.locator('.celda-btn').count()
 ok(celdas > 0, 'la matriz alumno × criterio se pinta', `${celdas} casillas`)
@@ -285,9 +292,35 @@ await foto('11-celda-evaluacion')
 ok(await p.getByRole('button', { name: /📸 Foto/ }).count() === 0, 'las evidencias no se interponen entre el docente y la nota')
 await p.locator('[data-mas-toggle]').click()
 await p.waitForTimeout(300)
-ok(await p.getByRole('button', { name: /📸 Foto/ }).isVisible(), 'se puede adjuntar una foto como evidencia')
+// Un aparato nuevo trae las evidencias apagadas (datos sensibles): no se ofrecen
+ok(await p.getByRole('button', { name: /📸 Foto/ }).count() === 0, 'en un aparato nuevo las evidencias vienen apagadas')
+await p.evaluate(() => {
+  const d = { neae: false, evidencias: true }
+  localStorage.setItem('miclase.sensibles', JSON.stringify(d))
+  window.dispatchEvent(new CustomEvent('miclase:sensibles', { detail: d }))
+})
+await p.waitForTimeout(300)
+ok(await p.getByRole('button', { name: /📸 Foto/ }).isVisible(), 'encendidas, se puede adjuntar una foto como evidencia')
 ok(await p.getByRole('button', { name: /🎙 Audio/ }).isVisible(), 'y grabar audio (exposición oral, lectura)')
 ok(await p.getByRole('button', { name: /🎬 Vídeo/ }).isVisible(), 'y grabar vídeo')
+
+// Con cámara de mentira: el vídeo se graba dentro de la app, a calidad reducida
+await p.getByRole('button', { name: /🎬 Vídeo/ }).click()
+await p.locator('[data-grabador-empezar]:not([disabled])').waitFor({ timeout: 10000 })
+ok(await p.locator('[data-grabador-sistema]').isVisible(), 'la cámara del sistema sigue a mano como alternativa')
+await p.locator('[data-grabador-empezar]').click()
+await p.locator('[data-grabador-estado]').waitFor()
+await p.waitForTimeout(2500)
+await p.locator('[data-grabador-parar]').click()
+await p.locator('[data-grabador-video]').waitFor({ state: 'detached', timeout: 10000 })
+const videoGrabado = await p.evaluate(async () => {
+  const { db } = await import('/src/db/localDb.ts')
+  const e = (await db.evidencias.toArray()).find((x) => x.tipo === 'video')
+  return e ? { bytes: e.blob.size, mime: e.mime, duracion: e.duracion_ms } : null
+})
+ok(videoGrabado?.bytes > 0, 'el vídeo queda guardado como evidencia', JSON.stringify(videoGrabado))
+ok(videoGrabado && videoGrabado.bytes < 2 * 1024 * 1024, 'y pesa poco: unos segundos no llegan a 2 MB')
+ok(/^video\/(mp4|webm)$/.test(videoGrabado?.mime ?? ''), 'en un formato que se reproduce', videoGrabado?.mime)
 
 await p.locator('button.cal-8').first().click()
 await p.waitForTimeout(1000)
@@ -302,8 +335,10 @@ await p.keyboard.press('Escape')
 await p.waitForTimeout(800)
 
 ok(await p.locator('.celda-btn.cal-8').count() > 0, 'la casilla recibe la clase del semáforo')
-const fondoNota = await p.locator('.celda-btn.cal-8').first().evaluate(e => getComputedStyle(e).backgroundColor)
-ok(fondoNota === 'rgb(58, 155, 213)', 'y se pinta del color Notable, no del gris de fondo', fondoNota)
+// El color de Notable va de fondo (aspecto de siempre, o Lámina en relleno) o en
+// la raya de debajo (Lámina en filete): en los dos casos es ese color y no gris
+const fondoNota = await p.locator('.celda-btn.cal-8').first().evaluate(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderBottomColor] })
+ok(fondoNota.includes('rgb(31, 111, 165)'), 'y se pinta del color Notable, no del gris de fondo', fondoNota.join(' / '))
 await foto('12-matriz-con-nota')
 
 // ── 10b · Calificar sobre la rúbrica, indicador a indicador ─────────────
@@ -324,6 +359,7 @@ const abrirMas = async () => {
 
 // El instrumento todavía no tiene rúbrica: el botón ofrece crearla (en «Más → Ajustes»)
 await abrirMas()
+ok(await panel.locator('[data-chips-competencias]').isVisible(), 'el panel de la casilla dice con qué descriptores conecta el criterio')
 await panel.getByRole('button', { name: /Crear rúbrica/ }).click()
 await p.waitForTimeout(800)
 const editor = p.getByRole('dialog', { name: /^Rúbrica de / })
@@ -387,7 +423,7 @@ await p.waitForTimeout(800)
 
 // ── 11 · Casilla sin instrumento ────────────────────────────────────────
 console.log('\n11. Criterio sin instrumento asignado')
-await p.locator('.tab-unidad').nth(2).click()
+await elegirUnidad(p, 2)
 await p.waitForTimeout(1400)
 const sinInstr = p.locator('.celda-btn.sin-instrumento').first()
 if (await sinInstr.count()) {
@@ -409,11 +445,17 @@ await p.waitForTimeout(1800)
 ok((await p.getByText(/Selecciona un grupo desde/).count()) === 0, 'ya no exige llegar con ?grupo_id= en la URL')
 ok(await p.getByText('Media del grupo', { exact: true }).isVisible(), 'muestra el resumen del grupo directamente')
 await foto('14-seguimiento')
-ok(await p.getByRole('button', { name: /Por competencia/ }).isVisible(), 'hay vista de perfil por competencia específica')
-await p.getByRole('button', { name: /Por competencia/ }).click()
+ok(await p.getByRole('tab', { name: /Por competencia/ }).isVisible(), 'hay vista de perfil por competencia específica')
+await p.getByRole('tab', { name: /Por competencia/ }).click()
 await p.waitForTimeout(1200)
 await foto('15b-seguimiento-competencias')
-await p.getByRole('button', { name: /Por alumno/ }).click()
+await p.getByRole('tab', { name: /Competencias clave/ }).click()
+await p.locator('[data-competencias-clave]').waitFor({ timeout: 10000 })
+ok(await p.locator('[data-competencia]').count() > 0, 'Seguimiento enseña las competencias clave de la clase con sus notas', `${await p.locator('[data-competencia]').count()} competencias`)
+await p.locator('[data-competencia]').first().click()
+ok(await p.locator('[data-descriptor]').count() > 0, 'y al desplegar una, sus descriptores operativos')
+await foto('15c-seguimiento-competencias-clave')
+await p.getByRole('tab', { name: /Por alumno/ }).click()
 await p.waitForTimeout(900)
 await foto('15-seguimiento-alumnado')
 
@@ -468,14 +510,21 @@ const fBackup = await descargaBackup
 const rutaBackup = process.env.SCRATCH + '/backup.json'
 await fBackup.saveAs(rutaBackup)
 const backup = JSON.parse(readFileSync(rutaBackup, 'utf8'))
-ok(backup.version === 6, 'el backup es de la versión 6, la del esquema actual')
+ok(backup.version === 11, 'el backup es de la versión 11, la del esquema actual (equipos)')
+ok(Array.isArray(backup.planificacion) && Array.isArray(backup.eventos), 'incluye la planificación y el calendario')
+ok(Array.isArray(backup.agrupamientos), 'incluye los equipos')
 ok(Array.isArray(backup.diario), 'incluye la tabla del diario de evaluación')
+ok(Array.isArray(backup.medidas), 'incluye la tabla de medidas de atención a la diversidad')
+ok(Array.isArray(backup.tutorias) && Array.isArray(backup.modelos_tutoria), 'incluye las tablas de tutorías y de sus modelos')
 ok(Array.isArray(backup.criterio_instrumentos) && backup.criterio_instrumentos.length > 0,
    'incluye las asignaciones criterio↔instrumento', `${backup.criterio_instrumentos.length} vínculos`)
 ok(backup.grupos.length === 1 && backup.alumnos.length === 4, 'incluye clase y alumnado')
 ok(backup.calificaciones.length > 0, 'incluye las calificaciones', `${backup.calificaciones.length}`)
 ok(backup.grupos.every(g => g.updated_at), 'todos los registros llevan sello de sincronización')
 ok(backup.grupos[0].id > 1000000, 'los ids son del rango de este dispositivo', `id=${backup.grupos[0].id}`)
+
+console.log('\n16. El currículo no sale del aparato')
+ok(curriculoAlServidor.length === 0, 'ninguna petición a /api/curriculum en toda la sesión', curriculoAlServidor.slice(0, 3).join(' '))
 
 console.log(`\n${fallos === 0 ? '✅ TODO CORRECTO' : `❌ ${fallos} FALLO(S)`}`)
 if (erroresConsola.length) {

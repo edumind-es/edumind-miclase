@@ -6,8 +6,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getEvidenciasAlumno, eliminarEvidencia } from '@/db/queries'
 import { duracionLegible } from './MiniaturaEvidencia'
+import { descargarFichero } from '@/utils/compartir'
 import type { Alumno, Evidencia, TipoEvidencia } from '@/db/localDb'
 
+import { confirmar } from '@/utils/confirmar'
 const ICONO: Record<string, string> = { foto: '📸', audio: '🎙', video: '🎬' }
 const ETIQUETA: Record<string, string> = { foto: 'Fotos', audio: 'Audios', video: 'Vídeos' }
 const EXTENSION: Record<string, string> = { foto: 'jpg', audio: 'webm', video: 'mp4' }
@@ -53,19 +55,21 @@ export default function EvidenciasGaleria({ alumno, onClose }: Props) {
   }, [onClose, ampliada])
 
   const borrar = async (ev: EvConUrl) => {
-    if (!confirm('¿Eliminar esta evidencia? No se puede deshacer.')) return
+    if (!await confirmar('¿Eliminar esta evidencia? No se puede deshacer.')) return
     await eliminarEvidencia(ev.id!)
     URL.revokeObjectURL(ev.url)
     setEvidencias(prev => prev.filter(e => e.id !== ev.id))
     setAmpliada(null)
   }
 
+  // El blob sale por `descargarFichero`: descarga en la web y hoja de
+  // compartir en la app, donde un `<a download>` no haría nada.
   const descargar = (ev: EvConUrl) => {
-    const a = document.createElement('a')
-    a.href = ev.url
     const ext = ev.mime?.split('/')[1]?.split(';')[0] || EXTENSION[ev.tipo] || 'bin'
-    a.download = `evidencia-${alumno.apellidos}-${ev.fecha.slice(0, 10)}.${ext}`
-    a.click()
+    descargarFichero(
+      `evidencia-${alumno.apellidos}-${ev.fecha.slice(0, 10)}.${ext}`,
+      ev.blob, ev.mime || 'application/octet-stream', 'Evidencia de evaluación',
+    ).catch(() => {})
   }
 
   return (

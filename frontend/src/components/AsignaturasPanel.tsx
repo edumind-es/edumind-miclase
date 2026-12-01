@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import ProgramacionPanel from './ProgramacionPanel'
 import RubricaEditor from './RubricaEditor'
+import NotaFinalPanel from './NotaFinalPanel'
+import type { ReglaArea, ReglaFinal } from '@/db/localDb'
 import {
   getAsignaturas, getAsignaturaDetalle, crearAsignatura, crearAsignaturasEnLote,
   eliminarAsignatura, crearInstrumento, eliminarInstrumento, actualizarInstrumento,
 } from '@/db/queries'
-import { useAppStore } from '@/store/useAppStore'
 import { TIPOS_INSTRUMENTO, getInstrConfig } from '@/ia/instrumentosConfig'
-import { api } from '@/api'
+import * as curriculo from '@/curriculo'
+import { NOMBRES_AREAS } from './nombresAreas'
 
+import { confirmar } from '@/utils/confirmar'
+import { useAspecto } from '@/useAspecto'
+import { useClaseActiva } from '@/contexto/ClaseActiva'
+import { identidadDeAreas } from '@/db/areas'
+import ColorDeArea from './ColorDeArea'
+import Sigla from './comunes/Sigla'
 // Mapa de slugs curriculares → nombres legibles
 const NOMBRES: Record<string, string> = {
   'ciencias-naturales':               'Ciencias de la Naturaleza',
@@ -50,6 +59,12 @@ interface Asignatura {
   id: number
   nombre: string
   nombre_display: string
+  /** Color y sigla propios del área (Lámina). Sin ellos, los que le tocan. */
+  color?: string | null
+  sigla?: string | null
+  pesos_trimestres?: string
+  regla_final?: ReglaFinal | null
+  regla_area?: ReglaArea | null
   instrumentos?: Instrumento[]
 }
 
@@ -67,16 +82,31 @@ interface RubricaOpen {
   asignaturaNombre: string
 }
 
+/** Pestañas de cada área: programación, instrumentos y cómo sale la nota final. */
+type Pestana = 'instrumentos' | 'programacion' | 'final'
+
 function humanizarSlug(slug: string): string {
   if (NOMBRES[slug]) return NOMBRES[slug]
+  if (NOMBRES_AREAS[slug]) return NOMBRES_AREAS[slug]
   return slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
 export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onCambio }: Props) {
   const [asignaturas, setAsignaturas] = useState<Asignatura[]>([])
+  // El color y la sigla de área solo se ven (y se editan) con el aspecto Lámina
+  const aspecto = useAspecto()
+  const { recargarAsignaturas } = useClaseActiva()
+  const identidad = identidadDeAreas(asignaturas)
   const [disponibles, setDisponibles] = useState<string[]>([])
-  const [expandida, setExpandida] = useState<number | null>(null)
-  const [tabActiva, setTabActiva] = useState<Record<number, 'instrumentos' | 'programacion'>>({})
+  // `?area=<id>&seccion=programacion|instrumentos` abre esa área por la
+  // sección pedida: es como llega el calificador cuando avisa de que una
+  // familia no tiene criterios en la unidad. Solo se lee al montar.
+  const [params] = useSearchParams()
+  const areaPedida = Number(params.get('area')) || null
+  const seccionPedida = params.get('seccion') === 'instrumentos' ? 'instrumentos' : 'programacion'
+  const [expandida, setExpandida] = useState<number | null>(areaPedida)
+  const [tabActiva, setTabActiva] = useState<Record<number, Pestana>>(
+    areaPedida ? { [areaPedida]: seccionPedida } : {})
   const [selector, setSelector] = useState(false)
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [nombreLibre, setNombreLibre] = useState('')
@@ -89,17 +119,15 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
   const [instrEditId, setInstrEditId] = useState<number | null>(null)
   const [instrEditForm, setInstrEditForm] = useState({ nombre: '', tipo: '', peso: 0 })
 
-  const headers = useAppStore(s => s._headers)
 
   const getTab = (id: number) => tabActiva[id] || 'programacion'
-  const setTab = (id: number, tab: 'instrumentos' | 'programacion') =>
+  const setTab = (id: number, tab: Pestana) =>
     setTabActiva(t => ({ ...t, [id]: tab }))
 
   const cargar = async () => {
     const [asigs, currList] = await Promise.all([
       getAsignaturas(Number(grupoId)),
-      fetch(api(`/api/curriculum/asignaturas?etapa=${etapa}&comunidad=${encodeURIComponent(comunidad)}`),
-        { headers: headers() }).then(r => r.json()).catch(() => []),
+      curriculo.asignaturas(etapa, comunidad).catch(() => []),
     ])
     const conInstr = await Promise.all(
       asigs.map(async (a: any) => {
@@ -109,11 +137,7 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
     )
     setAsignaturas(conInstr)
     const slugsYa = new Set(asigs.map((a: any) => a.nombre))
-    setDisponibles(
-      Array.isArray(currList)
-        ? currList.map((c: any) => c.asignatura).filter((s: string) => !slugsYa.has(s))
-        : []
-    )
+    setDisponibles(currList.map(c => c.asignatura).filter(s => !slugsYa.has(s)))
     onCambio?.()
   }
 
@@ -190,13 +214,13 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
   }
 
   const borrarInstrumento = async (instrId: number, nombre: string) => {
-    if (!confirm(`¿Eliminar «${nombre}»?\n\nSe eliminarán también sus calificaciones y dejará de estar asignado a los criterios.`)) return
+    if (!await confirmar(`¿Eliminar «${nombre}»?\n\nSe eliminarán también sus calificaciones y dejará de estar asignado a los criterios.`)) return
     await eliminarInstrumento(instrId)
     cargar()
   }
 
   const borrarAsignatura = async (a: Asignatura) => {
-    if (!confirm(`¿Eliminar el área «${a.nombre_display}»?\n\nSe eliminarán su programación, sus instrumentos y todas sus calificaciones. No se puede deshacer.`)) return
+    if (!await confirmar({ texto: `¿Eliminar el área «${a.nombre_display}»?\n\nSe eliminarán su programación, sus instrumentos y todas sus calificaciones. No se puede deshacer.`, aceptar: 'Eliminar el área', peligro: true })) return
     await eliminarAsignatura(a.id)
     if (expandida === a.id) setExpandida(null)
     cargar()
@@ -315,7 +339,7 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
         {asignaturas.map(a => {
           const nInstr = a.instrumentos?.length || 0
           return (
-          <div key={a.id} style={{ border: '1px solid var(--gris-200, #e5e7eb)', borderRadius: 8 }}>
+          <div key={a.id} style={{ border: '1px solid var(--gris-200, var(--borde-suave))', borderRadius: 8 }}>
             <div
               onClick={() => setExpandida(expandida === a.id ? null : a.id)}
               style={{
@@ -326,6 +350,7 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
               }}
             >
               <div style={{ minWidth: 0 }}>
+                {aspecto === 'lamina' && identidad.get(a.id) && <><Sigla sigla={identidad.get(a.id)!.sigla} color={identidad.get(a.id)!.color} />{' '}</>}
                 <span style={{ fontWeight: 600, fontSize: 14 }}>{a.nombre_display}</span>
                 <span style={{ marginLeft: 10, fontSize: 12, color: nInstr ? 'var(--gris-600)' : 'var(--ambar-500)' }}>
                   {nInstr} instrumento{nInstr !== 1 ? 's' : ''}
@@ -344,8 +369,12 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
 
             {expandida === a.id && (
               <div style={{ borderTop: '1px solid var(--gris-300)' }}>
+                {aspecto === 'lamina' && identidad.get(a.id) && (
+                  <ColorDeArea areaId={a.id} nombre={a.nombre_display} identidad={identidad.get(a.id)!} siglaPropia={a.sigla}
+                    alCambiar={async () => { await cargar(); await recargarAsignaturas() }} />
+                )}
                 <div style={{ display: 'flex', borderBottom: '1px solid var(--gris-300)', background: 'var(--gris-100)' }}>
-                  {(['programacion', 'instrumentos'] as const).map(tab => (
+                  {(['programacion', 'instrumentos', 'final'] as const).map(tab => (
                     <button key={tab} onClick={() => setTab(a.id, tab)}
                       style={{
                         padding: '8px 16px', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600,
@@ -353,7 +382,7 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
                         background: 'transparent',
                         color: getTab(a.id) === tab ? 'var(--azul-700)' : 'var(--gris-600)',
                       }}>
-                      {tab === 'instrumentos' ? '🎯 Instrumentos' : '📋 Programación'}
+                      {tab === 'instrumentos' ? '🎯 Instrumentos' : tab === 'final' ? '🏁 Nota final' : '📋 Programación'}
                     </button>
                   ))}
                 </div>
@@ -367,13 +396,13 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
                             const total = a.instrumentos!.reduce((s, i) => s + (i.peso || 0), 0)
                             const ok = total === 100
                             const over = total > 100
-                            const barColor = ok ? '#166534' : over ? '#dc2626' : '#b45309'
-                            const barBg = ok ? '#dcfce7' : over ? '#fee2e2' : '#fef3c7'
+                            const barColor = ok ? 'var(--bien-tinta)' : over ? '#dc2626' : 'var(--aviso-fuerte)'
+                            const barBg = ok ? 'var(--bien-fondo)' : over ? 'var(--mal-fondo)' : '#fef3c7'
                             return (
                               <div
                                 title="Reparto por defecto de los instrumentos en el área. Es el que se aplica a los criterios que no declaran el suyo propio en la programación."
                                 style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, padding: '6px 10px', background: barBg, borderRadius: 6 }}>
-                                <div style={{ flex: 1, height: 5, background: '#e5e7eb', borderRadius: 3 }}>
+                                <div style={{ flex: 1, height: 5, background: 'var(--borde-suave)', borderRadius: 3 }}>
                                   <div style={{ width: `${Math.min(total, 100)}%`, height: '100%', background: barColor, borderRadius: 3, transition: 'width .3s' }} />
                                 </div>
                                 <span style={{ fontSize: 12, fontWeight: 700, color: barColor, whiteSpace: 'nowrap' }}>
@@ -439,7 +468,7 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
                                   title="Editar la rúbrica de este instrumento"
                                   style={{
                                     fontSize: 11, padding: '3px 8px', borderRadius: 5, cursor: 'pointer',
-                                    background: ins.tipo === 'rubrica' ? '#166534' : 'white',
+                                    background: ins.tipo === 'rubrica' ? 'var(--bien-tinta)' : 'white',
                                     color: ins.tipo === 'rubrica' ? 'white' : 'var(--gris-600)',
                                     border: ins.tipo === 'rubrica' ? 'none' : '1px solid var(--gris-300)',
                                     fontWeight: 600, whiteSpace: 'nowrap',
@@ -513,6 +542,10 @@ export default function AsignaturasPanel({ grupoId, etapa, curso, comunidad, onC
                       onIrAInstrumentos={() => setTab(a.id, 'instrumentos')}
                       onCambio={cargar}
                     />
+                  )}
+
+                  {getTab(a.id) === 'final' && (
+                    <NotaFinalPanel asignatura={a} onCambio={cargar} />
                   )}
                 </div>
               </div>

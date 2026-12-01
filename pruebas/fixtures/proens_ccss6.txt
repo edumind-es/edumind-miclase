@@ -5,13 +5,13 @@ XUNTA DE GALICIA | CONSELLERÍA DE EDUCACIÓN, CIENCIA, UNIVERSIDADES E FORMACI�
 
 PROGRAMACIÓN DIDÁCTICA LOMLOE
 Centro educativo
-Código                Centro                                 Concello                   Ano académico
-36999999              CEIP de Exemplo                         Pontevedra                 2026/2027
+Código                Centro                                 Concello                 Ano académico
+36999999              CEIP de Exemplo                        Exemplo                  2026/2027
 
 Área/materia/ámbito
-Ensinanza                      Nome da área/materia/ámbito                Curso     Sesións          Sesións
-                                                                                    semanais         anuais
-Educación primaria             Ciencias Sociais                           6º Pri.   2                70
+Ensinanza                      Nome da área/materia/ámbito              Curso     Sesións          Sesións
+                                                                                  semanais         anuais
+Educación primaria             Ciencias Sociais                         6º Pri.   2                70
 
 Tipo de oferta
                        Tipo de oferta
@@ -24,7 +24,7 @@ Tipo de oferta
 
 
 
-22/09/2026 20:22:24                                                                                 Páxina 1 de 22
+22/09/2026 20:22:24                                                                               Páxina 1 de 22
 XUNTA DE GALICIA | CONSELLERÍA DE EDUCACIÓN, CIENCIA, UNIVERSIDADES E FORMACIÓN PROFESIONAL
 
 

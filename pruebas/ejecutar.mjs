@@ -114,6 +114,10 @@ async function principal() {
     await paquete('pruebas/paquete-fichero.test.ts', paqueteFichero, ['--platform=node', '--format=esm'])
     await suite('paquete por fichero (AirDrop)', 'node', [paqueteFichero])
 
+    const copia = join(scratch, 'copia.mjs')
+    await paquete('pruebas/copia.test.ts', copia, ['--platform=node', '--format=esm'])
+    await suite('copia automática en carpeta', 'node', [copia])
+
     const taxonomias = join(scratch, 'taxonomias.mjs')
     await paquete('pruebas/taxonomias.test.ts', taxonomias, ['--platform=node', '--format=esm'])
     await suite('sugerencia de instrumentos', 'node', [taxonomias])
@@ -122,17 +126,33 @@ async function principal() {
     await paquete('pruebas/cobertura.test.ts', cobertura, ['--platform=node', '--format=esm'])
     await suite('competencias y cobertura', 'node', [cobertura])
 
+    const resumenCurso = join(scratch, 'resumen-curso.mjs')
+    await paquete('pruebas/resumen-curso.test.ts', resumenCurso, ['--platform=node', '--format=esm'])
+    await suite('«Todo el curso» por familia', 'node', [resumenCurso])
+
     const pegar = join(scratch, 'pegar-notas.mjs')
     await paquete('pruebas/pegar-notas.test.ts', pegar, ['--platform=node', '--format=esm'])
     await suite('columna de notas pegada de Excel', 'node', [pegar])
+
+    const moodle = join(scratch, 'importar-moodle.mjs')
+    await paquete('pruebas/importar-moodle.test.ts', moodle, ['--platform=node', '--format=esm'])
+    await suite('CSV de calificaciones de Edixgal (Moodle)', 'node', [moodle])
 
     const familias = join(scratch, 'familias.mjs')
     await paquete('pruebas/familias.test.ts', familias, ['--platform=node', '--format=esm'])
     await suite('plantillas de hijos por familia', 'node', [familias])
 
+    const familiasSinCriterio = join(scratch, 'familias-sin-criterio.mjs')
+    await paquete('pruebas/familias-sin-criterio.test.ts', familiasSinCriterio, ['--platform=node', '--format=esm'])
+    await suite('familias sin criterio en la unidad', 'node', [familiasSinCriterio])
+
     const rubrica = join(scratch, 'rubrica.mjs')
     await paquete('pruebas/rubrica.test.ts', rubrica, ['--platform=node', '--format=esm'])
     await suite('parseo de rúbricas', 'node', [rubrica])
+
+    const hojaOmr = join(scratch, 'hoja-omr.mjs')
+    await paquete('pruebas/hoja-omr.test.ts', hojaOmr, ['--platform=node', '--format=esm'])
+    await suite('hoja de respuestas: geometría y QR', 'node', [hojaOmr])
 
     const rubricaImportar = join(scratch, 'rubrica-importar.mjs')
     await paquete('pruebas/rubrica-importar.test.ts', rubricaImportar, ['--platform=node', '--format=esm'])
@@ -141,6 +161,52 @@ async function principal() {
     const pruebaEscrita = join(scratch, 'prueba-escrita.mjs')
     await paquete('pruebas/prueba-escrita.test.ts', pruebaEscrita, ['--platform=node', '--format=esm'])
     await suite('prueba escrita: nota e importación', 'node', [pruebaEscrita])
+
+    const competencias = join(scratch, 'competencias-clave.mjs')
+    await paquete('pruebas/competencias-clave.test.ts', competencias, ['--platform=node', '--format=esm'])
+    await suite('competencias clave: niveles e informe', 'node', [competencias])
+    await suite('conexión con los descriptores operativos', 'node', ['pruebas/conexiones.test.mjs'])
+
+    const curriculoEmpaquetado = join(scratch, 'curriculo-empaquetado.mjs')
+    await paquete('pruebas/curriculo-empaquetado.test.ts', curriculoEmpaquetado, ['--platform=node', '--format=esm'])
+    await suite('currículo empaquetado en la app', 'node', [curriculoEmpaquetado])
+
+    const informePrueba = join(scratch, 'informe-prueba.mjs')
+    await paquete('pruebas/informe-prueba.test.ts', informePrueba, ['--platform=node', '--format=esm'])
+    await suite('informe de una prueba corregida', 'node', [informePrueba])
+
+    const medidas = join(scratch, 'medidas.mjs')
+    await paquete('pruebas/medidas.test.ts', medidas, ['--platform=node', '--format=esm'])
+    await suite('medidas: adaptación curricular y refuerzo en el cálculo', 'node', [medidas])
+
+    const analisisAlumno = join(scratch, 'analisis-alumno.mjs')
+    await paquete('pruebas/analisis-alumno.test.ts', analisisAlumno, ['--platform=node', '--format=esm'])
+    await suite('análisis de un alumno frente al grupo', 'node', [analisisAlumno])
+    const informeActividad = join(scratch, 'informe-actividad.mjs')
+    await paquete('pruebas/informe-actividad.test.ts', informeActividad, ['--platform=node', '--format=esm'])
+    await suite('informe de un alumno en una actividad', 'node', [informeActividad])
+
+    const informeMinimos = join(scratch, 'informe-minimos.mjs')
+    await paquete('pruebas/informe-minimos.test.ts', informeMinimos, ['--platform=node', '--format=esm'])
+    await suite('mínimos de consecución en el informe individual', 'node', [informeMinimos])
+
+    const tutorias = join(scratch, 'tutorias.mjs')
+    await paquete('pruebas/tutorias.test.ts', tutorias, ['--platform=node', '--format=esm'])
+    await suite('tutorías: modelos, acuerdos y acta', 'node', [tutorias])
+    const equipos = join(scratch, 'equipos.mjs')
+    await paquete('pruebas/equipos.test.ts', equipos, ['--platform=node', '--format=esm'])
+    await suite('equipos y agrupamientos: reparto y alcance', 'node', [equipos])
+
+    const recuperacion = join(scratch, 'recuperacion.mjs')
+    await paquete('pruebas/recuperacion.test.ts', recuperacion, ['--platform=node', '--format=esm'])
+    await suite('recuperación por criterio: reglas y nota del área', 'node', [recuperacion])
+    const planificacion = join(scratch, 'planificacion-semanal.mjs')
+    await paquete('pruebas/planificacion-semanal.test.ts', planificacion, ['--platform=node', '--format=esm'])
+    await suite('planificación semanal: volcado de un .md', 'node', [planificacion])
+
+    const migracionUnidades = join(scratch, 'migracion-unidades.mjs')
+    await paquete('pruebas/migracion-unidades.test.ts', migracionUnidades, ['--platform=node', '--format=esm'])
+    await suite('unidades estancas: colocar notas antiguas', 'node', [migracionUnidades])
 
     const vinculos = join(scratch, 'vinculos.mjs')
     await paquete('pruebas/vinculos.test.ts', vinculos, ['--platform=node', '--format=esm'])
@@ -154,12 +220,53 @@ async function principal() {
     await paquete('pruebas/proens.test.ts', proens, ['--platform=node', '--format=esm'])
     await suite('lectura de programaciones PROENS', 'node', [proens])
 
+    const proensNavegador = join(scratch, 'proens-navegador.mjs')
+    await paquete('pruebas/proens-navegador.test.ts', proensNavegador, ['--platform=node', '--format=esm'])
+    await suite('PROENS leído en el aparato (pdf.js)', 'node', [proensNavegador])
+
+    const bloques = join(scratch, 'bloques-familia.mjs')
+    await paquete('pruebas/bloques-familia.test.ts', bloques, ['--platform=node', '--format=esm'])
+    await suite('bloques de lo que una familia guarda a su nombre', 'node', [bloques])
+    const nombreActividad = join(scratch, 'nombre-actividad.mjs')
+    await paquete('pruebas/nombre-actividad.test.ts', nombreActividad, ['--platform=node', '--format=esm'])
+    await suite('nombre de una actividad por unidad', 'node', [nombreActividad])
+
     const directo = join(scratch, 'transporte-directo.mjs')
     await paquete('pruebas/transporte-directo.test.ts', directo, ['--platform=node', '--format=esm'])
     await suite('transporte del enlace directo', 'node', [directo])
 
+    const planoAulaMap = join(scratch, 'plano-aulamap.mjs')
+    await paquete('pruebas/plano-aulamap.test.ts', planoAulaMap, ['--platform=node', '--format=esm'])
+    await suite('plano de clase con AulaMap', 'node', [planoAulaMap])
+
+    const idiomas = join(scratch, 'idiomas.mjs')
+    await paquete('pruebas/idiomas.test.ts', idiomas, ['--platform=node', '--format=esm'])
+    await suite('idiomas: castellano y galego', 'node', [idiomas])
+
+    const aspecto = join(scratch, 'aspecto.mjs')
+    await paquete('pruebas/aspecto.test.ts', aspecto, ['--platform=node', '--format=esm'])
+    await suite('aspecto: el interruptor de Lámina', 'node', [aspecto])
+
+    const areas = join(scratch, 'areas.mjs')
+    await paquete('pruebas/areas.test.ts', areas, ['--platform=node', '--format=esm'])
+    await suite('áreas: sigla y color', 'node', [areas])
+
+    const reparto = join(scratch, 'reparto.mjs')
+    await paquete('pruebas/reparto.test.ts', reparto, ['--platform=node', '--format=esm'])
+    await suite('pestañas: las que no caben pasan a «Más»', 'node', [reparto])
+
+    // En CommonJS: react-dom/server hace `require('util')` y empaquetado como
+    // módulo ES no arranca
+    const iconos = join(scratch, 'iconos.cjs')
+    await paquete('pruebas/iconos.test.ts', iconos, ['--platform=node', '--format=cjs'])
+    await suite('iconos: la familia y su pieza', 'node', [iconos])
+
     await suite('lector de QR', 'node', ['pruebas/lectorqr.test.mjs'])
     await suite('empaquetado nativo', 'node', ['pruebas/empaquetado-nativo.test.mjs'])
+    await suite('trinquete de Lámina: lo que se retira no vuelve', 'node', ['pruebas/trinquete.test.mjs'])
+    await suite('emoji de Lámina: todos tienen icono de línea', 'node', ['pruebas/emoji-lamina.test.mjs'])
+    await suite('versión: un número, con su entrada en el CHANGELOG', 'node', ['pruebas/version.test.mjs'])
+    await suite('versión descargable: página, lanzadores y guion coinciden', 'node', ['pruebas/descargable.test.mjs'])
   }
 
   // ── Con navegador, pero sin servidor ───────────────────────────────
@@ -170,6 +277,15 @@ async function principal() {
       ['--format=iife', '--global-name=Enlace'])
     await suite('enlace directo', 'node', ['pruebas/enlace-directo.test.mjs'],
       { BUNDLE: enlace })
+
+    // El escáner de hojas: el lector como IIFE para el navegador y la hoja de
+    // muestra como CommonJS para Node (qrcode usa require por dentro).
+    const lectorHoja = join(scratch, 'lector-hoja.js')
+    await paquete('frontend/src/utils/lectorHoja.ts', lectorHoja, ['--format=iife', '--global-name=LectorHoja'])
+    const hojaDemo = join(scratch, 'hoja-demo.cjs')
+    await paquete('pruebas/lib/hojaDemo.ts', hojaDemo, ['--platform=node', '--format=cjs'])
+    await suite('escáner de hojas de respuestas', 'node', ['pruebas/hoja-escaner.test.mjs'],
+      { BUNDLE_LECTOR: lectorHoja, HOJA_DEMO: hojaDemo })
   }
 
   // ── Con backend y servidor de desarrollo ───────────────────────────
@@ -179,6 +295,16 @@ async function principal() {
     const bd = join(scratch, 'prueba.db')
     if (resolve(bd) === BD_PRODUCCION) throw new Error('jamás contra la BD de producción')
     cpSync(BD_PRODUCCION, bd)
+    // La copia se vuelve a sembrar con el currículo del árbol de trabajo: si
+    // no, las pruebas verían el de producción, anterior a los cambios. Va
+    // siempre, también con --solo: las suites del currículo dependen de ella.
+    {
+      const inicio = Date.now()
+      const { bien, salida } = await correr('node', ['backend/src/db/seed.js'], { DB_PATH: bd })
+      const seg = ((Date.now() - inicio) / 1000).toFixed(1)
+      console.log(gris('  carga del currículo (seed)… ') + (bien ? verde(`✓ ${seg}s`) : rojo(`✗ ${seg}s`)))
+      if (!bien) resultados.push({ nombre: 'carga del currículo (seed)', bien, salida, seg })
+    }
 
     const puertoApi = await puertoLibre()
     const api = `http://127.0.0.1:${puertoApi}`
@@ -204,33 +330,83 @@ async function principal() {
 
     const entorno = { SYNC_API: `${api}/api/sync`, API: api, BASE: base }
     await suite('buzón del servidor', 'node', ['pruebas/sync.test.mjs'], entorno)
+    await suite('competencias clave en el currículo del servidor', 'node', ['pruebas/competencias-clave-api.test.mjs'], entorno)
+    const curriculoVsServidor = join(scratch, 'curriculo-vs-servidor.mjs')
+    await paquete('pruebas/curriculo-vs-servidor.test.ts', curriculoVsServidor, ['--platform=node', '--format=esm'])
+    await suite('currículo empaquetado frente al servidor', 'node', [curriculoVsServidor], entorno)
+
+    // Un segundo backend, sobre su propia copia, con el buzón cerrado.
+    const bdCerrado = join(scratch, 'prueba-cerrado.db')
+    cpSync(BD_PRODUCCION, bdCerrado)
+    const puertoCerrado = await puertoLibre()
+    const apiCerrado = `http://127.0.0.1:${puertoCerrado}`
+    const cerrado = arrancar('backend con el buzón cerrado', 'node', ['backend/src/index.js'], {
+      env: { PORT: String(puertoCerrado), DB_PATH: bdCerrado, NODE_ENV: 'development', JWT_SECRET: SECRETO, MICLASE_BUZON: 'cerrado' },
+    })
+    await esperarA(`${apiCerrado}/api/health`, { proceso: cerrado })
+    await suite('buzón cerrado por configuración', 'node', ['pruebas/buzon-cerrado.test.mjs'],
+      { ...entorno, API_CERRADO: apiCerrado, JWT_SECRET: SECRETO })
     await suite('texto de un PDF de PROENS', 'node', ['pruebas/proens-api.test.mjs'], entorno)
     await suite('importar PROENS desde la interfaz', 'node', ['pruebas/proens-ui.test.mjs'], entorno)
     await suite('importar rúbrica desde la interfaz', 'node', ['pruebas/rubrica-importar-ui.test.mjs'], entorno)
     await suite('banco de rúbricas', 'node', ['pruebas/rubrica-banco-ui.test.mjs'], entorno)
+    await suite('banco de pruebas', 'node', ['pruebas/prueba-banco-ui.test.mjs'], entorno)
     await suite('copiar y vincular criterios', 'node', ['pruebas/copiar-vincular-ui.test.mjs'], entorno)
+    await suite('copia automática en carpeta, de punta a punta', 'node', ['pruebas/copia-ui.test.mjs'], entorno)
     await suite('diario de evaluación desde la interfaz', 'node', ['pruebas/diario-ui.test.mjs'], entorno)
     await suite('calificador por instrumento', 'node', ['pruebas/calificador-instrumentos-ui.test.mjs'], entorno)
+    await suite('vaciar o mover una columna en una unidad', 'node', ['pruebas/columna-unidad-ui.test.mjs'], entorno)
     await suite('familias e hijos desde el gestor', 'node', ['pruebas/familias-ui.test.mjs'], entorno)
+    await suite('«Qué evalúo» unidad a unidad', 'node', ['pruebas/que-evaluo-unidad-ui.test.mjs'], entorno)
+    await suite('«Exámenes y pruebas» por área', 'node', ['pruebas/examenes-area-ui.test.mjs'], entorno)
+    await suite('rúbrica propia por unidad y modelos', 'node', ['pruebas/rubrica-unidad-ui.test.mjs'], entorno)
+    await suite('informe de un alumno en una actividad, en pantalla', 'node', ['pruebas/informe-actividad-ui.test.mjs'], entorno)
     await suite('familias e hijos en el calificador', 'node', ['pruebas/familias-calificador-ui.test.mjs'], entorno)
-    await suite('aterrizaje desde Excel', 'node', ['pruebas/aterrizaje-ui.test.mjs'], entorno)
+    await suite('convertir lo que ya hay en una familia en su primer hijo', 'node', ['pruebas/familias-convertir-ui.test.mjs'], entorno)
+    await suite('diálogos que no se cierran solos', 'node', ['pruebas/dialogos-velo-ui.test.mjs'], entorno)
+    await suite('aterrizaje desde Excel','node', ['pruebas/aterrizaje-ui.test.mjs'], entorno)
+    await suite('aspecto Lámina: apagado no cambia nada','node', ['pruebas/aspecto-ui.test.mjs'], entorno)
+    await suite('marco Lámina: menú, barra, lista y Acerca de','node', ['pruebas/marco-lamina-ui.test.mjs'], entorno)
+    await suite('nada cortado en cuatro tamaños','node', ['pruebas/nada-cortado-ui.test.mjs'], entorno)
+    await suite('Calificador en Lámina: filete y relleno','node', ['pruebas/calificador-lamina-ui.test.mjs'], entorno)
+    await suite('datos sensibles (NEAE y evidencias) apagados por defecto', 'node', ['pruebas/datos-sensibles-ui.test.mjs'], entorno)
     await suite('plegado por competencia y cobertura', 'node', ['pruebas/cobertura-ui.test.mjs'], entorno)
     await suite('importar backup reconoce un paquete', 'node', ['pruebas/importar-paquete-ui.test.mjs'], entorno)
+    await suite('«Todo el curso»: los tres trimestres a la vez', 'node', ['pruebas/resumen-curso-ui.test.mjs'], entorno)
+    await suite('medidas de atención a la diversidad desde la interfaz', 'node', ['pruebas/medidas-ui.test.mjs'], entorno)
+    await suite('ficha rápida del alumno desde el Calificador', 'node', ['pruebas/ficha-rapida-ui.test.mjs'], entorno)
+    await suite('seguimiento de tutorías desde la interfaz', 'node', ['pruebas/tutorias-ui.test.mjs'], entorno)
+    await suite('equipos de la clase desde la interfaz', 'node', ['pruebas/equipos-ui.test.mjs'], entorno)
+    await suite('recuperar notas de una copia sin importarla', 'node', ['pruebas/recuperar-copia-ui.test.mjs'], entorno)
+    await suite('equipos: la nota de un alumno a su equipo', 'node', ['pruebas/equipos-nota-ui.test.mjs'], entorno)
+    await suite('recuperación por criterio desde la interfaz', 'node', ['pruebas/recuperacion-ui.test.mjs'], entorno)
+    await suite('planificación semanal y calendario desde la interfaz', 'node', ['pruebas/planificacion-ui.test.mjs'], entorno)
     await suite('prueba escrita desde la interfaz', 'node', ['pruebas/prueba-escrita-ui.test.mjs'], entorno)
+    await suite('planilla de corrección desde la interfaz', 'node', ['pruebas/planilla-ui.test.mjs'], entorno)
+    const hojaDemoUi = join(scratch, 'hoja-demo-ui.cjs')
+    await paquete('pruebas/lib/hojaDemo.ts', hojaDemoUi, ['--platform=node', '--format=cjs'])
+    await suite('corregir por cámara desde la interfaz', 'node', ['pruebas/escaner-ui.test.mjs'], { ...entorno, HOJA_DEMO: hojaDemoUi })
     await suite('evaluación rápida: vínculos y examen', 'node', ['pruebas/evaluacion-rapida-examen.test.mjs'], entorno)
+    await suite('plano de clase con AulaMap desde la interfaz', 'node', ['pruebas/plano-aulamap-ui.test.mjs'], entorno)
+    await suite('castellano o galego, e instalar MiClase', 'node', ['pruebas/idioma-ui.test.mjs'], entorno)
     await suite('interfaz', 'node', ['pruebas/e2e.test.mjs'], entorno)
     await suite('migración de esquema', 'node', ['pruebas/migracion.test.mjs'], entorno)
     await suite('escáner sin detector nativo', 'node', ['pruebas/escaner-sin-detector.test.mjs'], entorno)
     await suite('sync por buzón, dos dispositivos', 'node', ['pruebas/sync-dos-dispositivos.test.mjs'], entorno)
+    await suite('buzón: publicar la contraseña creada sin él', 'node', ['pruebas/buzon-publicar-ui.test.mjs'], entorno)
     await suite('sync directa, sin servidor', 'node', ['pruebas/sync-directo.test.mjs'], entorno)
     await suite('emparejamiento por pantalla', 'node', ['pruebas/emparejar-ui.test.mjs'], entorno)
     await suite('sincronizar sin silencios', 'node', ['pruebas/sync-sin-silencios.test.mjs'], entorno)
+    await suite('notas entre tres aparatos', 'node', ['pruebas/sync-varios-aparatos.test.mjs'], entorno)
+    await suite('fotos y vídeos: lo que viaja y lo que ocupa', 'node', ['pruebas/evidencias-peso.test.mjs'], entorno)
   }
 
   // ── Contra producción ──────────────────────────────────────────────
   if (soloProduccion) {
     console.log('Contra producción')
     await suite('emparejamiento en producción', 'node', ['pruebas/emparejar-produccion.test.mjs'])
+    // El .zip de «Instalar MiClase» vive en GitHub: que responda y sea de esta versión
+    await suite('versión descargable publicada en GitHub', 'bash', ['scripts/empaquetar_descargable.sh', '--comprobar'])
   }
 }
 
@@ -250,7 +426,7 @@ if (fallidas.length) {
   console.log(rojo(`\n${'─'.repeat(60)}`))
   for (const f of fallidas) {
     console.log(rojo(`\n✗ ${f.nombre}`))
-    console.log(f.salida.trimEnd().split('\n').slice(-40).join('\n'))
+    console.log(f.salida.trimEnd().split('\n').slice(-(Number(process.env.LINEAS) || 40)).join('\n'))
   }
 }
 

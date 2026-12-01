@@ -20,11 +20,13 @@ import {
 import CorregirPrueba from './CorregirPrueba'
 import { notaDeRubrica, nivelANota, calificativo } from '@/db/calculo'
 import { getInstrConfig } from '@/ia/instrumentosConfig'
-import { api } from '@/api'
+import * as curriculo from '@/curriculo'
 import type { Alumno, Grupo, Asignatura, Instrumento } from '@/db/localDb'
 import InstrumentosManager from './InstrumentosManager'
 import CapturaEvidencia, { type EvidenciaCapturada } from './CapturaEvidencia'
 import { trimestreActual, aplicaEnTrimestre } from '@/db/calculo'
+import { claveUnidad } from '@/db/migracionUnidades'
+import { verNeae, verEvidencias } from '@/db/datosSensibles'
 
 type Criterio = { id: string; descripcion: string }
 type NivelRubrica = { nombre: string; valor: number; descripcion?: string }
@@ -132,7 +134,10 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
     getInstrumentos(asignaturaId).then(setInstrumentos)
     getUnidades(asignaturaId).then(us => {
       setUnidades(us)
-      setUnidadId(us.some(u => u.id === cfg.unidad_id) ? cfg.unidad_id : null)
+      // La casilla lleva la unidad en la clave: con unidades hay que estar en
+      // una. Se recuerda la última; si no vale, la primera del trimestre.
+      const delTrimestre = us.filter(u => u.trimestre == null || u.trimestre === trimestre)
+      setUnidadId(us.some(u => u.id === cfg.unidad_id) ? cfg.unidad_id : (delTrimestre[0] ?? us[0])?.id ?? null)
     })
   }, [asignaturaId, refrescoInstr])
 
@@ -148,12 +153,8 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
   // 5) Criterios del currículo, filtrados por la unidad activa
   useEffect(() => {
     if (!asig || !grupo) { setCriterios([]); return }
-    const cursoNorm = String(grupo.curso).replace('º', '').replace('ª', '') + 'º'
-    const url = `/api/curriculum/criterios?asignatura=${encodeURIComponent(asig.nombre)}&curso=${cursoNorm}&etapa=${grupo.etapa}&comunidad=${encodeURIComponent(asig.comunidad || grupo.comunidad)}`
-    fetch(api(url))
-      .then(r => { if (!r.ok) throw new Error(); return r.json() })
-      .then((all: Criterio[]) => {
-        const lista = Array.isArray(all) ? all : []
+    curriculo.criterios(asig.nombre, grupo.curso, grupo.etapa, asig.comunidad || grupo.comunidad)
+      .then((lista: Criterio[]) => {
         if (unidadId) {
           const u = unidades.find(u => u.id === unidadId)
           const ids = new Set((u?.criterios || []).map(c => c.criterio_id))
@@ -182,7 +183,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
   // rúbrica se despachaba con un clic y sus indicadores no salían nunca.
   useEffect(() => {
     if (!instrumentoId) { setNiveles([]); setIndicadores([]); return }
-    getRubrica(instrumentoId).then(r => {
+    getRubrica(instrumentoId, unidadId).then(r => {
       if (!r) { setNiveles([]); setIndicadores([]); return }
       try {
         const nvs = JSON.parse(r.niveles_json) as NivelRubrica[]
@@ -191,7 +192,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
         setIndicadores(Array.isArray(inds) ? inds.filter(i => i?.nombre) : [])
       } catch { setNiveles([]); setIndicadores([]) }
     })
-  }, [instrumentoId])
+  }, [instrumentoId, unidadId])
 
   // Examen del instrumento para la unidad elegida (o el general)
   const esPruebaEscrita = instrumentoSel?.tipo === 'prueba-escrita'
@@ -211,11 +212,12 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
     if (!instrumentoId || !criterioId) { setValorActual(null); return }
     let vigente = true
     ;(async () => {
-      const c = await getCalificacionUnica(alumno.id!, instrumentoId, criterioId, trimestre)
+      const c = await getCalificacionUnica(alumno.id!, instrumentoId, criterioId, trimestre, claveUnidad(unidadId))
       let marcas = c?.niveles_rubrica ?? {}
       // El examen puede estar corregido aunque este criterio no tenga nota suya.
-      if (prueba && Object.keys(marcas).length === 0) {
-        marcas = await getRespuestasDeExamen(alumno.id!, instrumentoId, trimestre, destinosPrueba)
+      // Y solo las de ESTE examen, no las del que ocupó antes el sitio.
+      if (prueba) {
+        marcas = await getRespuestasDeExamen(alumno.id!, instrumentoId, trimestre, claveUnidad(unidadId), [criterioId, ...destinosPrueba], prueba.id)
       }
       if (!vigente) return
       setValorActual(c?.valor ?? null)
@@ -241,7 +243,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
         alumno_id: alumno.id!, instrumento_id: instrumentoId, criterio_id: criterioId,
         asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa,
         comunidad: asig.comunidad || grupo.comunidad, trimestre,
-        valor, observacion: observacion.trim() || null, unidad_id: unidadId,
+        valor, observacion: observacion.trim() || null, unidad_id: claveUnidad(unidadId),
         ...(niveles_rubrica !== undefined ? { niveles_rubrica } : {}),
       }])
       setValorActual(valor)
@@ -271,17 +273,18 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
     setGuardando(true)
     try {
       const r = await guardarExamenDeAlumno({
-        alumno_id: alumno.id!, instrumento_id: instrumentoId, trimestre, unidad_id: unidadId,
+        alumno_id: alumno.id!, instrumento_id: instrumentoId, trimestre, unidad_id: claveUnidad(unidadId),
         def: prueba.def, respuestas, destinos: destinosPrueba,
         area: { asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa, comunidad: asig.comunidad || grupo.comunidad },
         observacion: { criterio_id: criterioId, texto: observacion.trim() || null },
       })
       if (criterioId in r.porCriterio) setValorActual(r.porCriterio[criterioId])
+      const tambien = r.tambien.length ? ` · también en ${r.tambien.map(t => t.nota != null && t.nota !== r.nota ? `${t.nombre} (${t.nota})` : t.nombre).join(', ')}` : ''
       setMsg({
         tipo: 'ok',
         texto: r.nota == null
-          ? 'Examen sin anotar: nota borrada'
-          : `Examen: ${r.nota}${r.criterios.length > 1 ? ` · nota puesta en ${r.criterios.join(', ')}` : ` guardado en ${criterioId}`}`,
+          ? `Examen sin anotar: nota borrada${tambien}`
+          : `Examen: ${r.nota}${r.criterios.length > 1 ? ` · nota puesta en ${r.criterios.join(', ')}` : ` guardado en ${criterioId}`}${tambien}`,
       })
     } catch {
       setMsg({ tipo: 'error', texto: 'No se pudo guardar el examen' })
@@ -322,11 +325,11 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
         <div>
           <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--azul-900)' }}>
             {alumno.apellidos}, {alumno.nombre}
-            {alumno.neae ? <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--ambar-500)', fontWeight: 700 }}>NEAE</span> : null}
+            {alumno.neae && verNeae() ? <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--ambar-500)', fontWeight: 700 }}>NEAE</span> : null}
           </div>
           <div style={{ fontSize: 13, color: 'var(--gris-600)' }}>
             {grupo ? `${grupo.nombre} · ${grupo.curso_escolar}` : 'Sin clase activa'}
-            {nEvidencias > 0 && ` · ${nEvidencias} evidencia${nEvidencias !== 1 ? 's' : ''}`}
+            {nEvidencias > 0 && verEvidencias() && ` · ${nEvidencias} evidencia${nEvidencias !== 1 ? 's' : ''}`}
           </div>
         </div>
         <button onClick={onCerrar} className="modal-close" aria-label="Cerrar panel">✕</button>
@@ -352,8 +355,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
               {asignaturas.map(a => <option key={a.id} value={a.id}>{a.nombre_display}</option>)}
             </select>
             {unidades.length > 0 && (
-              <select value={unidadId ?? ''} onChange={e => setUnidadId(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">Todos los criterios</option>
+              <select value={unidadId ?? ''} onChange={e => setUnidadId(e.target.value ? Number(e.target.value) : null)} aria-label="Unidad">
                 {unidades.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
               </select>
             )}
@@ -381,7 +383,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
                         border: '2px solid', minHeight: 42,
                         borderColor: activo ? 'var(--azul-700)' : conInstr ? 'var(--gris-300)' : '#fed7aa',
                         background: activo ? 'var(--azul-700)' : 'white',
-                        color: activo ? 'white' : conInstr ? 'var(--gris-600)' : '#b45309',
+                        color: activo ? 'white' : conInstr ? 'var(--gris-600)' : 'var(--aviso-fuerte)',
                       }}>
                       {c.id}
                       {!conInstr && <span style={{ marginLeft: 4, fontSize: 10 }}>⚠</span>}
@@ -398,7 +400,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
           ) : (
             <div style={{ fontSize: 13, color: 'var(--gris-600)', marginBottom: 12 }}>
               No hay criterios disponibles (¿sin conexión con el servidor de currículo?).
-              Puedes guardar evidencias igualmente.
+              {verEvidencias() && ' Puedes guardar evidencias igualmente.'}
             </div>
           )}
 
@@ -431,7 +433,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
                 </div>
               </div>
             ) : (
-              <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, fontSize: 12.5, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e' }}>
+              <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, fontSize: 12.5, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)' }}>
                 Esta área no tiene instrumentos de evaluación todavía.{' '}
                 <button onClick={() => setManagerAbierto(true)}
                   style={{ background: 'none', border: 'none', color: 'var(--azul-500)', fontWeight: 700, cursor: 'pointer', fontSize: 12.5, padding: 0, textDecoration: 'underline' }}>
@@ -465,6 +467,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
               respuestas={marcado}
               destinos={destinosPrueba}
               criterioActual={criterioId}
+              unidadId={unidadId}
               guardando={guardando}
               onCambio={guardarRespuestas}
             />
@@ -586,7 +589,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
           )}
 
           {asignaturas.length === 0 && (
-            <div style={{ padding: '10px 14px', borderRadius: 8, fontSize: 12.5, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', marginBottom: 12 }}>
+            <div style={{ padding: '10px 14px', borderRadius: 8, fontSize: 12.5, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', marginBottom: 12 }}>
               Esta clase no tiene áreas configuradas.{' '}
               <Link to={`/grupos/${grupo.id}?pestana=areas`} style={{ color: 'var(--azul-500)', fontWeight: 700 }}>Configurarla →</Link>
             </div>

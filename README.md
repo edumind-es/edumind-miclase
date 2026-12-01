@@ -26,7 +26,9 @@ nota + foto**.
 - **Evaluación rápida con QR**: hoja imprimible de códigos por clase (solo
   códigos anónimos, nunca nombres), escáner con la cámara y panel táctil con
   criterios, rúbricas y teclado de notas.
-- **Plano de clase**: toque en el alumno → evaluación rápida.
+- **Plano de clase** con [AulaMap](https://aulamap.github.io), de Juan José de
+  Haro (jjdeharo): mesas y mobiliario en centímetros reales, alumnado
+  arrastrado a su mesa y equipos; toque en el alumno → evaluación rápida.
 - **Evidencias**: foto, audio con cronómetro y vídeo, con galería por alumno.
 - **Motor de cálculo real**: peso de instrumento → nota de criterio → peso de
   criterio → nota de área → pesos de trimestre → nota final, con escala
@@ -117,5 +119,4 @@ reutilice. Ver [LICENSE](LICENSE) y [NOTICE](NOTICE).
 EDUmind® es marca registrada. El código es libre; la marca y los logotipos no
 se ceden con él — ver [TRADEMARKS.md](TRADEMARKS.md).
 
-Por **Luis Vilela Acuña** — maestro de Educación Física
-(Pontevedra).
+Por **Luis Vilela Acuña**.

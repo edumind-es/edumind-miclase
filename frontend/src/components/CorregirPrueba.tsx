@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 import {
-  notaDePrueba, puntosDePregunta, ACIERTO, FALLO, EN_BLANCO,
+  notaDePrueba, pruebaDeUnidad, puntosDePregunta, escalonesDePregunta, ACIERTO, FALLO, EN_BLANCO, LETRAS,
   type PruebaDef, type PreguntaPrueba,
 } from '@/db/prueba'
 import { calificativo } from '@/db/calculo'
@@ -19,18 +19,26 @@ interface Props {
   /** Criterios en los que este examen pone nota, según la programación. */
   destinos: string[]
   criterioActual: string
+  /**
+   * La unidad desde la que se corrige. Si el examen etiqueta sus preguntas
+   * por unidad, la nota que se enseña es la de las preguntas de esta; las
+   * demás se corrigen igual (el examen es uno) y se marcan.
+   */
+  unidadId?: number | null
   guardando: boolean
   onCambio: (respuestas: Record<string, number>) => void
 }
 
 const formato = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
 
-export default function CorregirPrueba({ def, respuestas, destinos, criterioActual, guardando, onCambio }: Props) {
+export default function CorregirPrueba({ def, respuestas, destinos, criterioActual, unidadId, guardando, onCambio }: Props) {
   // Lo que se está tecleando en cada casilla de puntos, antes de darlo por bueno.
   const [borrador, setBorrador] = useState<Record<string, string>>({})
   useEffect(() => { setBorrador({}) }, [respuestas])
 
-  const r = notaDePrueba(def, respuestas, destinos)
+  const propia = pruebaDeUnidad(def, unidadId)
+  const deEstaUnidad = new Set(propia.preguntas.map(p => p.id))
+  const r = notaDePrueba(propia, respuestas, destinos)
 
   const poner = (id: string, valor: number | undefined) => {
     const siguiente = { ...respuestas }
@@ -104,7 +112,7 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
         })}
       </div>
       {!(criterioActual in r.porCriterio) && (
-        <div style={{ padding: '8px 12px', borderRadius: 8, fontSize: 12, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', marginBottom: 8 }}>
+        <div style={{ padding: '8px 12px', borderRadius: 8, fontSize: 12, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', marginBottom: 8 }}>
           Este examen no tiene ninguna pregunta de <strong>{criterioActual}</strong>: corregirlo pone nota en los demás criterios, no en este.
         </div>
       )}
@@ -125,6 +133,28 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
                   <span style={{ marginLeft: 6, fontSize: 10.5, color: 'var(--gris-500)', fontWeight: 700 }}>
                     {p.criterio_id || 'todos'}
                   </span>
+                )}
+                {!deEstaUnidad.has(p.id) && (
+                  <span data-pregunta-otra-unidad style={{ marginLeft: 6, fontSize: 10.5, color: 'var(--gris-500)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    de otra unidad · no cuenta en esta
+                  </span>
+                )}
+                {/* La planilla de corrección, delante mientras se corrige: la
+                    respuesta esperada y cómo se reparten los puntos. */}
+                {p.clave && (
+                  <div data-pregunta-clave style={{ fontSize: 11.5, color: 'var(--bien-tinta)', marginTop: 2 }}>
+                    <span aria-hidden="true">🔑 </span>{p.clave}
+                  </div>
+                )}
+                {p.correccion && (
+                  <div data-pregunta-correccion style={{ fontSize: 11.5, color: 'var(--gris-600)', marginTop: 2 }}>
+                    {p.correccion}
+                  </div>
+                )}
+                {p.notas && (
+                  <div data-pregunta-notas style={{ fontSize: 11, color: 'var(--gris-500)', marginTop: 2, fontStyle: 'italic' }}>
+                    {p.notas}
+                  </div>
                 )}
               </div>
 
@@ -148,9 +178,45 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
                     onClick={() => alternar(p.id, 0)} title="Cero puntos" aria-label={`Pregunta ${i + 1}: cero puntos`}>0</button>
                 </div>
               )}
+              {/* Los niveles de corrección de la pregunta, de un toque: con
+                  rúbrica propia, cada nivel con su texto; sin ella, los
+                  escalones que deja el reparto («0,25 por cada acerto»). */}
+              {def.tipo === 'puntos' && (() => {
+                const escalones = escalonesDePregunta(p)
+                if (!escalones.length) return null
+                const conTexto = !!p.niveles?.length
+                return (
+                  <div data-pregunta-niveles style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2 }}>
+                    {escalones.map(puntos => {
+                      const nivel = p.niveles?.find(n => n.puntos === puntos)
+                      const marcado = anotada && resp === puntos
+                      return (
+                        <button key={puntos} type="button" disabled={guardando}
+                          data-nivel={formato(puntos)} aria-pressed={marcado}
+                          title={nivel?.texto || `${formato(puntos)} puntos`}
+                          aria-label={`Pregunta ${i + 1}: ${formato(puntos)} puntos${nivel?.texto ? ` · ${nivel.texto}` : ''}`}
+                          onClick={() => alternar(p.id, puntos)}
+                          style={{
+                            ...btn(marcado, puntos === p.max ? 'var(--verde-500)' : puntos === 0 ? 'var(--rojo-500)' : 'var(--azul-500)'),
+                            flex: conTexto ? '1 1 150px' : '0 0 auto', textAlign: 'left', lineHeight: 1.3,
+                            padding: conTexto ? '5px 8px' : undefined, whiteSpace: 'normal',
+                          }}>
+                          <strong>{formato(puntos)}</strong>
+                          {nivel?.texto && <span style={{ fontWeight: 400, fontSize: 11, marginLeft: 5 }}>{nivel.texto}</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
 
               {def.tipo === 'test' && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  {p.correcta != null && p.opciones?.[p.correcta] != null && (
+                    <span title={p.opciones[p.correcta]} style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--verde-500)', marginRight: 2 }}>
+                      {LETRAS[p.correcta]}
+                    </span>
+                  )}
                   <button style={btn(resp === ACIERTO, 'var(--verde-500)')} disabled={guardando}
                     onClick={() => alternar(p.id, ACIERTO)} aria-pressed={resp === ACIERTO} aria-label={`Pregunta ${i + 1}: acierto`}>✓ Acierto</button>
                   <button style={btn(resp === FALLO, 'var(--rojo-500)')} disabled={guardando}

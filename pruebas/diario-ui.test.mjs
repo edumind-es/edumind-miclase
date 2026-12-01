@@ -8,7 +8,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -26,9 +26,10 @@ const ok = (cond, msg, extra = '') => {
 const navegador = await chromium.launch()
 const ctx = await navegador.newContext({ viewport: { width: 1500, height: 1000 } })
 const p = await ctx.newPage()
+await gestorEnPesosDelArea(p)
 const erroresConsola = []
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
-p.on('dialog', d => d.accept())
+await aceptarConfirmaciones(p)
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: true })
 
 /** Estado vivo en IndexedDB del primer alumno: notas (criterio → {valor, origen}) y registros del diario. */
@@ -100,7 +101,7 @@ try {
   await p.getByText(/Programación importada/).waitFor({ timeout: 15000 })
   await p.getByRole('button', { name: 'Cerrar' }).click()
 
-  await p.getByRole('link', { name: 'Alumnado', exact: true }).click()
+  await irAlAlumnado(p)
   await p.waitForTimeout(500)
   await p.getByRole('button', { name: /Importar lista/ }).click()
   await p.getByPlaceholder('Pega aquí la lista de alumnado…').fill('Abad Ríos, Ana\nBello Souto, Bruno\nCasal Vidal, Carla')
@@ -114,7 +115,7 @@ try {
   // Esta suite mira la matriz por criterio; la vista por defecto es ya por instrumento.
   await p.locator('[data-vista="criterios"]').click({ timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(1500)
-  await p.locator('.tab-unidad').nth(1).click()
+  await elegirUnidad(p, 1)
   await p.waitForTimeout(1200)
   await p.locator('.celda-btn:not(.sin-instrumento)').first().click()
   await panel.waitFor({ timeout: 8000 })
@@ -122,7 +123,7 @@ try {
   await diario.waitFor({ timeout: 5000 })
   const origen = (await panel.getByText(/^CRITERIO /).textContent()).replace('CRITERIO ', '').trim()
   let e = await estado()
-  ok(e.version === 60, 'la base está en la versión 6 del esquema', `idb v${e.version}`)
+  ok(e.version === 110, 'la base está en la versión 11 del esquema', `idb v${e.version}`)
   ok(Object.keys(e.notas).length === 0 && e.registros.length === 0, 'sin notas ni registros todavía')
   ok(await panel.locator('button.cal-5').count() === 1, 'sin registros, la parrilla 0-10 sigue a la vista')
 

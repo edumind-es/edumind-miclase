@@ -290,11 +290,14 @@ ok(paquete.formato === 'miclase-sync' && paquete.sobres.length > 0,
 ok(!!paquete.salt && !!paquete.verificador,
   'y lleva sal y verificador, para que un aparato nuevo pueda desbloquear sin servidor')
 
-// Lo mismo que se le exige al buzón del servidor: que no se lea nada en claro
-const enTexto = JSON.stringify(paquete)
-ok(!enTexto.includes('Xoán') && !enTexto.includes('Ledo'),
-  'el nombre del alumnado NO aparece en el fichero')
-ok(!enTexto.includes('5ºB'), 'ni el nombre de la clase')
+// Lo mismo que se le exige al buzón del servidor: que no se lea nada en claro.
+// Se mira lo que va en claro (cabecera y campos sueltos de cada sobre), no la
+// carga cifrada: en megabytes de base64 un «Ledo» sale por azar de vez en
+// cuando, y la prueba fallaba sin que nada estuviera mal.
+const enClaro = JSON.stringify({ ...paquete, sobres: paquete.sobres.map(({ payload, iv, ...resto }) => resto) })
+ok(!enClaro.includes('Xoán') && !enClaro.includes('Ledo'),
+  'el nombre del alumnado NO aparece en claro en el fichero')
+ok(!enClaro.includes('5ºB'), 'ni el nombre de la clase')
 ok(paquete.sobres.every((s) => s.iv && s.payload),
   'cada sobre va con su vector de inicialización y su carga cifrada')
 
@@ -332,12 +335,14 @@ const ids = await A.evaluate(async () => (await window.localDb.db.alumnos.toArra
 ok(new Set(ids).size === ids.length, 'no hay dos registros con el mismo id', ids.join(', '))
 
 console.log('\n10. El servidor no ha pintado nada en la sincronizacion')
-const deSync = apiTocadaPorB.filter((u) => u.startsWith('/api/sync'))
+// `/api/sync/disponible` solo pregunta si hay buzón: es público y no lleva datos.
+const deSync = apiTocadaPorB.filter((u) => u.startsWith('/api/sync') && !u.startsWith('/api/sync/disponible'))
 ok(deSync.length === 0, 'la tablet no ha llamado al buzon ni una sola vez',
   deSync.join(', ') || 'ninguna llamada')
-// Lo unico que toca el servidor es el arranque de la app (sesion), y en un
-// dispositivo sin conexion tampoco impide usarla: aqui se aborto y siguio.
-ok(apiTocadaPorB.every((u) => u.startsWith('/api/auth')),
+// Lo unico que toca el servidor es el arranque de la app (sesion y si hay
+// buzon), y en un dispositivo sin conexion tampoco impide usarla: aqui se
+// aborto y siguio.
+ok(apiTocadaPorB.every((u) => u.startsWith('/api/auth') || u.startsWith('/api/sync/disponible')),
   'lo unico que intento fue la sesion al arrancar, y aun asi funciono todo',
   [...new Set(apiTocadaPorB)].join(', ') || 'nada')
 

@@ -11,7 +11,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -31,7 +31,7 @@ const ctx = await navegador.newContext({ viewport: { width: 1500, height: 1100 }
 const p = await ctx.newPage()
 const erroresConsola = []
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
-p.on('dialog', d => d.accept())
+await aceptarConfirmaciones(p)
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: true })
 const aparece = (loc) => loc.waitFor({ timeout: 6000 }).then(() => true, () => false)
 
@@ -112,7 +112,7 @@ try {
   await p.getByRole('button', { name: /Importar 7 unidades/ }).click({ timeout: 20000 })
   await p.getByText(/Programación importada/).waitFor({ timeout: 15000 })
   await p.getByRole('button', { name: 'Cerrar' }).click()
-  await p.getByRole('link', { name: 'Alumnado', exact: true }).click()
+  await irAlAlumnado(p)
   await p.waitForTimeout(500)
   await p.getByRole('button', { name: /Importar lista/ }).click()
   await p.getByPlaceholder('Pega aquí la lista de alumnado…').fill('Abad Ríos, Ana\nBello Souto, Bruno')
@@ -125,7 +125,7 @@ try {
   // Esta suite mira la matriz por criterio; la vista por defecto es ya por instrumento.
   await p.locator('[data-vista="criterios"]').click({ timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(1500)
-  await p.locator('.tab-unidad').nth(1).click()
+  await elegirUnidad(p, 1)
   await p.waitForTimeout(1200)
 
   const ini = await bd()
@@ -159,12 +159,13 @@ try {
   await panel.getByRole('button', { name: 'Cerrar' }).click()
 
   console.log('\n2. Entrar por el código del alumno, como tras escanear su QR')
-  await p.getByRole('link', { name: /Evaluar QR/ }).click()
+  await p.getByRole('link', { name: /Exámenes y pruebas/ }).click()
   await p.getByPlaceholder('M7KP2').fill(ini.codigos[1])
   await p.getByRole('button', { name: 'Abrir', exact: true }).click()
   ok(await aparece(p.getByText('Bello Souto, Bruno')), 'se abre la evaluación rápida del alumno')
   const rapida = p.locator('.card').filter({ hasText: 'Bello Souto, Bruno' })
-  await rapida.locator('select').filter({ hasText: 'Todos los criterios' }).selectOption({ label: ini.unidad })
+  // Con unidades, la evaluación rápida siempre está en una (la casilla lleva la unidad en la clave).
+  await rapida.locator('select[aria-label="Unidad"]').selectOption({ label: ini.unidad })
   await p.waitForTimeout(800)
 
   console.log('\n3. El vínculo vale también aquí')
@@ -207,7 +208,7 @@ try {
   // Esta suite mira la matriz por criterio; la vista por defecto es ya por instrumento.
   await p.locator('[data-vista="criterios"]').click({ timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(1500)
-  await p.locator('.tab-unidad').nth(1).click()
+  await elegirUnidad(p, 1)
   await p.waitForTimeout(1200)
   await abrirCelda(1, e2, ini.examen.nombre)
   ok(await aparece(panel.locator('[data-corregir-prueba]').getByText('3 de 3 anotadas · 6 / 10 puntos')), 'el examen sale corregido')

@@ -2,9 +2,12 @@
  * Lo que el docente hace DENTRO de una familia de instrumentos.
  *
  * Va debajo de cada familia en ⚙ Instrumentos. Lista sus hijos —speaking,
- * listening, el examen de cada unidad, el billete de salida— con tipo, peso
- * relativo y los criterios que cubren en cada unidad (siempre dentro de los
- * de la familia). Ofrece añadir uno a mano o lanzar el asistente con las
+ * listening, el examen de cada unidad, el billete de salida— con tipo, su
+ * porcentaje dentro de la familia y los criterios que cubren en cada unidad
+ * (siempre dentro de los de la familia). El porcentaje se escribe directo:
+ * fijar uno reparte el resto entre los demás guardando su proporción
+ * (`pesosAlFijarPorcentaje`), y lo guardado pasa a ser ese mismo porcentaje.
+ * Luis veía «peso 1» y lo leía como 1 %. Ofrece añadir uno a mano o lanzar el asistente con las
  * plantillas del área.
  *
  * Nada de lo que hay aquí escribe notas: solo instrumentos y sus criterios.
@@ -13,12 +16,20 @@ import { useEffect, useState } from 'react'
 import {
   getHijos, crearInstrumentoHijo, actualizarInstrumento, eliminarInstrumento, moverInstrumento,
   criteriosDeFamiliaPorUnidad, criteriosDeHijoPorUnidad, fijarCriteriosDeHijo,
-  type CriteriosDeFamiliaPorUnidad,
+  datosDirectosDeFamilia, hayDatosDirectos, conflictosAlMover, moverDatosDeFamiliaAHijo, bloquesDirectosDeFamilia,
+  getFamilias, previsualizarCambioDeFamilia, cambiarFamiliaDeHijo, usoDeInstrumento,
+  type UsoDeInstrumento, type CriteriosDeFamiliaPorUnidad, type DatosDirectosDeFamilia, type BloqueDirectoConUnidad,
 } from '@/db/queries'
+import { describeBloque, etiquetaDia, etiquetaHora, type FiltroBloque } from '@/db/bloquesFamilia'
 import type { Instrumento } from '@/db/localDb'
 import { TIPOS_INSTRUMENTO, getInstrConfig, PALETA_INSTRUMENTOS, colorDeInstrumento } from '@/ia/instrumentosConfig'
+import { porcentajesEnFamilia, pesosAlFijarPorcentaje } from '@/db/calculo'
+import { REGLAS_RECUPERACION, esRecuperacion } from '@/db/recuperacion'
 import AsistenteFamilia from './AsistenteFamilia'
+import ConvertirFamilia from './ConvertirFamilia'
+import { describeUso } from './InstrumentosManager'
 
+import { confirmar } from '@/utils/confirmar'
 interface Props {
   familia: Instrumento
   asignaturaNombre: string
@@ -32,30 +43,113 @@ interface Props {
 
 export default function FamiliaHijos({ familia, asignaturaNombre, criterios, capa, onCambio }: Props) {
   const [hijos, setHijos] = useState<Instrumento[]>([])
+  /** Dónde se usa cada hijo y cuánto guarda: lo que «×» tocaría. */
+  const [usos, setUsos] = useState<Record<number, UsoDeInstrumento>>({})
+  /** Las otras familias del área, para cambiar un hijo de familia. */
+  const [familias, setFamilias] = useState<Instrumento[]>([])
   const [cobertura, setCobertura] = useState<CriteriosDeFamiliaPorUnidad[]>([])
   const [deHijo, setDeHijo] = useState<Map<number, Map<number, string[]>>>(new Map())
   const [nuevo, setNuevo] = useState<{ nombre: string; tipo: string } | null>(null)
   const [editando, setEditando] = useState<number | null>(null)
   const [asistente, setAsistente] = useState(false)
+  /** Pendiente de decidir si lo que ya hay en la familia se convierte en un hijo. */
+  const [conversion, setConversion] = useState<{ datos: DatosDirectosDeFamilia; accion: string; seguir: () => void; bloque?: FiltroBloque } | null>(null)
   const [recarga, setRecarga] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  /**
+   * Lo que la familia guarda a su nombre teniendo ya hijos: sin columna hasta
+   * moverlo. Por bloques de unidad y día (`db/bloquesFamilia.ts`), cada uno
+   * con su destino: el examen del express y las notas de otra unidad no van
+   * al mismo hijo.
+   */
+  const [escondidos, setEscondidos] = useState<BloqueDirectoConUnidad[]>([])
+  /** Destino elegido por bloque (clave `unidad|dia`): id de hijo o 'nuevo'. */
+  const [destinos, setDestinos] = useState<Record<string, string>>({})
+  const [moviendo, setMoviendo] = useState<string | null>(null)
+  const [movido, setMovido] = useState<string | null>(null)
+  const claveBloque = (b: FiltroBloque) => `${b.unidad_id ?? 'x'}|${b.dia ?? 'x'}`
 
   useEffect(() => {
     let vigente = true
     ;(async () => {
-      const [h, cob] = await Promise.all([getHijos(familia.id!), criteriosDeFamiliaPorUnidad(familia.id!)])
+      const [h, cob, bloques, fams] = await Promise.all([
+        getHijos(familia.id!), criteriosDeFamiliaPorUnidad(familia.id!), bloquesDirectosDeFamilia(familia.id!),
+        getFamilias(familia.asignatura_id),
+      ])
       const mapas = new Map<number, Map<number, string[]>>()
       for (const x of h) mapas.set(x.id!, await criteriosDeHijoPorUnidad(x.id!))
+      const usosDe = Object.fromEntries(await Promise.all(h.map(async x => [x.id!, await usoDeInstrumento(x.id!)] as const)))
       if (!vigente) return
-      setHijos(h); setCobertura(cob); setDeHijo(mapas)
+      setHijos(h); setCobertura(cob); setDeHijo(mapas); setFamilias(fams); setUsos(usosDe)
+      setEscondidos(h.length > 0 ? bloques : [])
+      // Destino por defecto de cada bloque: el hijo que ya cubre esa unidad
+      // y alguno de sus criterios; si no, el primero. Lo elegido se respeta.
+      setDestinos(prev => {
+        const sig = { ...prev }
+        for (const b of bloques) {
+          const k = claveBloque(b)
+          if (sig[k]) continue
+          const sugerido = b.unidad_id != null
+            ? h.find(x => (mapas.get(x.id!)?.get(b.unidad_id!) ?? []).some(c => b.criterios.includes(c)))
+            : undefined
+          const elegido = sugerido ?? h[0]
+          if (elegido?.id != null) sig[k] = String(elegido.id)
+        }
+        return sig
+      })
     })()
     return () => { vigente = false }
-  }, [familia.id, recarga])
+  // `familia` (el objeto, no solo su id): el gestor recarga las familias tras
+  // cada cambio y así este bloque relee también cuando el cambio vino de OTRO
+  // bloque, como un hijo que acaba de cambiar de familia.
+  }, [familia, recarga])
 
   const cambiado = () => { setRecarga(n => n + 1); onCambio() }
+
+  /**
+   * Cambiar un hijo de familia. La familia la decide el docente por cómo
+   * trabaja, no el tipo: un examen puede ir en el 20 % diario. Se dice qué
+   * criterios tendrá que añadir la familia nueva y con qué peso entra, y
+   * nada se hace sin aceptar.
+   */
+  const cambiarFamilia = async (h: Instrumento, familia_id: number) => {
+    setError(null)
+    try {
+      const c = await previsualizarCambioDeFamilia(h.id!, familia_id)
+      const lineas = [
+        `Mover «${h.nombre}» de «${c.familia_actual.nombre}» a «${c.familia_nueva.nombre}».`,
+        '',
+        `Sus notas, diario, examen y rúbrica siguen siendo suyos: solo cambia con qué instrumento cuenta en el área (${c.familia_nueva.peso} %) y entra con el ${c.peso} % dentro de él (el medio de sus nuevas compañeras; se puede ajustar después).`,
+      ]
+      if (c.anadir.length) {
+        lineas.push('', `«${c.familia_nueva.nombre}» pasará a evaluar también:`)
+        for (const u of c.anadir) lineas.push(`· ${u.unidad_nombre}: ${u.criterios.join(', ')}`)
+      }
+      if (!await confirmar({ texto: lineas.join('\n'), aceptar: 'Cambiar de instrumento' })) return
+      await cambiarFamiliaDeHijo(h.id!, familia_id)
+      cambiado()
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo cambiar de instrumento') }
+  }
   const descripcion = (id: string) => criterios.find(c => c.id === id)?.descripcion ?? ''
 
-  const crear = async () => {
+  /**
+   * Antes del PRIMER hijo, si la familia ya tiene notas, diario, examen o
+   * rúbrica propios, se pregunta si convertirlos en un hijo (`ConvertirFamilia`).
+   * Nunca se convierte solo: el docente puede seguir sin convertir.
+   */
+  const antesDelPrimerHijo = async (accion: string, seguir: () => void) => {
+    if (hijos.length > 0) { seguir(); return }
+    const datos = await datosDirectosDeFamilia(familia.id!)
+    if (hayDatosDirectos(datos)) setConversion({ datos, accion, seguir })
+    else seguir()
+  }
+
+  const crear = () => {
+    if (!nuevo?.nombre.trim()) return
+    antesDelPrimerHijo(`«${nuevo.nombre.trim()}»`, crearDeVerdad)
+  }
+
+  const crearDeVerdad = async () => {
     if (!nuevo?.nombre.trim()) return
     setError(null)
     try {
@@ -67,8 +161,61 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo crear') }
   }
 
+  /**
+   * Mover UN bloque (unidad y día) de lo que la familia guarda a su nombre a
+   * un hijo que ya existe, o a uno nuevo con el diálogo de convertir. Si el
+   * hijo ya tiene examen para la misma unidad o rúbrica propia, se pregunta
+   * antes de pisar nada.
+   */
+  const mover = async (b: BloqueDirectoConUnidad) => {
+    const k = claveBloque(b)
+    const destino = destinos[k]
+    const bloque: FiltroBloque = { unidad_id: b.unidad_id, dia: b.dia }
+    if (destino === 'nuevo') {
+      setConversion({ datos: b, accion: 'lo nuevo', seguir: () => {}, bloque })
+      return
+    }
+    const hijo = hijos.find(h => String(h.id) === destino)
+    if (!hijo) return
+    setMoviendo(k); setError(null); setMovido(null)
+    try {
+      const choques = await conflictosAlMover(familia.id!, hijo.id!, bloque)
+      let sustituir = false
+      if (choques.examenes || choques.rubrica) {
+        const que = [
+          choques.examenes ? `${choques.examenes} ${choques.examenes !== 1 ? 'exámenes' : 'examen'} para la misma unidad` : '',
+          choques.rubrica ? 'rúbrica propia' : '',
+        ].filter(Boolean).join(' y ')
+        sustituir = await confirmar({ titulo: `«${hijo.nombre}» ya tiene ${que}`, texto: `¿Sustituirlo por lo de «${familia.nombre}»? Si lo conservas, lo del instrumento se queda donde está.`, aceptar: 'Sustituir', cancelar: 'Conservar lo de la actividad' })
+      }
+      const r = await moverDatosDeFamiliaAHijo(familia.id!, hijo.id!, { sustituir, bloque })
+      const partes = [
+        r.calificaciones ? `${r.calificaciones} nota${r.calificaciones !== 1 ? 's' : ''}` : '',
+        r.diario ? `${r.diario} registro${r.diario !== 1 ? 's' : ''} del diario` : '',
+        r.rubricas ? `${r.rubricas} ${r.rubricas !== 1 ? 'exámenes o rúbricas' : 'examen o rúbrica'}` : '',
+      ].filter(Boolean)
+      const quedan = r.noMovidos.calificaciones + r.noMovidos.examenes + r.noMovidos.rubricas
+      setMovido(`${partes.length ? `Movido a «${hijo.nombre}»: ${partes.join(', ')}.` : 'Nada que mover.'}${quedan ? ` Se quedan en la familia ${quedan} que habrían pisado lo del hijo.` : ''}`)
+      cambiado()
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo mover') }
+    finally { setMoviendo(null) }
+  }
+
+  /**
+   * Borrar un hijo es de TODA el área: el confirm lo dice con cifras. Para
+   * quitarlo de una sola unidad basta con desmarcar sus criterios en ella
+   * («criterios»), que es programación y no borra nada.
+   */
   const borrar = async (h: Instrumento) => {
-    if (!confirm(`¿Eliminar «${h.nombre}» de «${familia.nombre}» y TODAS sus notas y registros? No se puede deshacer.`)) return
+    const u = usos[h.id!] ?? await usoDeInstrumento(h.id!)
+    if (!await confirmar([
+      `Eliminar «${h.nombre}» (dentro de «${familia.nombre}») del área entera.`,
+      '',
+      `Se retira de TODAS las unidades (${describeUso(u)}). Las notas quedan guardadas en este aparato, pero sin columna: no se ven ni cuentan. No se puede deshacer desde la app.`,
+      'Si tiene rúbrica o examen, se conserva una copia en tu banco.',
+      '',
+      'Si solo sobra en una unidad, cancela y desmárcale los criterios de esa unidad en «criterios»: deja de evaluarla y lo demás no cambia.',
+    ].join('\n'))) return
     await eliminarInstrumento(h.id!)
     cambiado()
   }
@@ -91,10 +238,37 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
     return ids.size
   }
   const totalFamilia = new Set(cobertura.flatMap(u => u.criterios)).size
-  const sumaPesos = hijos.reduce((s, h) => s + (h.peso > 0 ? h.peso : 1), 0)
+  // Una recuperación no reparte porcentaje: mejora la nota de las demás.
+  const reparten = hijos.filter(h => !esRecuperacion(h))
+  const porcentajes = porcentajesEnFamilia(reparten.map(h => h.peso))
+  /** Guarda los pesos que cambian tras fijar el porcentaje de un hijo (o igualarlos). */
+  const guardarPesos = async (nuevos: number[]) => {
+    await Promise.all(reparten.map((h, i) => (nuevos[i] !== h.peso ? actualizarInstrumento(h.id!, { peso: nuevos[i] }) : Promise.resolve())))
+    cambiado()
+  }
+  const fijarPorcentaje = (idx: number, pct: number) => guardarPesos(pesosAlFijarPorcentaje(reparten.map(h => h.peso), idx, pct))
+  const igualar = () => guardarPesos(porcentajesEnFamilia(reparten.map(() => 1)))
+  const yaIguales = porcentajes.every(v => Math.abs(v - 100 / reparten.length) < 1)
 
   return (
-    <div data-familia-hijos style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--gris-300)' }}>
+    <div data-familia-hijos data-familia-id={familia.id} style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--gris-300)' }}>
+      {conversion && (
+        <ConvertirFamilia
+          familia={familia}
+          datos={conversion.datos}
+          accion={conversion.accion}
+          capa={capa}
+          bloque={conversion.bloque}
+          onSeguir={convertido => {
+            const { seguir } = conversion
+            setConversion(null)
+            // Convertido: el hijo nuevo ya existe; el que viene entra como segundo.
+            if (convertido) onCambio()
+            seguir()
+          }}
+          onCancelar={() => setConversion(null)}
+        />
+      )}
       {asistente && (
         <AsistenteFamilia
           familia={familia}
@@ -109,28 +283,75 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: hijos.length || nuevo ? 8 : 0 }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gris-600)', letterSpacing: '.06em', textTransform: 'uppercase' }}>
-          Dentro de esta familia
+          Dentro de este instrumento
         </span>
         <span style={{ fontSize: 11.5, color: 'var(--gris-600)' }}>
           {hijos.length === 0
             ? <>Nada todavía: se califica directamente con «{familia.nombre}».</>
-            : <>{hijos.length} instrumento{hijos.length !== 1 ? 's' : ''} · cuentan por su peso relativo y la familia pesa su {familia.peso} % en el área.</>}
+            : <>{hijos.length} actividad{hijos.length !== 1 ? 'es' : ''} · se reparten el {familia.peso} % del instrumento en el área: <span data-reparto-hijos>{porcentajes.map(v => `${v} %`).join(' · ')}</span>.</>}
         </span>
         <div style={{ flex: 1 }} />
+        {hijos.length > 1 && !yaIguales && (
+          <button data-hijos-igualar onClick={igualar} className="btn-secondary" style={{ fontSize: 11.5 }}
+            title="Que todas cuenten lo mismo dentro del instrumento">
+            Igualar
+          </button>
+        )}
         {totalFamilia > 0 && (
-          <button data-asistente-abrir onClick={() => setAsistente(true)} className="btn-secondary" style={{ fontSize: 11.5 }}
+          <button data-asistente-abrir onClick={() => antesDelPrimerHijo('lo que hagas dentro', () => setAsistente(true))} className="btn-secondary" style={{ fontSize: 11.5 }}
             title="Elegir entre lo que suele hacerse en esta área: speaking, listening, un examen por unidad, billete de salida…">
             ✨ ¿Qué haces dentro?
           </button>
         )}
         <button data-hijo-nuevo onClick={() => setNuevo({ nombre: '', tipo: 'observacion' })} className="btn-secondary" style={{ fontSize: 11.5 }}
           disabled={!!nuevo || totalFamilia === 0}
-          title={totalFamilia === 0 ? 'Asigna primero esta familia a algún criterio en la programación' : 'Añadir un instrumento dentro de esta familia'}>
-          + Añadir
+          title={totalFamilia === 0 ? 'Asigna primero este instrumento a algún criterio en la programación' : 'Añadir una actividad dentro de este instrumento'}>
+          + Actividad
         </button>
       </div>
 
       {error && <div style={{ color: 'var(--rojo-500)', fontSize: 12, marginBottom: 6 }}>{error}</div>}
+
+      {escondidos.length > 0 && (
+        <div data-familia-escondidos style={{ marginBottom: 8, padding: '8px 12px', borderRadius: 7, fontSize: 12, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)' }}>
+          <div style={{ lineHeight: 1.5, marginBottom: 6 }}>
+            <strong>«{familia.nombre}» guarda a su nombre {describeBloque({
+              calificaciones: escondidos.reduce((n, b) => n + b.calificaciones, 0),
+              diario: escondidos.reduce((n, b) => n + b.diario, 0),
+              examenes: escondidos.reduce((n, b) => n + b.examenes, 0),
+              rubricas: escondidos.reduce((n, b) => n + b.rubricas, 0),
+            })}</strong>, sin columna: con actividades dentro, el instrumento solo resume. Cada bloque va a la actividad que lo hizo de verdad; la fecha es la de anotación en este aparato.
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {escondidos.map(b => {
+              const k = claveBloque(b)
+              return (
+                <div key={k} data-bloque-escondido data-unidad-id={b.unidad_id ?? ''} data-dia={b.dia ?? ''}
+                  style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', background: 'white', borderRadius: 6, padding: '6px 8px', border: '1px solid var(--aviso-borde)' }}>
+                  <span style={{ flex: '1 1 240px', lineHeight: 1.45 }}>
+                    <strong data-bloque-unidad>{b.unidad_nombre ?? (b.unidad_id ? `Unidad ${b.unidad_id}` : 'Sin unidad')}</strong>
+                    {' · '}
+                    <span data-bloque-fecha title={b.ultima ?? ''}>{etiquetaDia(b.dia)}{b.ultima ? ` ${etiquetaHora(b.ultima)}` : ''}</span>
+                    {' — '}
+                    <span data-bloque-contenido>{describeBloque(b)}</span>
+                    {b.criterios.length > 0 && (
+                      <span style={{ color: 'var(--gris-600)' }}> · {b.criterios.join(', ')}</span>
+                    )}
+                  </span>
+                  <select data-mover-destino value={destinos[k] ?? ''} onChange={e => setDestinos(d => ({ ...d, [k]: e.target.value }))} style={{ fontSize: 12 }} disabled={moviendo != null}>
+                    {hijos.map(h => <option key={h.id} value={String(h.id)}>{h.nombre}</option>)}
+                    <option value="nuevo">Una actividad nueva…</option>
+                  </select>
+                  <button data-mover-aceptar className="btn-primary" style={{ fontSize: 12 }} onClick={() => mover(b)} disabled={moviendo != null || !destinos[k]}>
+                    {moviendo === k ? 'Moviendo…' : 'Mover'}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {movido && <div data-mover-resultado style={{ fontSize: 12, color: 'var(--verde-500)', fontWeight: 600, marginBottom: 6 }}>{movido}</div>}
 
       {hijos.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -139,7 +360,8 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
             const color = colorDeInstrumento(h, idx)
             const n = totalCriterios(h)
             const abierto = editando === h.id
-            const pct = Math.round(((h.peso > 0 ? h.peso : 1) / sumaPesos) * 100)
+            const idxReparto = reparten.indexOf(h)
+            const pct = porcentajes[idxReparto]
             return (
               <div key={h.id} data-hijo data-nombre={h.nombre} style={{ background: 'white', border: `1px solid ${color}40`, borderLeft: `4px solid ${color}`, borderRadius: 8, padding: '6px 10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -166,21 +388,47 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
                   <select value={h.tipo} aria-label="Tipo" onChange={e => actualizarInstrumento(h.id!, { tipo: e.target.value }).then(cambiado)} style={{ fontSize: 11.5, padding: '4px 5px' }}>
                     {TIPOS_INSTRUMENTO.map(t => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
                   </select>
-                  <label title="Peso relativo dentro de la familia. Con 1 en todos, cuentan igual; un examen final con 3 cuenta el triple que un control con 1."
+                  {familias.length > 1 && (
+                    <select data-hijo-familia value={String(familia.id)} aria-label="Instrumento"
+                      title="En qué instrumento cuenta esta actividad. Lo decides tú por cómo trabajas, no el tipo: un examen puede ir en el 20 % diario."
+                      onChange={e => { const id = Number(e.target.value); if (id !== familia.id) cambiarFamilia(h, id) }}
+                      style={{ fontSize: 11.5, padding: '4px 5px', maxWidth: 170 }}>
+                      {familias.map(f => <option key={f.id} value={String(f.id)}>{f.nombre} · {f.peso} %</option>)}
+                    </select>
+                  )}
+                  {esRecuperacion(h) ? (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--gris-600)', fontWeight: 600 }}
+                      title={`No reparte porcentaje: mejora lo que el alumno sacó con «${familia.nombre}» en la unidad, criterio a criterio.`}>
+                      Recuperación
+                      <select data-hijo-recuperacion value={h.recuperacion ?? ''} aria-label={`Qué nota queda al recuperar con «${h.nombre}»`}
+                        onChange={e => actualizarInstrumento(h.id!, { recuperacion: e.target.value }).then(cambiado)} style={{ fontSize: 11.5, padding: '4px 5px' }}>
+                        {REGLAS_RECUPERACION.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+                      </select>
+                    </label>
+                  ) : (
+                  <label title={`Cuánto cuenta dentro de «${familia.nombre}». Al cambiarlo, los demás se reparten el resto guardando su proporción.`}
                     style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, color: 'var(--gris-600)', fontWeight: 600 }}>
-                    peso
-                    <input type="number" min={1} max={99} defaultValue={h.peso > 0 ? h.peso : 1} data-peso-hijo
-                      onBlur={e => { const v = Number(e.target.value); if (v >= 1 && v !== h.peso) actualizarInstrumento(h.id!, { peso: v }).then(cambiado) }}
+                    <input type="number" min={1} max={100} key={`${h.id}-${pct}`} defaultValue={pct} data-peso-hijo
+                      aria-label={`Porcentaje de «${h.nombre}» dentro de «${familia.nombre}»`}
+                      onBlur={e => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 1 && Math.round(v) !== pct) fijarPorcentaje(idxReparto, v) }}
                       onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                      style={{ width: 44, fontSize: 12, fontWeight: 700, textAlign: 'center', padding: '4px 2px' }} />
-                    <span style={{ fontWeight: 500 }}>({pct} %)</span>
+                      style={{ width: 46, fontSize: 12, fontWeight: 700, textAlign: 'center', padding: '4px 2px' }} />
+                    <span style={{ fontWeight: 600 }}>%</span>
+                    <span style={{ fontWeight: 500 }} title="De la nota del área">· {Math.round((familia.peso * pct) / 100 * 10) / 10} % del área</span>
                   </label>
+                  )}
                   <button data-hijo-criterios onClick={() => setEditando(abierto ? null : h.id!)} aria-expanded={abierto}
-                    title="Qué criterios de la familia evalúa este instrumento, unidad por unidad"
-                    style={{ fontSize: 11, fontWeight: 600, padding: '4px 9px', borderRadius: 6, cursor: 'pointer', background: n === 0 ? '#fffbeb' : 'white', color: n === 0 ? '#92400e' : 'var(--gris-600)', border: `1px solid ${n === 0 ? '#fde68a' : 'var(--gris-300)'}` }}>
+                    title="Qué criterios del instrumento evalúa esta actividad, unidad por unidad"
+                    style={{ fontSize: 11, fontWeight: 600, padding: '4px 9px', borderRadius: 6, cursor: 'pointer', background: n === 0 ? 'var(--aviso-fondo)' : 'white', color: n === 0 ? 'var(--aviso-tinta)' : 'var(--gris-600)', border: `1px solid ${n === 0 ? 'var(--aviso-borde)' : 'var(--gris-300)'}` }}>
                     {n} de {totalFamilia} criterios {abierto ? '▴' : '▾'}
                   </button>
-                  <button onClick={() => borrar(h)} title="Eliminar" aria-label="Eliminar"
+                  {usos[h.id!] && (
+                    <span data-uso-hijo style={{ fontSize: 10.5, color: 'var(--gris-500)' }}
+                      title={usos[h.id!].unidades.filter(u => u.criterios > 0).map(u => `${u.nombre}: ${u.calificaciones} notas`).join('\n') || 'Sin unidad'}>
+                      {describeUso(usos[h.id!])}
+                    </span>
+                  )}
+                  <button onClick={() => borrar(h)} title="Eliminar de toda el área" aria-label="Eliminar"
                     style={{ background: 'none', border: 'none', color: 'var(--rojo-500)', cursor: 'pointer', fontSize: 15, padding: '0 2px', lineHeight: 1 }}>×</button>
                 </div>
 
@@ -220,7 +468,7 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
 
       {nuevo && (
         <div data-hijo-form style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', background: 'var(--gris-100)', borderRadius: 8, padding: 8 }}>
-          <input value={nuevo.nombre} autoFocus placeholder="Nombre (Speaking, Cuaderno, Examen tema 3…)" aria-label="Nombre del nuevo instrumento"
+          <input value={nuevo.nombre} autoFocus placeholder="Nombre (Speaking, Cuaderno, Examen tema 3…)" aria-label="Nombre de la nueva actividad"
             onChange={e => setNuevo(n => n && ({ ...n, nombre: e.target.value }))}
             onKeyDown={e => { if (e.key === 'Enter') crear(); if (e.key === 'Escape') setNuevo(null) }}
             style={{ flex: '1 1 180px', fontSize: 12.5 }} />
@@ -230,7 +478,7 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
           <button data-hijo-crear className="btn-primary" style={{ fontSize: 12 }} onClick={crear} disabled={!nuevo.nombre.trim()}>Crear</button>
           <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => setNuevo(null)}>Cancelar</button>
           <div style={{ flexBasis: '100%', fontSize: 11, color: 'var(--gris-600)' }}>
-            Empieza cubriendo todos los criterios de la familia; después recórtalos con «criterios».
+            Empieza cubriendo todos los criterios del instrumento; después recórtalos con «criterios».
           </div>
         </div>
       )}

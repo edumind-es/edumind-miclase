@@ -7,7 +7,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -25,9 +25,10 @@ const ok = (cond, msg, extra = '') => {
 const navegador = await chromium.launch()
 const ctx = await navegador.newContext({ viewport: { width: 1500, height: 1100 } })
 const p = await ctx.newPage()
+await gestorEnPesosDelArea(p)
 const erroresConsola = []
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
-p.on('dialog', d => d.accept())
+await aceptarConfirmaciones(p)
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: true })
 
 /** Instrumentos vivos y filas criterio↔instrumento vivas. */
@@ -93,7 +94,7 @@ try {
   await asistenteImport.waitFor({ state: 'hidden', timeout: 5000 })
 
   await p.getByRole('button', { name: 'Cerrar' }).click()
-  await p.getByRole('link', { name: 'Alumnado', exact: true }).click()
+  await irAlAlumnado(p)
   await p.waitForTimeout(500)
   await p.getByRole('button', { name: /Importar lista/ }).click()
   await p.getByPlaceholder('Pega aquí la lista de alumnado…').fill('Abad Ríos, Ana\nBello Souto, Bruno')
@@ -107,7 +108,7 @@ try {
   await p.getByRole('link', { name: 'Calificador', exact: true }).click()
   await p.waitForTimeout(1500)
   await p.locator('[data-vista="criterios"]').click()
-  await p.locator('.tab-unidad').nth(1).click()
+  await elegirUnidad(p, 1)
   await p.waitForTimeout(1200)
   const columnasAntes = await p.locator('th.criterio-th').count()
   await p.getByRole('button', { name: /⚙ Instrumentos/ }).click()
@@ -182,6 +183,46 @@ try {
   ok(await proba.locator('[data-hijo]').count() === nUnidades, 'el gestor los lista dentro de la familia')
   ok(await gestor.getByText(/100%/).count() >= 1, 'el reparto de las familias sigue en 100 %: los hijos no suman ahí')
   await foto('familias-03-examenes')
+
+  console.log('\n5b. El porcentaje de cada examen dentro de la proba se escribe directo')
+  const reparto = await proba.locator('[data-reparto-hijos]').textContent()
+  const pctInicial = reparto.match(/\d+/g).map(Number)
+  ok(pctInicial.length === nUnidades && pctInicial.reduce((a, b) => a + b, 0) === 100, 'los exámenes se reparten el 100 % de la familia', reparto)
+  ok(await proba.locator('[data-hijos-igualar]').count() === 0, 'con todos iguales no hace falta «Igualar»')
+  const primerPeso = proba.locator('[data-hijo]').first().locator('[data-peso-hijo]')
+  await primerPeso.fill('60')
+  await primerPeso.press('Enter')
+  await p.waitForTimeout(800)
+  e = await estado()
+  const pesos = e.instrumentos.filter(i => i.familia_id === famProba.id).sort((a, b) => a.orden - b.orden).map(i => i.peso)
+  ok(pesos[0] === 60 && pesos.reduce((a, b) => a + b, 0) === 100, 'el primero se queda con el 60 % y los demás se reparten el resto', pesos.join(' · '))
+  ok((await proba.locator('[data-reparto-hijos]').textContent()).startsWith('60 %'), 'y el reparto lo dice')
+  await proba.locator('[data-hijos-igualar]').click()
+  await p.waitForTimeout(800)
+  e = await estado()
+  const igualados = e.instrumentos.filter(i => i.familia_id === famProba.id).map(i => i.peso)
+  ok(Math.max(...igualados) - Math.min(...igualados) <= 1 && igualados.reduce((a, b) => a + b, 0) === 100, '«Igualar» vuelve a partes iguales', igualados.join(' · '))
+
+  console.log('\n5c. Un examen cambia de familia: de la proba (80 %) a la táboa (20 %), porque así lo decide el docente')
+  e = await estado()
+  const famProba2 = e.instrumentos.find(i => i.familia_id == null && !/T[aá]boa/.test(i.nombre))
+  const examen = e.instrumentos.filter(i => i.familia_id === famProba2.id).sort((a, b) => a.id - b.id)[0]
+  const filasExamenAntes = e.filas.filter(f => f.instrumento_id === examen.id)
+  const filasTaboaAntes = e.filas.filter(f => f.instrumento_id === famTaboa.id).map(f => `${f.unidad_id}|${f.criterio_id}`)
+  const faltaban = filasExamenAntes.filter(f => !filasTaboaAntes.includes(`${f.unidad_id}|${f.criterio_id}`)).length
+  const filaExamen = proba.locator(`[data-hijo][data-nombre="${examen.nombre}"]`)
+  await filaExamen.locator('[data-hijo-familia]').selectOption(String(famTaboa.id))
+  await taboa.locator(`[data-hijo][data-nombre="${examen.nombre}"]`).waitFor({ timeout: 8000 })
+  ok(true, 'el examen aparece ahora dentro de la táboa')
+  ok(await proba.locator(`[data-hijo][data-nombre="${examen.nombre}"]`).count() === 0, 'y ya no está en la proba')
+  e = await estado()
+  const movido = e.instrumentos.find(i => i.id === examen.id)
+  ok(movido.familia_id === famTaboa.id, 'en IndexedDB cuelga de la táboa')
+  ok(e.filas.filter(f => f.instrumento_id === examen.id).length === filasExamenAntes.length, 'conserva sus criterios')
+  const filasTaboaDespues = e.filas.filter(f => f.instrumento_id === famTaboa.id).length
+  ok(filasTaboaDespues === filasTaboaAntes.length + faltaban, `la táboa amplía su programación con los ${faltaban} que no evaluaba`, `${filasTaboaAntes.length} → ${filasTaboaDespues}`)
+  ok(subconjunto(e), 'nada se sale de su familia')
+  await foto('familias-02-cambio-familia')
 
   console.log('\n6. La matriz por criterio no cambia')
   await gestor.getByRole('button', { name: 'Cerrar' }).click()

@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium, gestorEnPesosDelArea } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -28,6 +28,7 @@ const ok = (cond, msg, extra = '') => {
 const navegador = await chromium.launch()
 const ctx = await navegador.newContext({ viewport: { width: 1400, height: 950 }, acceptDownloads: true })
 const p = await ctx.newPage()
+await gestorEnPesosDelArea(p)
 const erroresConsola = []
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: true })
@@ -60,7 +61,9 @@ try {
   await p.getByRole('button', { name: 'Crear', exact: true }).click()
   const editor = p.getByRole('dialog', { name: /Rúbrica de Juegos populares/ })
   await editor.waitFor({ timeout: 8000 })
-  ok(await editor.getByRole('button', { name: /Importar de un fichero/ }).isVisible(),
+  // El punto de partida sale cuando el editor ha leído que no hay rúbrica:
+  // mirar al instante fallaba en una máquina cargada.
+  ok(await editor.getByRole('button', { name: /Importar de un fichero/ }).waitFor({ timeout: 8000 }).then(() => true, () => false),
     'una rúbrica vacía ofrece importar de un fichero')
 
   console.log('\n2. La ayuda explica el formato')

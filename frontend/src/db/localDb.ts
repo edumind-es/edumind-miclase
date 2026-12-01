@@ -1,4 +1,10 @@
 import Dexie, { type Table } from 'dexie'
+import {
+  prepararContexto, unidadParaFila, anotar, resumenVacio, criteriosDeRegistro, CLAVE_RESUMEN_MIGRACION,
+} from './migracionUnidades'
+
+/** Versión actual del esquema Dexie. La copia de seguridad la lleva también. */
+export const VERSION_ESQUEMA = 11
 
 /**
  * Campos comunes de sincronización.
@@ -47,6 +53,30 @@ export interface GrupoAlumno extends Sincronizable {
   fecha_alta?: string
 }
 
+/**
+ * Cómo se obtiene la nota final del curso a partir de las de los tres
+ * trimestres. 'ponderada' es lo de siempre (media por `pesos_trimestres`);
+ * las demás las pidió Luis porque no todos los docentes la calculan así.
+ */
+export type ReglaFinal = 'ponderada' | 'continua' | 'maxima' | 'mediana'
+
+/**
+ * Cómo pasa la nota de los criterios a la del área en cada trimestre.
+ * 'instrumento' (por defecto): cada instrumento vale la media de sus
+ * criterios y el área pondera los instrumentos por su peso (el 80/20 de la
+ * programación). 'criterio': media de los criterios por su peso, con el
+ * instrumento pesando solo dentro de cada criterio. Ver `REGLAS_AREA`.
+ */
+export type ReglaArea = 'instrumento' | 'criterio'
+
+/**
+ * Cómo cuentan las unidades de un trimestre al fundir sus notas. 'iguales':
+ * cada unidad cuenta lo mismo (lo de siempre). 'peso': cada una por el peso
+ * que le da la programación (`Unidad.peso`, el «% Peso» de PROENS). Ver
+ * `REGLAS_UNIDADES` en `calculo.ts`.
+ */
+export type ReglaUnidades = 'iguales' | 'peso'
+
 export interface Asignatura extends Sincronizable {
   id?: number
   grupo_id: number
@@ -54,6 +84,25 @@ export interface Asignatura extends Sincronizable {
   nombre_display: string
   comunidad: string
   pesos_trimestres: string
+  /**
+   * Regla de la nota final (ver `ReglaFinal`). Sin declarar vale 'ponderada'.
+   * Sin índice: no exige versión de esquema. Se aplica igual a la final de
+   * cada criterio y a la del área (`notaFinal` en `calculo.ts`).
+   */
+  regla_final?: ReglaFinal | null
+  /** Regla de la nota del área (ver `ReglaArea`). Sin declarar vale 'instrumento'. Sin índice. */
+  regla_area?: ReglaArea | null
+  /**
+   * Cómo cuentan las unidades de un trimestre (ver `ReglaUnidades`). Sin
+   * declarar vale 'iguales'. Sin índice.
+   */
+  regla_unidades?: ReglaUnidades | null
+  /**
+   * Color (#rrggbb) y sigla propios del área, para reconocerla al calificar.
+   * Sin ellos, los que le tocan por orden y por nombre (`db/areas.ts`). Sin índice.
+   */
+  color?: string | null
+  sigla?: string | null
   orden?: number
   created_at?: string
 }
@@ -92,6 +141,138 @@ export interface Instrumento extends Sincronizable {
   familia_id?: number | null
   /** Color propio (#rrggbb). Sin él, el que le toca por orden (`colorDeInstrumento`). Sin índice. */
   color?: string | null
+  /**
+   * Instrumento propio del alumnado con medida (refuerzo educativo): solo
+   * cuenta para quien lo incluya en su medida (`Medida.pesos_json`); para el
+   * resto pesa 0 y su casilla sale apagada. Por lo demás es un instrumento
+   * normal (familia o hijo, rúbrica, examen, programación por unidad). Sin
+   * índice: no exige versión de esquema.
+   */
+  solo_medidas?: number | null
+  /**
+   * Nombre propio en una unidad (id de unidad → nombre), para quien lo llama
+   * distinto allí; `nombre` es el general. Se lee con `nombreEnUnidad`
+   * (`db/nombreActividad.ts`). Sin índice: no exige versión de esquema.
+   */
+  nombres_unidad?: Record<string, string> | null
+  /**
+   * Si es una actividad de recuperación, su regla ('mejor' | 'sustituir' |
+   * 'tope'); null o ausente = una actividad normal. Su nota no cuenta como
+   * una más: mejora la que el alumno tenía con el resto de su instrumento en
+   * ese criterio y unidad (`db/recuperacion.ts`). Sin índice ni esquema.
+   */
+  recuperacion?: string | null
+}
+
+export type TipoMedida = 'adaptacion' | 'refuerzo'
+
+/**
+ * Medida de atención a la diversidad de un alumno en un área (esquema v8).
+ *
+ * La programación manda para toda la clase; la medida ajusta el CÁLCULO de
+ * ese alumno, no la programación. Una fila viva por alumno, área y tipo
+ * (si llegan dos por sync, cuenta la de `updated_at` más reciente).
+ * Es dato de NEAE: se ofrece y se enseña solo con el interruptor encendido
+ * (`db/datosSensibles.ts`), pero la nota se calcula siempre con ella.
+ */
+export interface Medida extends Sincronizable {
+  id?: number
+  alumno_id: number
+  asignatura_id: number
+  tipo: TipoMedida
+  /** JSON '[1,2,3]': trimestres en los que aplica (misma forma que `Instrumento.trimestres`). */
+  trimestres: string
+  /** Texto libre del docente (motivo, referencia al informe). */
+  descripcion?: string | null
+  /** refuerzo: JSON `{ [instrumento_id]: peso }`. 0 = no cuenta. Familias e hijos. */
+  pesos_json?: string | null
+  /**
+   * adaptación: JSON `{ [criterio_id]: null | { codigo, descripcion, curso } }`.
+   * null = el criterio no cuenta; objeto = sustituido por ese texto (la nota
+   * se guarda en la casilla del criterio de la clase). Lo que no aparece se
+   * evalúa igual que al resto.
+   */
+  criterios_json?: string | null
+  /** adaptación: '4º' si los sustitutos vienen de otro curso del currículo. */
+  curso_referencia?: string | null
+  created_at?: string
+}
+
+/** Con quién es la tutoría. 'grupo' es la de toda la clase y puede ir sin alumno. */
+export type TipoTutoria = 'familia' | 'alumno' | 'equipo' | 'grupo'
+export type ModalidadTutoria = 'presencial' | 'telefono' | 'videollamada'
+/** Estado de un acuerdo: se revisa en las tutorías siguientes. */
+export type EstadoAcuerdo = 'pendiente' | 'cumplido' | 'no_cumplido'
+
+/** Quién estuvo: texto libre y su papel (madre, padre, orientadora…). */
+export interface AsistenteTutoria { nombre: string; rol: string }
+/** Un apartado de texto del acta (temas tratados, situación, observaciones…). */
+export interface ApartadoTutoria { clave: string; titulo: string; texto: string }
+/** Un punto del orden del día y si se llegó a tratar. */
+export interface PuntoOrdenDia { texto: string; tratado: boolean }
+export interface AcuerdoTutoria {
+  /** Clave estable dentro de la tutoría, para marcarlo desde otra. */
+  clave: string
+  texto: string
+  responsable?: string
+  /** 'AAAA-MM-DD' o vacío. */
+  fecha_prevista?: string | null
+  estado: EstadoAcuerdo
+  /** Día en que se revisó (cumplido o no). */
+  fecha_revision?: string | null
+  nota_revision?: string | null
+}
+
+/**
+ * Una tutoría (esquema v9). Es de la clase (`grupo_id`) y nombra a sus
+ * alumnos en `alumnos`, un array con índice multiEntry: así la ficha de un
+ * alumno encuentra su historial sin recorrer la tabla. Los apartados son una
+ * COPIA del modelo al crearla: cambiar el modelo después no reescribe actas.
+ * Las listas van como arrays de verdad (la fusión los compara como JSON).
+ */
+export interface Tutoria extends Sincronizable {
+  id?: number
+  grupo_id: number
+  /** Fecha y hora local, 'AAAA-MM-DDTHH:mm' (ordena como texto). */
+  fecha: string
+  tipo: TipoTutoria
+  modalidad: ModalidadTutoria
+  alumnos: number[]
+  asistentes: AsistenteTutoria[]
+  /** 'serie:familia' o 'propio:<id>'; solo informativo. */
+  modelo_clave?: string | null
+  modelo_nombre?: string | null
+  orden_dia: PuntoOrdenDia[]
+  apartados: ApartadoTutoria[]
+  acuerdos: AcuerdoTutoria[]
+  /** Próxima cita prevista, 'AAAA-MM-DDTHH:mm' o vacío. */
+  proxima_cita?: string | null
+  proxima_cita_nota?: string | null
+  /** Copiado del modelo: el editor abre a la vista los acuerdos pendientes de antes. */
+  con_seguimiento?: boolean
+  /** Acuerdos de tutorías anteriores revisados en esta, para el acta. */
+  revisados?: { tutoria_id: number; clave: string }[]
+  created_at?: string
+}
+
+/**
+ * Un modelo de tutoría propio del docente (esquema v9). No cuelga de ninguna
+ * clase: sirve para todas y sobrevive al borrado de una. Los modelos de serie
+ * viven en el código (`MODELOS_DE_SERIE`, `db/tutorias.ts`), no en la tabla:
+ * sembrarlos en cada aparato los duplicaría al sincronizar.
+ */
+export interface ModeloTutoria extends Sincronizable {
+  id?: number
+  nombre: string
+  tipo: TipoTutoria
+  modalidad: ModalidadTutoria
+  /** Apartados de texto en su orden, con el texto de partida. */
+  apartados: ApartadoTutoria[]
+  /** Puntos del orden del día. */
+  orden_dia: string[]
+  /** Si el acta trae la revisión de los acuerdos pendientes del alumnado. */
+  con_seguimiento: boolean
+  created_at?: string
 }
 
 export interface Calificacion extends Sincronizable {
@@ -107,7 +288,13 @@ export interface Calificacion extends Sincronizable {
   valor?: number | null
   fecha?: string
   observacion?: string | null
-  unidad_id?: number | null   // unidad en la que se registró (trazabilidad)
+  /**
+   * Unidad en la que se anotó. Desde la v7 forma parte de la clave de la
+   * casilla: el mismo criterio con el mismo instrumento en dos unidades del
+   * trimestre son dos notas distintas. `SIN_UNIDAD` (0) solo en filas
+   * antiguas que ninguna unidad pudo acoger (`db/migracionUnidades.ts`).
+   */
+  unidad_id: number
   /**
    * 'diario' cuando `valor` se deriva de los registros del diario de
    * evaluación y no se puso a mano. El panel avisa antes de dejar editarla y
@@ -129,6 +316,33 @@ export interface Calificacion extends Sincronizable {
    * otra manera.
    */
   niveles_rubrica?: Record<string, number> | null
+  /**
+   * Si `niveles_rubrica` son respuestas de un examen, el id de ese examen
+   * (su fila de `rubricas`). Sin índice, así que no hay versión de esquema.
+   *
+   * Las respuestas vivían en la casilla sin decir de qué examen eran, y todas
+   * las preguntas se llaman p1, p2…: cualquier examen que ocupara el sitio
+   * las leía como suyas (auditoría de nov 2026). Una corrección anterior no
+   * lo trae; ver `esDeEsteExamen` en `db/prueba.ts`.
+   */
+  prueba_id?: number | null
+  /**
+   * La nota del EXAMEN entero (en esta unidad) con el que se puso la de esta
+   * casilla. Sin índice ni versión de esquema.
+   *
+   * `valor` es lo que el examen da a ESTE criterio (sus preguntas); `nota` es
+   * lo que el alumno sacó en el examen. Para el criterio y las competencias
+   * clave cuenta `valor`; para la nota del instrumento —y con ella la del
+   * área, con la regla «por instrumento»— cuenta `nota`: un examen es una
+   * prueba y entra con su nota, no con la media de sus criterios (decisión
+   * de Luis, 30/11/2026).
+   *
+   * Va con el `valor` junto al que se anotó, y solo vale mientras la casilla
+   * siga teniendo ese valor (`notaDePruebaDe` en `calculo.ts`): una nota
+   * cambiada a mano, o por un aparato sin actualizar que no conoce este
+   * campo, la deja sin efecto sin que nadie tenga que acordarse de borrarla.
+   */
+  nota_prueba?: { nota: number; valor: number } | null
   /**
    * Nota «fantasma»: la que había en esta casilla antes de que un recálculo
    * (cambiar un examen ya corregido) la sustituyera o la dejara sin nota.
@@ -259,7 +473,8 @@ export interface CriterioInstrumento extends Sincronizable {
  * en `instrumento_id`. Así viven en la misma tabla —se sincronizan y entran en
  * la copia de seguridad sin tocar el esquema ni el servidor— y sobreviven al
  * borrado de la clase en la que nacieron, que arrastra solo las rúbricas de
- * sus instrumentos.
+ * sus instrumentos. Los exámenes del banco de pruebas (`tipo: 'prueba'`)
+ * llevan el mismo valor, por las mismas razones.
  */
 export const INSTRUMENTO_BANCO = 0
 
@@ -294,7 +509,9 @@ export interface Rubrica extends Sincronizable {
   /**
    * Unidad a la que pertenece el examen, o null si vale para todas las del
    * instrumento. Un mismo instrumento («Prueba escrita») se usa en varias
-   * unidades y cada una tiene su examen. Solo con `tipo: 'prueba'`.
+   * unidades y cada una tiene su examen. Desde nov 2026 también una
+   * rúbrica puede ser de una unidad: se usa en ella en vez de la general
+   * (`getRubrica`). Un aparato sin actualizar no las distingue.
    */
   unidad_id?: number | null
 }
@@ -331,12 +548,22 @@ export interface RegistroDiario extends Sincronizable {
   id?: number
   alumno_id: number
   instrumento_id: number
-  unidad_id: number | null
+  /** Parte de la clave desde la v7, como en `Calificacion`. */
+  unidad_id: number
   trimestre: number
   /** ISO-8601 con hora: es lo que ordena los registros. */
   fecha: string
-  /** Nivel 1-4. */
+  /** Nivel 1-4. Si el registro trae `nota`, es su equivalente redondeado. */
   valor: number
+  /**
+   * Nota 0-10 cuando el registro es una observación con rúbrica, no un nivel
+   * del diario. Es lo que cuenta en la agregación (`notaDeRegistro`); `valor`
+   * queda para que un aparato con la app anterior derive algo parecido hasta
+   * actualizarse. Sin índice: no exige versión de esquema.
+   */
+  nota?: number | null
+  /** Nivel marcado en cada indicador de la rúbrica en esa observación. Sin índice. */
+  niveles_rubrica?: Record<string, number> | null
   observacion?: string | null
   /**
    * JSON con los criterios (string[]) a los que aplica. Se fija al crear el
@@ -352,12 +579,126 @@ export interface RegistroDiario extends Sincronizable {
   comunidad: string
 }
 
+/**
+ * Sesión planificada de una clase (esquema v9): lo que el docente prevé hacer
+ * en una franja de un día. Llega por volcado de un .md
+ * (`planificacion/semanal.ts`) o se escribe a mano. Es una previsión, no un
+ * registro de aula: no toca notas ni asistencia. El área y la unidad se
+ * enlazan si casan (`asignatura_id`, `unidad_id`), pero el texto tal cual se
+ * conserva siempre (`area`, `unidad_texto`) para que lo que no casa no se
+ * pierda. Sin índice salvo grupo y fecha.
+ */
+export type TipoSesionPlan = 'clase' | 'especialista' | 'centro'
+
+export interface FaseSecuencia {
+  fase: string
+  minutos: number | null
+  texto: string
+}
+
+/** Criterio anclado: el código tal como venía y, si casó, el del currículo. */
+export interface CriterioAnclado {
+  codigo: string
+  criterio_id: string | null
+}
+
+export interface SesionPlan extends Sincronizable {
+  id?: number
+  grupo_id: number
+  /** YYYY-MM-DD, día local. */
+  fecha: string
+  /** «1ª», «2ª»… si venía; null en una sesión suelta. */
+  franja?: string | null
+  /** «9:00». */
+  hora_inicio: string
+  hora_fin: string
+  /** El área tal como venía escrita. */
+  area: string
+  asignatura_id?: number | null
+  unidad_id?: number | null
+  /** «UD3 · El poder de las palabras». */
+  unidad_texto?: string | null
+  titulo: string
+  tipo: TipoSesionPlan
+  /** 1 si lleva ■: hay algo que calificar. */
+  evaluable: number
+  objetivo?: string | null
+  /** JSON: FaseSecuencia[]. */
+  secuencia_json?: string | null
+  recursos?: string | null
+  evaluacion?: string | null
+  /** JSON: CriterioAnclado[]. */
+  criterios_json?: string | null
+  /** «9:00-10:40» cuando la sesión es parte de un bloque de varias franjas. */
+  bloque?: string | null
+  origen?: 'volcado' | 'manual' | null
+  /**
+   * La sesión salió de una IA (una propuesta volcada), aunque el docente la
+   * haya retocado. Marca legible por máquina del AI Act (art. 50.2), como en
+   * rúbricas y exámenes: se conserva al editar y viaja en el .md exportado
+   * (`MARCA_IA` en `planificacion/semanal.ts`). Sin índice.
+   */
+  generada_ia?: boolean
+  created_at?: string
+}
+
+/** Grupo de un evento que vale para todas las clases del docente. */
+export const TODAS_LAS_CLASES = 0
+
+export type TipoEvento = 'festivo' | 'centro' | 'evaluacion' | 'reunion' | 'nota' | 'otro'
+
+/** Evento del calendario (esquema v9): festivos, actividades, evaluaciones, reuniones. */
+export interface EventoCalendario extends Sincronizable {
+  id?: number
+  /** Clase a la que pertenece, o `TODAS_LAS_CLASES` (0). */
+  grupo_id: number
+  fecha: string
+  /** Último día, incluido, si dura varios. */
+  fecha_fin?: string | null
+  hora?: string | null
+  tipo: TipoEvento
+  titulo: string
+  notas?: string | null
+  origen?: 'volcado' | 'manual' | null
+  created_at?: string
+}
+
+/** Un equipo dentro de un agrupamiento. `clave` lo identifica aunque cambie de nombre. */
+export interface Equipo {
+  clave: string
+  nombre: string
+  /** Ids de alumno. Un alumno va en un solo equipo del agrupamiento. */
+  alumnos: number[]
+}
+
+/**
+ * Agrupamiento de una clase (esquema v11): «Equipos de proyecto», «Parejas de
+ * lectura». Es de la clase y puede decir para qué área o unidad vale; sin
+ * decirlo vale para todas. Los equipos van dentro, como array de verdad: la
+ * fusión los compara como JSON, igual que los acuerdos de una tutoría.
+ * La lógica vive en `db/equipos.ts` (puro).
+ */
+export interface Agrupamiento extends Sincronizable {
+  id?: number
+  grupo_id: number
+  nombre: string
+  /** Área para la que vale, o null: todas. */
+  asignatura_id?: number | null
+  /** Unidad para la que vale (dentro de su área), o null: todas. */
+  unidad_id?: number | null
+  equipos: Equipo[]
+  created_at?: string
+}
+
 // Plano de clase: dimensiones de la cuadrícula por grupo
 export interface Plano extends Sincronizable {
   id?: number
   grupo_id: number
   filas: number
   cols: number
+  // Plano dibujado con AulaMap (db/planoAulaMap.ts): JSON de la clase de
+  // AulaMap sin nombres de alumnado. Sin índice: no cambia el esquema.
+  aulamap?: string | null
 }
 
 // Asiento de un alumno dentro del plano de su grupo
@@ -389,7 +730,7 @@ export interface SyncBase {
   datos: any
 }
 
-class MiClaseDB extends Dexie {
+export class MiClaseDB extends Dexie {
   grupos!: Table<Grupo>
   alumnos!: Table<Alumno>
   grupo_alumnos!: Table<GrupoAlumno>
@@ -408,10 +749,21 @@ class MiClaseDB extends Dexie {
   asientos!: Table<Asiento>
   meta!: Table<Meta>
   sync_base!: Table<SyncBase>
+  medidas!: Table<Medida>
+  tutorias!: Table<Tutoria>
+  modelos_tutoria!: Table<ModeloTutoria>
+  planificacion!: Table<SesionPlan>
+  eventos!: Table<EventoCalendario>
+  agrupamientos!: Table<Agrupamiento>
 
-  constructor() {
+  /**
+   * `hasta` limita las versiones declaradas. La app usa la última; la puerta
+   * de migración (`PuertaMigracion`) abre con la instalada para hacer la
+   * copia de seguridad SIN disparar el upgrade.
+   */
+  constructor(hasta: number = VERSION_ESQUEMA) {
     super('miclase_db')
-    this.version(1).stores({
+    if (hasta >= 1) this.version(1).stores({
       grupos:           '++id',
       alumnos:          '++id, codigo_cifrado',
       grupo_alumnos:    '++id, grupo_id, alumno_id, [grupo_id+alumno_id]',
@@ -423,10 +775,10 @@ class MiClaseDB extends Dexie {
       unidades:         '++id, asignatura_id',
       unidad_criterios: '++id, unidad_id, [unidad_id+criterio_id]',
     })
-    this.version(2).stores({
+    if (hasta >= 2) this.version(2).stores({
       rubricas: '++id, instrumento_id',
     })
-    this.version(3).stores({
+    if (hasta >= 3) this.version(3).stores({
       evidencias: '++id, alumno_id, criterio_id, [alumno_id+criterio_id]',
       planos:     '++id, grupo_id',
       asientos:   '++id, grupo_id, [grupo_id+alumno_id], [grupo_id+fila+col]',
@@ -434,7 +786,7 @@ class MiClaseDB extends Dexie {
     // v4 — vínculo criterio↔instrumento + metadatos de sincronización.
     // `updated_at` se indexa en todas las tablas: es la consulta que hace
     // el sync para saber qué ha cambiado desde el último envío.
-    this.version(4).stores({
+    if (hasta >= 4) this.version(4).stores({
       grupos:                '++id, updated_at',
       alumnos:               '++id, codigo_cifrado, updated_at',
       grupo_alumnos:         '++id, grupo_id, alumno_id, [grupo_id+alumno_id], updated_at',
@@ -470,14 +822,14 @@ class MiClaseDB extends Dexie {
     // v5 — base de la fusión a tres bandas. Tabla nueva y vacía: los
     // registros van entrando a medida que se sincronizan. Mientras un
     // registro no tenga base, el merge cae al last-write-wins de siempre.
-    this.version(5).stores({
+    if (hasta >= 5) this.version(5).stores({
       sync_base: 'clave',
     })
 
     // v6 — diario de evaluación. Tabla nueva y vacía. `updated_at` va
     // indexado porque es la consulta del sync. El sello del upgrade es el
     // mismo de la v4, por si algún registro llegara sin él (idempotente).
-    this.version(6).stores({
+    if (hasta >= 6) this.version(6).stores({
       diario: '++id, alumno_id, instrumento_id, [alumno_id+instrumento_id+trimestre], updated_at',
     }).upgrade(async tx => {
       const sello = new Date().toISOString()
@@ -486,8 +838,106 @@ class MiClaseDB extends Dexie {
         if (r.deleted_at === undefined) r.deleted_at = null
       })
     })
+
+    // v7 — unidades estancas. La unidad entra en la clave de la casilla
+    // (calificaciones) y del registro (diario). Las filas sin unidad reciben
+    // una con la regla de `migracionUnidades.ts` y se vuelven a sellar para
+    // que el siguiente sync las lleve con su unidad. Antes de llegar aquí la
+    // app ha ofrecido una copia de seguridad (`PuertaMigracion`).
+    if (hasta >= 7) this.version(7).stores({
+      calificaciones: '++id, instrumento_id, alumno_id, [alumno_id+instrumento_id+criterio_id+trimestre+unidad_id], updated_at',
+      diario:         '++id, alumno_id, instrumento_id, [alumno_id+instrumento_id+trimestre+unidad_id], updated_at',
+    }).upgrade(async tx => {
+      const sello = new Date().toISOString()
+      const ctx = prepararContexto({
+        unidades: await tx.table('unidades').toArray(),
+        instrumentos: await tx.table('instrumentos').toArray(),
+        criterio_instrumentos: await tx.table('criterio_instrumentos').toArray(),
+      })
+      const resumen = resumenVacio()
+      await tx.table('calificaciones').toCollection().modify(c => {
+        if (!c.updated_at) c.updated_at = c.fecha || sello
+        if (c.deleted_at === undefined) c.deleted_at = null
+        const r = unidadParaFila({ ...c, criterios: [c.criterio_id] }, ctx)
+        if (anotar(resumen, r.motivo)) { c.unidad_id = r.unidad_id; c.updated_at = sello }
+      })
+      await tx.table('diario').toCollection().modify(d => {
+        if (!d.updated_at) d.updated_at = d.fecha || sello
+        if (d.deleted_at === undefined) d.deleted_at = null
+        const r = unidadParaFila({ ...d, criterios: criteriosDeRegistro(d) }, ctx)
+        if (anotar(resumen, r.motivo)) { d.unidad_id = r.unidad_id; d.updated_at = sello }
+      })
+      try {
+        localStorage.setItem(CLAVE_RESUMEN_MIGRACION, JSON.stringify({ ...resumen, fecha: sello }))
+      } catch { /* sin localStorage no hay aviso, pero la migración vale igual */ }
+    })
+
+    // v8 — medidas de atención a la diversidad (adaptación curricular y
+    // refuerzo educativo) por alumno y área. Tabla nueva y vacía: no toca
+    // ninguna fila, así que la puerta de migración no pide copia (ver
+    // `VERSION_PUERTA`). `updated_at` indexado porque es la consulta del sync.
+    if (hasta >= 8) this.version(8).stores({
+      medidas: '++id, alumno_id, asignatura_id, [alumno_id+asignatura_id], updated_at',
+    }).upgrade(async tx => {
+      const sello = new Date().toISOString()
+      await tx.table('medidas').toCollection().modify(r => {
+        if (!r.updated_at) r.updated_at = r.created_at || sello
+        if (r.deleted_at === undefined) r.deleted_at = null
+      })
+    })
+
+    // v9 — seguimiento de tutorías y sus modelos. Dos tablas nuevas y
+    // vacías: no tocan ninguna fila existente, así que no pasan por la
+    // puerta de migración. `*alumnos` es multiEntry: el historial de un
+    // alumno sale del índice. El sello es el de siempre (idempotente).
+    if (hasta >= 9) this.version(9).stores({
+      tutorias:        '++id, grupo_id, fecha, *alumnos, updated_at',
+      modelos_tutoria: '++id, updated_at',
+    }).upgrade(async tx => {
+      const sello = new Date().toISOString()
+      for (const t of ['tutorias', 'modelos_tutoria']) {
+        await tx.table(t).toCollection().modify(r => {
+          if (!r.updated_at) r.updated_at = r.created_at || sello
+          if (r.deleted_at === undefined) r.deleted_at = null
+        })
+      }
+    })
+
+    // v10 — planificación semanal y calendario. Dos tablas nuevas y vacías:
+    // tampoco tocan filas existentes, así que la puerta no pide copia.
+    if (hasta >= 10) this.version(10).stores({
+      planificacion: '++id, grupo_id, fecha, [grupo_id+fecha], updated_at',
+      eventos:       '++id, grupo_id, fecha, updated_at',
+    }).upgrade(async tx => {
+      const sello = new Date().toISOString()
+      for (const t of ['planificacion', 'eventos']) {
+        await tx.table(t).toCollection().modify(r => {
+          if (!r.updated_at) r.updated_at = r.created_at || sello
+          if (r.deleted_at === undefined) r.deleted_at = null
+        })
+      }
+    })
+
+    // v11 — equipos y agrupamientos de la clase. Una tabla nueva y vacía:
+    // no toca filas existentes, así que la puerta no pide copia.
+    if (hasta >= 11) this.version(11).stores({
+      agrupamientos: '++id, grupo_id, updated_at',
+    }).upgrade(async tx => {
+      const sello = new Date().toISOString()
+      await tx.table('agrupamientos').toCollection().modify(r => {
+        if (!r.updated_at) r.updated_at = r.created_at || sello
+        if (r.deleted_at === undefined) r.deleted_at = null
+      })
+    })
   }
 }
+
+/**
+ * Última versión del esquema que modifica filas existentes. Una base por
+ * debajo pasa por `PuertaMigracion` (copia cifrada antes de abrir); una base
+ * entre esta y `VERSION_ESQUEMA` solo gana tablas vacías y abre directa.
+ */
+export const VERSION_PUERTA = 7
 
 export const db = new MiClaseDB()
 
@@ -495,7 +945,8 @@ export const db = new MiClaseDB()
 export const TABLAS_SINC = [
   'grupos', 'alumnos', 'grupo_alumnos', 'asignaturas', 'instrumentos',
   'unidades', 'unidad_criterios', 'criterio_instrumentos', 'calificaciones', 'diario',
-  'sesiones', 'asistencia', 'rubricas', 'evidencias', 'planos', 'asientos',
+  'sesiones', 'asistencia', 'rubricas', 'evidencias', 'planos', 'asientos', 'medidas',
+  'tutorias', 'modelos_tutoria', 'planificacion', 'eventos', 'agrupamientos',
 ] as const
 
 export type TablaSinc = typeof TABLAS_SINC[number]

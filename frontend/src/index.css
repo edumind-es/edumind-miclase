@@ -22,12 +22,26 @@
   --gris-100:  #f5f5f5;
   --blanco:    #ffffff;
 
+  /* Avisos: lo que antes iba escrito a mano en cada pantalla (ámbar de aviso,
+     verde de correcto, rojo de error). Con nombre, el aspecto Lámina puede
+     cambiarlos de una vez; aquí valen lo mismo que valían. */
+  --aviso-tinta:  #92400e;
+  --aviso-fuerte: #b45309;
+  --aviso-fondo:  #fffbeb;
+  --aviso-borde:  #fde68a;
+  --bien-tinta:   #166534;
+  --bien-fondo:   #dcfce7;
+  --mal-tinta:    #991b1b;
+  --mal-fuerte:   #b91c1c;
+  --mal-fondo:    #fee2e2;
+  --borde-suave:  #e5e7eb;
+
   /* Semáforo de calificaciones */
   --cal-sobresaliente: #1e7e43;
-  --cal-notable:       #3a9bd5;
-  --cal-bien:          #8a6db5;
-  --cal-suficiente:    #e07b10;
-  --cal-insuficiente:  #d94040;
+  --cal-notable:       #1f6fa5;
+  --cal-bien:          #6f52a0;
+  --cal-suficiente:    #a85a00;
+  --cal-insuficiente:  #c0302f;
   --cal-sin-dato:      #c4c4c4;
 
   /* Capas. Sin una escala, cada modal elegía su número a ojo: el editor de
@@ -138,6 +152,16 @@ input:focus, select:focus, textarea:focus {
   align-items: center;
   justify-content: center;
 }
+/* El scroll de un diálogo no sale de él. Al llegar al final, el gesto pasaba
+   a la página de detrás y, con dos dedos en el trackpad, al navegador
+   («página anterior»). Va SOLO en el velo y en la tarjeta, no en todo lo de
+   dentro: un botón que recorta su texto (`overflow: hidden`) cuenta para el
+   navegador como algo con scroll propio, y con la propiedad puesta se quedaba
+   el gesto. Luis no podía deslizar la pasada con rúbrica con el cursor sobre
+   los niveles (25/11/2026). Lo que se desplace más adentro pasa el gesto a la
+   tarjeta, y de la página se encarga la regla de `html`. */
+.modal-overlay, .modal-overlay > * { overscroll-behavior: contain; }
+html:has(.modal-overlay), html:has(.modal-overlay) body { overscroll-behavior: none; }
 .modal-close {
   background: none;
   border: none;
@@ -194,8 +218,12 @@ input:focus, select:focus, textarea:focus {
   font-weight: 700;
   letter-spacing: .5px;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.sidebar-logo span { color: var(--azul-300); }
+.sidebar-logo svg { flex: none; }
+.sidebar-logo-texto span { color: var(--azul-300); }
 .layout.plegado .sidebar-logo { display: none; }
 .layout.plegado .sidebar-cabecera { padding: 18px 0; justify-content: center; }
 
@@ -259,6 +287,18 @@ input:focus, select:focus, textarea:focus {
 }
 .sidebar-btn:hover { background: rgba(255,255,255,0.18); }
 .sidebar-btn--tenue { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.6); }
+/* Castellano / galego: dos botones al pie del panel del menú */
+.selector-idioma { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.selector-idioma-titulo { font-size: 14px; opacity: .6; }
+.selector-idioma-boton {
+  flex: 1; min-height: 32px; border-radius: var(--radio-sm); cursor: pointer;
+  font-size: 12px; font-weight: 700; letter-spacing: .04em;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.6);
+}
+.selector-idioma-boton:hover { background: rgba(255,255,255,0.15); }
+.selector-idioma-boton.activo { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.45); color: var(--blanco); }
+.layout.plegado .selector-idioma { flex-direction: column; }
+.layout.plegado .selector-idioma-boton { width: 100%; font-size: 11px; }
 .sidebar-pie {
   padding: 8px 16px 14px;
   font-size: 10px;
@@ -344,6 +384,17 @@ input:focus, select:focus, textarea:focus {
 .tab-unidad:hover { border-color: var(--azul-300); color: var(--azul-700); }
 .tab-unidad.activa { background: var(--azul-700); border-color: var(--azul-700); color: var(--blanco); }
 .tab-unidad .trim { opacity: .7; font-weight: 500; margin-left: 4px; }
+/* Conmutador «títulos / solo números» de las pestañas de unidad, y la línea
+   con el título de la unidad abierta cuando van por número. */
+.tab-unidad-modo {
+  flex-shrink: 0; align-self: center; margin-left: auto;
+  padding: 3px 9px; border-radius: 6px; border: 1px solid transparent;
+  background: none; color: var(--gris-500); font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.tab-unidad-modo:hover, .tab-unidad-modo[aria-pressed="true"] { border-color: var(--gris-300); color: var(--azul-700); }
+.unidad-actual { font-size: 12.5px; color: var(--gris-600); margin: -4px 0 10px; }
+.unidad-actual strong { color: var(--azul-700); }
+.unidad-actual .trim { opacity: .75; }
 
 /* ── Matriz del calificador ───────────────────────────────────────────── */
 .matriz-wrap { overflow: auto; max-height: calc(100vh - 250px); border: 1px solid var(--gris-300); border-radius: var(--radio-md); background: var(--blanco); }
@@ -389,6 +440,9 @@ input:focus, select:focus, textarea:focus {
   line-height: 1.1;
 }
 .celda-btn:hover { border-color: var(--azul-500); }
+/* En «Todo el curso» la casilla explica, no edita. */
+.celda-btn.solo-lectura { cursor: help; }
+.celda-btn.solo-lectura:hover { border-color: var(--gris-500); border-style: dashed; }
 .celda-btn:focus-visible { outline: 2px solid var(--azul-500); outline-offset: 1px; }
 
 /* El semáforo de la nota debe ganar al fondo neutro de la casilla.
@@ -428,11 +482,26 @@ input:focus, select:focus, textarea:focus {
   font-size: 12px;
 }
 
+/* La casilla no cuenta para este alumno (medida de atención a la diversidad). */
+.celda-btn.no-cuenta {
+  background: var(--gris-100);
+  color: var(--gris-500);
+  border-color: var(--gris-200, #e5e7eb);
+  border-style: dotted;
+  opacity: .75;
+}
+/* Criterio sustituido por otro texto para este alumno (adaptación). */
+.celda-btn.adaptado { box-shadow: inset 3px 0 0 var(--azul-700); }
+
 .criterio-th-id { font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .criterio-th-desc {
   font-size: 9.5px; opacity: .8; font-weight: 400;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; line-height: 1.25; margin-top: 2px;
+}
+.criterio-th-comp {
+  font-size: 8.5px; font-weight: 700; opacity: .75; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .criterio-th-instr {
   display: flex; justify-content: center; align-items: center; gap: 4px;
@@ -503,6 +572,10 @@ input:focus, select:focus, textarea:focus {
   flex-wrap: wrap;
   /* Los 7px de la franja de mundos van fijos por encima de todo */
   padding: 14px 28px 12px;
+  /* En la web instalada del iPad la app corre bajo la barra de estado
+     (`black-translucent`): con iPadOS 26 esa franja lleva una niebla que no
+     deja tocar lo que hay debajo, así que los controles bajan lo que mida. */
+  padding-top: calc(14px + env(safe-area-inset-top));
   margin: -28px -28px 20px;
   background: rgba(255,255,255,0.94);
   backdrop-filter: blur(8px);
@@ -545,6 +618,7 @@ input:focus, select:focus, textarea:focus {
 @media (max-width: 860px) {
   .barra-clase {
     padding: 10px 16px;
+    padding-top: calc(10px + env(safe-area-inset-top));
     margin: -16px -16px 16px;
   }
   .barra-clase-ajustes span { display: none; }
@@ -659,6 +733,28 @@ a.accion-grande:hover { box-shadow: var(--sombra-md); transform: translateY(-1px
   line-height: 1.9;
 }
 
+/* ── Página «Instalar MiClase» ────────────────────────────────────────── */
+.instalar-opcion { margin-bottom: 16px; }
+.instalar-opcion p { font-size: 13.5px; color: var(--gris-600); line-height: 1.65; margin-bottom: 10px; max-width: 68ch; }
+.instalar-opcion-titulo { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: var(--azul-900); margin-bottom: 8px; }
+.instalar-num {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 50%; background: var(--azul-700); color: var(--blanco); font-size: 14px;
+}
+.instalar-opcion a.btn-primary,
+.instalar-opcion a.btn-secondary {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
+  border-radius: 8px; font-size: 14px; font-weight: 600;
+}
+.instalar-subtitulo { font-size: 13.5px; font-weight: 700; color: var(--azul-900); margin: 6px 0 4px; }
+.instalar-lista { margin: 6px 0 10px 20px; font-size: 13px; color: var(--gris-600); line-height: 1.8; }
+.instalar-aviso { border-left: 3px solid var(--ambar-500); padding-left: 10px; }
+.instalar-ok { color: var(--verde-500) !important; font-weight: 600; }
+.instalar-codigo {
+  display: inline-block; background: var(--gris-100); border: 1px solid var(--gris-300);
+  border-radius: var(--radio-sm); padding: 6px 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px;
+}
+
 /* ── Menú lateral en bloques ──────────────────────────────────────────── */
 .nav-bloque + .nav-bloque { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
 .nav-bloque-titulo {
@@ -701,6 +797,16 @@ a.accion-grande:hover { box-shadow: var(--sombra-md); transform: translateY(-1px
   min-width: 170px; max-width: 210px; text-align: left; padding: 8px 10px 9px;
 }
 .instr-th-nombre { font-size: 13px; font-weight: 700; line-height: 1.25; }
+/* Lápiz de renombrar: discreto hasta pasar por la cabecera. */
+.instr-th-lapiz {
+  margin-left: 4px; padding: 0 3px; border: none; background: none; cursor: pointer;
+  color: inherit; font-size: 12px; opacity: .45; line-height: 1; vertical-align: middle;
+}
+.instr-th:hover .instr-th-lapiz, .instr-th-lapiz:focus-visible { opacity: 1; }
+.instr-th-renombrar {
+  width: 100%; box-sizing: border-box; font-size: 13px; font-weight: 700;
+  padding: 3px 6px; border-radius: 5px; border: 1px solid var(--blanco); color: var(--gris-900);
+}
 .instr-th-tipo { font-size: 10px; opacity: .8; font-weight: 400; margin-top: 2px; }
 .instr-th-criterios {
   font-size: 9.5px; opacity: .85; font-weight: 500; margin-top: 5px; line-height: 1.3;
@@ -744,6 +850,29 @@ a.accion-grande:hover { box-shadow: var(--sombra-md); transform: translateY(-1px
 }
 .instr-th-accion.secundaria { margin-top: 4px; background: transparent; font-weight: 600; opacity: .85; }
 .instr-th-accion.secundaria:hover { background: rgba(255,255,255,.16); opacity: 1; }
+/* Cabeceras plegadas: solo nombre y botón de calificar. El resto sigue en el
+   DOM (las pruebas y el lector de pantalla lo leen), pero no ocupa sitio. */
+.instr-th-criterio { display: inline-flex; align-items: center; gap: 2px; margin: 1px 4px 1px 0; padding: 0 2px 0 5px; border-radius: 9px; background: rgba(255,255,255,.14); }
+.instr-th-criterios.editable { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.instr-th-criterio button { background: none; border: 0; color: inherit; cursor: pointer; font-size: 12px; line-height: 1; padding: 0 3px; opacity: .7; }
+.instr-th-criterio button:hover { opacity: 1; }
+.instr-th-criterio-anadir { font-size: 10.5px; max-width: 110px; margin-top: 3px; padding: 1px 3px; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: inherit; cursor: pointer; }
+.instr-th-criterio-anadir option { color: var(--gris-900); }
+/* Plegadas, los detalles siguen en el DOM pero sin sitio. */
+.matriz-instrumentos.cabeceras-compactas .instr-th .instr-th-detalle { display: none; }
+/* «Más» de una columna: abre su hoja, sin tocar las demás. */
+.instr-th-mas {
+  display: block; width: 100%; margin-top: 4px; min-height: 44px; border: 1px solid rgba(255,255,255,.35);
+  border-radius: var(--radio-sm); background: transparent; color: var(--blanco); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.instr-th-mas:hover, .instr-th-mas[aria-expanded="true"] { background: rgba(255,255,255,.18); }
+.instr-th-mas:disabled { opacity: .5; cursor: default; }
+.matriz-instrumentos.cabeceras-compactas thead th.instr-th { min-width: 150px; padding-bottom: 8px; }
+.cabeceras-toggle {
+  display: block; margin-top: 6px; border: 1px solid rgba(255,255,255,.35); border-radius: var(--radio-sm);
+  background: transparent; color: var(--blanco); font-size: 10.5px; font-weight: 600; padding: 3px 7px; cursor: pointer;
+}
+.cabeceras-toggle:hover, .cabeceras-toggle[aria-pressed="true"] { background: rgba(255,255,255,.18); }
 
 /* ── Competencias plegables en la matriz por criterio ─────────────────── */
 .matriz-criterios thead tr.fila-competencias th { top: 0; text-align: left; padding: 5px 10px; font-size: 11px; font-weight: 700;
@@ -755,6 +884,59 @@ a.accion-grande:hover { box-shadow: var(--sombra-md); transform: translateY(-1px
 .matriz-criterios thead th.col-alumno { top: 0; }
 .criterio-th.plegado { cursor: pointer; background: #163a5e; }
 .celda.plegado .celda-btn { border-style: dashed; border-color: var(--gris-300); }
+
+/* ── «Todo el curso»: los tres trimestres a la vez ────────────────────── */
+/* Cada criterio (o familia) abarca varias columnas estrechas: 1T · 2T · 3T
+   (· Final). Las casillas llevan ancho fijo para que los rótulos de la
+   cabecera, repartidos en una rejilla del mismo número de huecos, caigan
+   encima de su columna. En un iPad (1024 px) con quince criterios no cabe
+   todo: por eso el resumen arranca plegado por competencia. */
+.matriz-resumen td.celda.sub { width: 44px; min-width: 44px; max-width: 44px; padding: 3px 2px; }
+.matriz-resumen td.celda.sub .celda-btn { font-size: 13px; min-height: 36px; padding: 2px 1px; }
+.matriz-resumen td.celda.sub.final .celda-btn { font-weight: 800; box-shadow: inset 0 0 0 2px rgba(0,0,0,.14); }
+.matriz-resumen td.celda.sub.final .celda-btn:not([class*="cal-"]) { box-shadow: inset 0 0 0 2px var(--gris-300); }
+.matriz-resumen td.celda.sub:last-of-type, .matriz-resumen td.celda.sub.final { border-right: 2px solid var(--gris-300); }
+.matriz-resumen thead th.criterio-th, .matriz-resumen thead th.instr-th { max-width: none; min-width: 0; padding-bottom: 0; }
+.matriz-resumen thead th.grupo-fin { border-right: 2px solid rgba(255,255,255,.25); }
+.matriz-resumen thead th.area-th { background: var(--azul-900); }
+.matriz-resumen thead th[data-area-grupo] { text-align: left; padding: 5px 10px; font-size: 11px; font-weight: 700; letter-spacing: .04em; background: var(--azul-900); }
+.matriz-resumen thead tr.fila-familias th .comp-flecha { opacity: .8; }
+.matriz-resumen thead tr.fila-familias th.con-hijos:hover { background: #163a5e; }
+.matriz-resumen thead th.instr-th.hijo { background: #2b5a8a; }
+.th-trimestres {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  margin: 6px -8px 0; border-top: 1px solid rgba(255,255,255,.2);
+}
+.matriz-resumen thead th.instr-th .th-trimestres { margin: 6px -10px 0; }
+.th-trimestres span { font-size: 9.5px; font-weight: 700; padding: 3px 0; opacity: .85; text-align: center; white-space: nowrap; }
+.th-trimestres span.final { opacity: 1; background: rgba(255,255,255,.14); }
+.unidad-actual.resumen-curso { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.unidad-actual.resumen-curso .tab-unidad-modo { flex-shrink: 0; }
+
+/* La ficha «de dónde sale esta nota»: el desglose por el camino del cálculo. */
+.explicacion-bloque { margin-bottom: 16px; }
+.explicacion-valor-fila { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.explicacion-valor {
+  min-width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 800;
+}
+.explicacion-troncos, .explicacion-ramas, .explicacion-crudas { list-style: none; margin: 0; padding: 0; }
+.explicacion-tronco { padding: 6px 0; border-bottom: 1px solid var(--gris-300); }
+.explicacion-ramas { margin: 4px 0 0 14px; padding-left: 10px; border-left: 2px solid var(--gris-300); }
+.explicacion-rama { padding: 4px 0; }
+.explicacion-rama:not(.dentro) { border-bottom: 1px solid var(--gris-300); padding: 6px 0; }
+.explicacion-cab { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; line-height: 1.45; }
+.explicacion-cab > strong { font-size: 15px; min-width: 34px; text-align: right; }
+.explicacion-crudas { margin: 2px 0 0 44px; }
+.explicacion-fila { display: flex; gap: 8px; align-items: baseline; font-size: 12px; line-height: 1.45; padding: 2px 0; color: var(--gris-900); }
+.explicacion-fila > strong { min-width: 26px; text-align: right; font-size: 13px; }
+.explicacion-fila .suave, .explicacion-cab .suave { color: var(--gris-500); font-size: 11.5px; }
+.explicacion-chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; font-size: 12px; }
+.explicacion-chips span:not(.suave) { padding: 4px 9px; border-radius: 7px; background: var(--gris-100); color: var(--gris-900); }
+.explicacion-chips span.actual { background: var(--azul-100); }
+.explicacion-chips span.final { background: var(--azul-700); color: white; }
+.explicacion-chips span.final.actual { outline: 2px solid var(--azul-500); outline-offset: 1px; }
+.explicacion-chips .suave { color: var(--gris-500); padding: 0; background: none; }
 
 /* ── Panel de cobertura ───────────────────────────────────────────────── */
 .cobertura { margin-bottom: 10px; border: 1px solid var(--gris-300); border-radius: var(--radio-md); background: var(--blanco); }
@@ -772,3 +954,192 @@ a.accion-grande:hover { box-shadow: var(--sombra-md); transform: translateY(-1px
   background: var(--ambar-100); color: #92400e; cursor: pointer; }
 .cobertura-chip.suave { border-color: var(--gris-300); background: var(--gris-100); color: var(--gris-600); cursor: default; }
 .cobertura-chip small { font-weight: 500; }
+
+/* ─── Planificación y calendario ─────────────────────────────────────────── */
+.plan-pagina { padding: 16px 20px 40px; }
+.plan-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+.plan-nav { display: flex; align-items: center; gap: 6px; }
+.plan-nav button { padding: 6px 12px; }
+.plan-titulo { font-weight: 600; margin-left: 6px; }
+.plan-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.plan-acciones button { padding: 7px 12px; font-size: 13px; }
+.plan-aviso {
+  display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  background: var(--ambar-100); border-radius: var(--radio-sm); padding: 8px 12px; margin: 8px 0; font-size: 13px;
+}
+.plan-aviso--error { background: var(--rojo-100); }
+.plan-aviso--ok { background: var(--verde-100); }
+.plan-ayuda { font-size: 13px; color: var(--gris-600); margin-bottom: 10px; }
+.plan-vacio p { margin-bottom: 6px; }
+
+.plan-semana-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.plan-semana { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 760px; table-layout: fixed; }
+.plan-semana th, .plan-semana td { vertical-align: top; text-align: left; }
+.plan-semana thead th { font-size: 13px; padding: 4px 2px; }
+.plan-franja-th { width: 74px; font-size: 12px; color: var(--gris-600); font-weight: 400; padding-top: 8px; }
+.plan-dia-cab { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.plan-mini { padding: 0 7px; font-size: 14px; background: transparent; color: var(--gris-500); }
+.plan-mini:hover { background: var(--gris-100); }
+.plan-hoy .plan-dia-cab { color: var(--azul-700); }
+td.plan-hoy { background: var(--azul-100); border-radius: var(--radio-sm); }
+.plan-sesion {
+  display: block; width: 100%; text-align: left; background: var(--blanco); color: var(--gris-900);
+  border-left: 5px solid var(--gris-300); border-radius: var(--radio-sm); box-shadow: var(--sombra);
+  padding: 7px 9px; font-size: 13px; font-weight: 400; line-height: 1.3; min-height: 58px; margin-bottom: 3px;
+}
+.plan-sesion b { font-weight: 700; }
+.plan-sesion:hover { box-shadow: var(--sombra-md); }
+.plan-sesion--especialista, .plan-sesion--centro { background: var(--gris-100); box-shadow: none; }
+.plan-sesion-sub { display: block; font-size: 12px; color: var(--gris-600); margin-top: 2px; }
+.plan-evaluable { color: var(--azul-700); font-weight: 700; }
+.plan-hueco {
+  width: 100%; min-height: 58px; background: transparent; border: 1.5px dashed transparent;
+  color: transparent; font-size: 18px;
+}
+.plan-hueco:hover, .plan-hueco:focus-visible { border-color: var(--gris-300); color: var(--gris-500); }
+@media (hover: none) { .plan-hueco { border-color: var(--gris-100); color: var(--gris-300); } }
+.plan-evento {
+  display: block; width: 100%; text-align: left; margin-top: 3px; padding: 2px 6px;
+  font-size: 11.5px; font-weight: 500; background: var(--ambar-100); color: var(--gris-900);
+  border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.plan-evento--festivo { background: var(--rojo-100); }
+.plan-evento--evaluacion { background: var(--azul-100); }
+.plan-evento--reunion { background: var(--verde-100); }
+.plan-evento--nota { background: var(--gris-100); font-style: italic; }
+
+.plan-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.plan-mes-cab { font-size: 12px; font-weight: 700; color: var(--gris-600); padding: 2px 4px; }
+.plan-mes-dia {
+  background: var(--blanco); border-radius: var(--radio-sm); min-height: 96px; padding: 4px;
+  display: flex; flex-direction: column; gap: 2px; overflow: hidden;
+}
+.plan-mes-fuera { opacity: .45; }
+.plan-mes-dia.plan-hoy { outline: 2px solid var(--azul-500); }
+.plan-mes-num { align-self: flex-start; padding: 0 6px; background: transparent; font-weight: 700; color: var(--gris-900); }
+.plan-mes-resumen { text-align: left; padding: 1px 6px; font-size: 11.5px; background: var(--gris-100); color: var(--gris-600); }
+.plan-mes-evaluable { font-size: 11.5px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 700px) {
+  .plan-mes-dia { min-height: 64px; }
+  .plan-mes-evaluable, .plan-mes-dia .plan-evento { font-size: 10px; }
+}
+
+.plan-modal { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px 24px; }
+.plan-modal--estrecho { width: min(520px, calc(100vw - 24px)); }
+.plan-modal-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.plan-modal-cab h2 { font-size: 18px; color: var(--azul-700); }
+.plan-modal-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.plan-boton-enlace { display: inline-block; padding: 8px 16px; border-radius: var(--radio-sm); }
+.plan-boton-enlace:hover { text-decoration: none; }
+.plan-detalle-cuando { font-size: 12.5px; color: var(--gris-600); margin-bottom: 2px; }
+.plan-detalle-sec { margin-top: 12px; font-size: 14px; }
+.plan-detalle-sec h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--gris-600); margin-bottom: 3px; }
+.plan-detalle-sec ul { padding-left: 18px; }
+.plan-detalle-sec li { margin-bottom: 4px; }
+.plan-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px 12px; }
+.plan-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; font-weight: 600; color: var(--gris-600); }
+.plan-form label small { font-weight: 400; }
+.plan-form input, .plan-form select, .plan-form textarea { font-weight: 400; color: var(--gris-900); }
+.plan-form-ancho { grid-column: 1 / -1; }
+.plan-form-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.plan-resumen { font-size: 14px; margin-bottom: 6px; }
+.plan-nocasa { background: var(--ambar-100); border-radius: var(--radio-sm); padding: 10px 14px; font-size: 13px; margin: 8px 0; }
+.plan-nocasa ul { padding-left: 18px; margin-top: 4px; }
+.plan-previa { max-height: 260px; overflow-y: auto; border: 1px solid var(--gris-300); border-radius: var(--radio-sm); margin-top: 8px; }
+.plan-previa-fila { display: grid; grid-template-columns: 210px 1fr; gap: 8px; padding: 5px 10px; font-size: 12.5px; border-bottom: 1px solid var(--gris-100); }
+.plan-previa-dia { color: var(--gris-600); }
+.plan-chip-nocasa { margin-left: 6px; font-size: 11px; background: var(--ambar-100); border-radius: 10px; padding: 0 6px; }
+@media (max-width: 600px) { .plan-previa-fila { grid-template-columns: 1fr; gap: 0; } }
+
+/* ── Táctil: lo que se toca mide 44 px de alto ────────────────────────────
+   Rediseño del Calificador, fase 1 (PROPUESTA_UX_CALIFICADOR.html, F). Un
+   dedo necesita 44 px; las pestañas de unidad, las acciones de columna y los
+   conmutadores se quedaban en 26–30. Lo que va dentro de una cabecera ya
+   desplegada (quitar un criterio, renombrar) sube a 32: más no cabe. */
+.tab-unidad, .tab-area, .vista-conmutador button, .instr-th-accion, .celda-btn { min-height: 44px; }
+.tab-unidad-modo, .cabeceras-toggle { min-height: 44px; padding-left: 12px; padding-right: 12px; }
+.modal-close { min-width: 44px; min-height: 44px; }
+.instr-th-criterio button, .instr-th-lapiz { min-width: 32px; min-height: 32px; }
+/* El nombre del alumno en una fila del Calificador abre su ficha rápida. */
+.alumno-nombre {
+  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
+  text-align: left; cursor: pointer; min-height: 32px;
+  text-decoration: underline dotted var(--gris-500); text-underline-offset: 3px;
+}
+.alumno-nombre:hover, .alumno-nombre:focus-visible { text-decoration-style: solid; color: var(--azul-700); }
+/* El lápiz de renombrar solo se veía bien al pasar el ratón: en un iPad no hay ratón. */
+.instr-th-lapiz { opacity: .8; }
+
+/* ── Calificador: la unidad se elige en un selector (rediseño, fase 2 · A) ──
+   Antes eran dos filas de pestañas (áreas y unidades). El área está en la
+   barra de la clase; la unidad, aquí, grande y con su título entero. */
+.unidad-selector { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 260px; }
+.unidad-selector > span { font-size: 12px; font-weight: 700; color: var(--gris-600); letter-spacing: .04em; text-transform: uppercase; }
+.unidad-selector select {
+  min-height: 44px; min-width: 0; flex: 1; max-width: 520px; padding: 8px 12px; font-size: 15px; font-weight: 700;
+  color: var(--azul-900); border: 1.5px solid var(--azul-700); border-radius: var(--radio-sm); background: var(--blanco);
+}
+
+/* ── Piezas comunes (components/comunes) ─────────────────────────────── */
+/* Botón: lo que pide un dedo. */
+.boton { min-height: 44px; padding: 8px 16px; }
+.boton.btn-danger { background: var(--cal-insuficiente); }
+.boton-enlace {
+  background: none; border: none; padding: 0 2px; min-height: 44px;
+  color: var(--azul-500); text-decoration: underline; font: inherit; cursor: pointer;
+}
+/* Diálogo: cabecera fija, cuerpo que se desplaza, pie con los botones. */
+.dialogo { max-height: 92vh; display: flex; flex-direction: column; padding: 0; }
+.dialogo-cabecera {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 16px 20px 10px;
+}
+.dialogo-antetitulo { font-size: 12px; font-weight: 700; color: var(--azul-700); letter-spacing: .03em; }
+.dialogo-titulo { margin: 2px 0 0; }
+.dialogo-subtitulo { font-size: 13px; color: var(--gris-600); margin-top: 2px; }
+.dialogo-cuerpo { padding: 0 20px 20px; overflow-y: auto; }
+.dialogo-pie {
+  display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;
+  padding: 12px 20px; border-top: 1px solid var(--gris-300);
+}
+/* El foco que `utils/foco.ts` lleva a la tarjeta al abrir no dibuja un marco. */
+.modal-overlay [tabindex="-1"]:focus { outline: none; }
+/* Pestañas: la elegida se distingue también con el teclado. */
+[role="tab"]:focus-visible { outline: 2px solid var(--azul-500); outline-offset: 2px; }
+
+/* ── «Más» de una columna: hoja que sube desde abajo ─────────────────── */
+/* En una tablet las acciones quedan grandes y cerca del pulgar, y la tabla
+   no se mueve (antes la cabecera crecía y empujaba la lista). */
+.hoja-velo { align-items: flex-end; }
+.hoja-columna {
+  width: min(760px, 100vw); max-height: 82vh; overflow-y: auto;
+  background: var(--blanco); color: var(--gris-900); text-align: left;
+  border-radius: 16px 16px 0 0;
+  padding: 12px 18px calc(18px + env(safe-area-inset-bottom));
+  animation: hoja-sube .16s ease-out;
+}
+@keyframes hoja-sube { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hoja-columna { animation: none; } }
+.hoja-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hoja-titulo { font-size: 17px; font-weight: 700; color: var(--azul-900); display: flex; align-items: center; gap: 8px; }
+.hoja-titulo .abrev { color: var(--blanco); font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.hoja-columna .instr-th-tipo { font-size: 13px; opacity: 1; color: var(--gris-600); margin: 2px 0 8px; }
+.hoja-columna .instr-th-criterios { font-size: 13px; color: var(--gris-600); margin-bottom: 12px; display: block; overflow: visible; -webkit-line-clamp: unset; max-height: none; }
+.hoja-columna .instr-th-criterio { background: var(--gris-100); border: 1px solid var(--gris-300); color: var(--gris-900); padding: 2px 2px 2px 8px; margin: 3px 6px 3px 0; border-radius: 12px; }
+.hoja-columna .instr-th-criterio button { font-size: 16px; min-width: 36px; min-height: 36px; opacity: 1; }
+.hoja-columna .instr-th-criterio-anadir { font-size: 14px; max-width: 260px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--gris-300); background: var(--blanco); color: var(--gris-900); }
+.hoja-acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.hoja-accion {
+  min-height: 52px; padding: 10px 14px; text-align: left;
+  border: 1px solid var(--gris-300); border-radius: var(--radio-sm);
+  background: var(--gris-100); color: var(--gris-900); font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.hoja-accion:hover { background: var(--azul-100); border-color: var(--azul-300); }
+.hoja-accion.peligro { color: var(--cal-insuficiente); }
+
+/* Asistencia: historial a la izquierda y pase de lista a la derecha. En una
+   pantalla estrecha van uno debajo del otro: con las columnas fijas, la
+   segunda se quedaba en 78 px en el móvil y su contenido se salía. */
+.sesiones-dos { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.sesiones-nueva { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
+@media (max-width: 700px) { .sesiones-dos { grid-template-columns: minmax(0, 1fr); } }

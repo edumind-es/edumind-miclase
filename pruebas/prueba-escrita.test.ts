@@ -8,12 +8,18 @@
  * igual en los tres formatos.
  */
 import {
-  notaDePrueba, normalizarPrueba, puntosTotales, criteriosSinDestino, preguntasIguales,
-  idDePreguntaNueva, ACIERTO, FALLO, EN_BLANCO, type PruebaDef,
+  notaDePrueba, normalizarPrueba, puntosTotales, unidadesDelExamen, criteriosSinDestino, preguntasIguales,
+  idDePreguntaNueva, ACIERTO, FALLO, EN_BLANCO, respuestaDeMarca, tieneClave, preguntasSinClave, escalonesDePregunta, reasignarCriterio, type PruebaDef,
+  pruebaDeUnidad, tieneUnidadesPorPregunta, sinUnidadesAjenas, casarUnidades, unidadDeTexto,
+  resolverExamen, elQueCuenta, esDeEsteExamen, notasDePruebaParaAnotar,
 } from '../frontend/src/db/prueba'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import {
-  importarPrueba, pruebaDeFilas, pruebaDeJson, pruebaAXlsx, pruebaAMarkdown, pruebaAJson, PRUEBA_EJEMPLO,
+  importarPrueba, pruebaDeFilas, filasDePrueba, pruebaDeJson, pruebaAXlsx, pruebaAMarkdown, pruebaAJson, PRUEBA_EJEMPLO,
+  pruebaDeExamenMarkdown, pareceExamenMarkdown, examenAMarkdown, letraAIndice, pruebaDeTexto, pareceCsv,
 } from '../frontend/src/ia/pruebaImportar'
+import { generarPromptTest, generarPromptPlanilla } from '../frontend/src/ia/pruebaPrompt'
 
 let fallos = 0
 const ok = (cond: boolean, msg: string, extra = '') => {
@@ -134,6 +140,354 @@ console.log('\n7. Los tres formatos dan el mismo examen')
   ok((await falla(() => pruebaDeJson('{"formato":"edumind-rubrica","niveles":[],"indicadores":[]}', 't'))).includes('rúbrica'),
      'el JSON de una rúbrica se rechaza diciendo qué es')
   ok((await falla(() => importarPrueba('x.txt', bytes('nada')))).includes('No se reconoce'), 'texto sin tabla')
+}
+
+console.log('\n8. Test con opciones y correcta: el examen escrito como examen')
+{
+  const md = `# Os ríos de Galicia
+
+1. ¿Onde nace o río Miño?
+   Criterio: CE1.2
+   a) Na serra de Meira *
+   b) Nos Ancares
+   c) No Courel
+   d) Na Terra Chá
+
+2. **¿Cal é o afluente máis longo do Miño?**
+   - a) O Avia
+   - b) **O Sil**
+   - c) O Arnoia
+   Puntos: 2
+
+3. ¿En que provincia desemboca?
+   a) Lugo
+   b) Ourense
+   c) [x] Pontevedra
+   d) A Coruña
+`
+  ok(pareceExamenMarkdown(md), 'se reconoce como examen escrito, no como tabla')
+  const { prueba: t, avisos } = pruebaDeExamenMarkdown(md, 'x')
+  ok(t.titulo === 'Os ríos de Galicia' && t.tipo === 'test' && t.preguntas.length === 3, 'título, tipo test y tres preguntas', `${t.titulo} · ${t.tipo} · ${t.preguntas.length}`)
+  ok(t.preguntas[0].opciones?.length === 4 && t.preguntas[0].correcta === 0, 'asterisco al final: la a) es la correcta', JSON.stringify(t.preguntas[0]))
+  ok(t.preguntas[0].criterio_id === 'CE1.2' && t.reparto === 'criterios', 'el criterio bajo la pregunta cuenta y el reparto pasa a ser por criterios')
+  ok(t.preguntas[1].correcta === 1 && t.preguntas[1].opciones?.[1] === 'O Sil' && t.preguntas[1].enunciado === '¿Cal é o afluente máis longo do Miño?', 'negrita en la opción: correcta, y sin asteriscos en el texto', JSON.stringify(t.preguntas[1]))
+  ok(t.preguntas[1].max === 2, '«Puntos: 2» bajo la pregunta')
+  ok(t.preguntas[2].correcta === 2 && t.preguntas[2].opciones?.[2] === 'Pontevedra', '«[x]» marca la correcta')
+  ok(avisos.length === 0, 'sin avisos', avisos.join(' | '))
+  ok(tieneClave(t) && preguntasSinClave(t).length === 0, 'el test tiene clave completa')
+
+  const conClave = `1. Uno\n a) x\n b) y\n2. Dos\n a) p\n b) q\n c) r\n\nRespuestas: 1-b, 2-c`
+  const t2 = pruebaDeExamenMarkdown(conClave, 'Clave').prueba
+  ok(t2.preguntas[0].correcta === 1 && t2.preguntas[1].correcta === 2, 'la línea «Respuestas:» del final pone las correctas')
+  const sinCorrecta = pruebaDeExamenMarkdown('1. Uno\n a) x\n b) y', 'z')
+  ok(sinCorrecta.prueba.preguntas[0].correcta == null && sinCorrecta.avisos.some(a => a.includes('sin marcar la correcta')), 'sin correcta se avisa, no se inventa')
+  ok(!tieneClave(sinCorrecta.prueba) && preguntasSinClave(sinCorrecta.prueba).length === 1, 'y el test no tiene clave')
+  ok((await falla(() => pruebaDeExamenMarkdown('1. Uno\n2. Dos', 'z'))).includes('opciones'), 'preguntas sin opciones: lo dice')
+
+  ok(respuestaDeMarca(t.preguntas[0], 0) === ACIERTO && respuestaDeMarca(t.preguntas[0], 2) === FALLO && respuestaDeMarca(t.preguntas[0], null) === EN_BLANCO,
+     'una marca se traduce a acierto, fallo o en blanco contra la correcta')
+  ok((await falla(() => respuestaDeMarca(sinCorrecta.prueba.preguntas[0], 0))).includes('correcta'), 'sin correcta no se puede corregir una marca')
+  ok(letraAIndice('b)') === 1 && letraAIndice('C') === 2 && letraAIndice('3') === 2 && letraAIndice('z') === null, 'letras y números a índice')
+
+  // Los tres formatos conservan opciones y correcta; el .md del alumnado se vuelve a leer sin la clave.
+  const canon = (d: PruebaDef) => JSON.stringify(normalizarPrueba(d))
+  const x = (await importarPrueba('e.xlsx', pruebaAXlsx(t).buffer)).prueba
+  const m = (await importarPrueba('e.md', bytes(pruebaAMarkdown(t)))).prueba
+  const j = (await importarPrueba('e.json', bytes(pruebaAJson(t)))).prueba
+  ok(canon(x) === canon(t), 'opciones y correcta por .xlsx', canon(x) === canon(t) ? '' : canon(x))
+  ok(canon(m) === canon(t), 'opciones y correcta por .md (tabla)', canon(m) === canon(t) ? '' : canon(m))
+  ok(canon(j) === canon(t), 'opciones y correcta por .json')
+  const alumnado = examenAMarkdown(t)
+  ok(!alumnado.includes('*') && !alumnado.includes('Respuestas'), 'el examen del alumnado no lleva la clave')
+  const releido = (await importarPrueba('alumnado.md', bytes(alumnado))).prueba
+  ok(releido.preguntas.every(p => p.correcta == null) && releido.preguntas[2].opciones?.[3] === 'A Coruña', 'y se vuelve a leer: opciones sí, correcta no')
+  const completo = (await importarPrueba('docente.md', bytes(examenAMarkdown(t, { conClave: true })))).prueba
+  ok(canon(completo) === canon(t), 'con clave, el examen escrito se lee igual que se exportó', canon(completo) === canon(t) ? '' : canon(completo))
+
+  // Un examen de puntos no arrastra opciones.
+  const puntos = normalizarPrueba({ ...t, tipo: 'puntos' })
+  ok(puntos.preguntas.every(p => !p.opciones && p.correcta == null), 'cambiar a puntos descarta opciones y correcta')
+
+  const prompt = generarPromptTest({ asignatura: 'Ciencias Sociais', nivel: '6º Primaria', contexto: 'Os ríos', nPreguntas: 5, nOpciones: 4, criterios: [{ id: 'CE1.2', descripcion: 'Localizar' }] })
+  ok(prompt.includes('5 preguntas') && prompt.includes('CE1.2') && prompt.includes('a) [opción]') && prompt.includes('*'), 'el prompt pide el formato que se sabe leer')
+}
+
+
+console.log('\n9. Planilla de corrección: clave y reparto de puntos por pregunta')
+{
+  // La planilla real de Luis (Ciencias Sociais, UD1) no trae columna «Pregunta»:
+  // N.º, clave, «Puntuación e indicadores» y «Máx. Puntos», y una fila de total.
+  const planilla = `# PLANILLA DE CORRECCIÓN · Ciencias Sociais · UD1
+
+| N.º | Clave | Puntuación e indicadores | Máx. Puntos |
+|---|---|---|---|
+| 1 | 1-d · 2-e · 3-a · 4-c · 5-b | 0,2 cada acerto. | 1 |
+| 2 | 1) a · 2) c · 3) b · 4) a · 5) b | 0,2 cada acerto. | 1 |
+| 3 | a) globo: esfera · b) paralelos; latitude · c) orientarnos · d) meridianos; lonxitude | Cada apartado: completo 0,25 · parcial 0,1 · incorrecto 0. | 1 |
+| 6 | a) A 40° N 80° O · b) Ecuador e Greenwich · c) F, G, H | a) 0,2 cada punto · b) 0,2 cada liña · c) 0,2 cada punto. | 2 |
+| Total da proba (/10) | | | |
+`
+  const { prueba: pl, avisos } = pruebaDeTexto(planilla, 'x')
+  ok(pl.titulo === 'PLANILLA DE CORRECCIÓN · Ciencias Sociais · UD1', 'el título sale de la cabecera', pl.titulo)
+  ok(pl.preguntas.length === 4, 'una pregunta por fila, sin la de total', String(pl.preguntas.length))
+  ok(pl.tipo === 'puntos' && puntosTotales(pl) === 5, 'puntos por pregunta: «Máx.» son los puntos, no «Puntuación e indicadores»', `${pl.tipo} · ${puntosTotales(pl)}`)
+  ok(pl.preguntas[0].clave === '1-d · 2-e · 3-a · 4-c · 5-b', 'la clave es la respuesta esperada', pl.preguntas[0].clave)
+  ok(pl.preguntas[0].correccion === '0,2 cada acerto.', 'y la corrección, cómo se reparten los puntos', pl.preguntas[0].correccion)
+  ok(pl.preguntas[3].max === 2 && pl.preguntas[3].correccion?.startsWith('a) 0,2'), 'la pregunta 6 vale 2 con su reparto', `${pl.preguntas[3].max}`)
+  ok(pl.preguntas.every(p => p.enunciado === '' && p.correcta == null && !p.opciones), 'sin enunciado ni opciones: la clave en texto no es la letra de un test')
+  ok(avisos.length === 0, 'sin avisos', avisos.join(' '))
+
+  // La tabla que devuelve la IA con el prompt de planilla: con «Pregunta» y las dos columnas.
+  const tablaIA = `# Exame UD1
+
+| Pregunta | Puntos | Criterio | Aspecto | Clave | Corrección |
+|---|---|---|---|---|---|
+| 1. Relaciona cada termo | 1 | CE1.1 | Mapas | 1-d · 2-e · 3-a | 0,2 cada acerto |
+| 2. Elementos dun mapa | 1 | CE1.2 | Mapas | Título · rosa dos ventos · lenda · escala | 0,25 cada elemento |
+`
+  const ia = pruebaDeTexto(tablaIA, 'x').prueba
+  ok(ia.reparto === 'criterios' && ia.preguntas[1].criterio_id === 'CE1.2' && ia.preguntas[1].aspecto === 'Mapas', 'con criterio y aspecto, como siempre')
+  ok(ia.preguntas[1].clave === 'Título · rosa dos ventos · lenda · escala' && ia.preguntas[1].correccion === '0,25 cada elemento', 'y la planilla de cada pregunta')
+
+  // Ida y vuelta por los tres formatos, con la planilla dentro.
+  const canon = (d: PruebaDef) => JSON.stringify(normalizarPrueba(d))
+  const x = (await importarPrueba('p.xlsx', pruebaAXlsx(ia).buffer as ArrayBuffer)).prueba
+  const m = (await importarPrueba('p.md', bytes(pruebaAMarkdown(ia)))).prueba
+  const j = (await importarPrueba('p.json', bytes(pruebaAJson(ia)))).prueba
+  ok(canon(x) === canon(ia), 'clave y corrección por .xlsx', canon(x) === canon(ia) ? '' : canon(x))
+  ok(canon(m) === canon(ia), 'clave y corrección por .md (tabla)', canon(m) === canon(ia) ? '' : canon(m))
+  ok(canon(j) === canon(ia), 'clave y corrección por .json')
+
+  // En un test con clave, «Clave: …» bajo la pregunta no se confunde con el solucionario «1-b, 2-c».
+  const test = normalizarPrueba({ titulo: 'T', tipo: 'test', reparto: 'unica', preguntas: [
+    { id: 'p1', enunciado: 'Capital de Galicia', max: 1, opciones: ['Vigo', 'Santiago'], correcta: 1, clave: 'Santiago, sede da Xunta', correccion: 'Só a letra' },
+    { id: 'p2', enunciado: 'Río máis longo', max: 1, opciones: ['Miño', 'Sil'], correcta: 0 },
+  ] })
+  const escrito = examenAMarkdown(test, { conClave: true })
+  ok(escrito.includes('Clave: Santiago, sede da Xunta') && escrito.includes('Corrección: Só a letra') && escrito.includes('Respuestas: 1-b, 2-a'), 'el examen escrito lleva la planilla y el solucionario')
+  const releido = pruebaDeExamenMarkdown(escrito, 'x').prueba
+  ok(canon(releido) === canon(test), 'y se vuelve a leer igual: la correcta sigue siendo la del solucionario', canon(releido) === canon(test) ? '' : canon(releido))
+  // Y «Clave» con una letra en la tabla sigue siendo la correcta del test, como antes.
+  const viejo = pruebaDeFilas([['Tipo', 'test'], ['Pregunta', 'Puntos', 'Opciones', 'Clave'], ['¿Capital?', 1, 'Vigo ; Santiago', 'B']], 'x').prueba
+  ok(viejo.preguntas[0].correcta === 1 && !viejo.preguntas[0].clave, 'una letra en «Clave» es la correcta, no la planilla')
+
+  const prompt = generarPromptPlanilla({ asignatura: 'Ciencias Sociais', nivel: '6º Primaria', examen: '1. Relaciona…\n2. Elementos…', puntosTotales: 10, criterios: [{ id: 'CE1.1', descripcion: 'Mapas' }] })
+  ok(prompt.includes('1. Relaciona…') && prompt.includes('CE1.1') && prompt.includes('| Ítem | Pregunta | Criterio | Tipo | Máximo | Clave | Puntuación | Nivel 1 |') && prompt.includes('Nivel 6 | Notas |') && prompt.includes('No inventes preguntas'), 'el prompt lleva el examen del docente y pide la tabla que se sabe leer')
+}
+
+console.log('\n10. La planilla con rúbrica por pregunta (CORRECCION_PRUEBAS.md)')
+{
+  // El fichero real de Luis para la UD1 de Ciencias da Natureza: cabeceras en
+  // gallego, «Ítem» en vez de «N.º», «Columna» con el nombre del cuaderno,
+  // «Máximo» aparte de «Puntuación» (el reparto), seis niveles y notas.
+  const csv = readFileSync(join(process.cwd(), 'pruebas/fixtures/planilla_clave_rubricas.csv'), 'utf8')
+  ok(pareceCsv(csv), 'el CSV se reconoce como CSV')
+  const { prueba: p, avisos } = pruebaDeTexto(csv, 'CN UD1')
+  ok(p.tipo === 'puntos' && p.reparto === 'criterios' && avisos.length === 0, 'es un examen de puntos repartido por criterios, sin avisos', avisos.join(' / '))
+  ok(p.preguntas.length === 11, 'once filas, once preguntas', String(p.preguntas.length))
+  const [p1, p2, p3, p4, p51, p52, , , , , p10] = p.preguntas
+  ok(p1.enunciado === 'P1 Célula animal' && p51.enunciado === 'P5.1 V/F a-d', 'el nombre sale de «Columna», sin el criterio ni el máximo', `${p1.enunciado} · ${p51.enunciado}`)
+  ok(p1.max === 1 && p51.max === 0.4 && p52.max === 0.6, 'el máximo sale de «Máximo»', `${p51.max} · ${p52.max}`)
+  ok(p1.criterio_id === 'CA2.1' && p52.criterio_id === 'CA2.2', 'cada pregunta lleva su criterio')
+  ok((p2.clave ?? '').startsWith('A: epitelial'), 'la clave se lee aunque la cabecera diga «Resposta correcta / clave»', p2.clave ?? '')
+  ok(p2.correccion === '0,25 por cada acerto.', 'la corrección es la «Puntuación» (el reparto), no las notas', p2.correccion ?? '')
+  ok((p2.notas ?? '').startsWith('Admítese «sangue»'), 'las «Notas de corrección» van aparte', p2.notas ?? '')
+  ok(p1.niveles?.length === 5 && p1.niveles[0].puntos === 1 && p1.niveles[1].puntos === 0.75 && p1.niveles[4].puntos === 0
+    && p1.niveles[1].texto.startsWith('Tres dos catro elementos'), 'los seis «Nivel» dan los niveles de corrección, con puntos y texto', JSON.stringify(p1.niveles))
+  ok(!p2.niveles, '«Non procede» no es un nivel: una pregunta cerrada no los trae')
+  ok(p3.niveles?.length === 6 && p3.niveles[1].puntos === 0.8, 'una pregunta con cinco escalones de 0,2 trae seis niveles')
+  ok(JSON.stringify(escalonesDePregunta(p1)) === '[1,0.75,0.5,0.25,0]', 'con niveles, los escalones son los suyos')
+  ok(JSON.stringify(escalonesDePregunta(p2)) === '[1,0.75,0.5,0.25,0]', 'sin niveles, «0,25 por cada acerto» da cinco escalones')
+  ok(JSON.stringify(escalonesDePregunta(p51)) === '[0.4,0.3,0.2,0.1,0]', '«0,1 por acerto» sobre 0,4 da cinco escalones')
+  ok(JSON.stringify(escalonesDePregunta(p4)) === '[1,0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2,0.1,0]', 'la cifra más pequeña del reparto manda cuando divide el máximo')
+  ok(JSON.stringify(escalonesDePregunta(p10)) === '[1,0.7,0.6,0.4,0.3,0]', 'apartados con valor propio (0,3 · 0,3 · 0,4): cualquier combinación', JSON.stringify(escalonesDePregunta(p10)))
+  ok(escalonesDePregunta({ id: 'x', enunciado: '', max: 1, criterio_id: null, correccion: 'según se vea' }).length === 0, 'sin cifras no hay escalones: queda la casilla')
+
+  // El mismo examen en el .xlsx de tres hojas: la planilla va en la segunda,
+  // detrás de la plantilla del cuaderno con el alumnado.
+  const b = readFileSync(resolve('pruebas/fixtures/planilla_clave_rubricas.xlsx'))
+  const x = await importarPrueba('CN_UD1_planilla.xlsx', b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)
+  ok(x.prueba.preguntas.length === 11 && x.prueba.preguntas[0].niveles?.length === 5 && x.prueba.preguntas[1].clave === p2.clave,
+    'del .xlsx se lee la hoja «Clave e rúbricas», no la primera', String(x.prueba.preguntas.length))
+  ok((await falla(() => importarPrueba('vacio.xlsx', b.buffer.slice(0, 4) as ArrayBuffer))).length > 0, 'un zip roto da un error, no una pantalla en blanco')
+
+  // Niveles y notas sobreviven a los tres formatos de exportación.
+  const porXlsx = await importarPrueba('x.xlsx', pruebaAXlsx(p).buffer as ArrayBuffer)
+  const porMd = pruebaDeTexto(pruebaAMarkdown(p), 't')
+  const porJson = pruebaDeJson(pruebaAJson(p), 't')
+  for (const [nombre, r] of [['xlsx', porXlsx], ['md', porMd], ['json', porJson]] as const) {
+    const q1 = r.prueba.preguntas[0], q2 = r.prueba.preguntas[1]
+    ok(JSON.stringify(q1.niveles) === JSON.stringify(p1.niveles) && q2.notas === p2.notas && q2.correccion === p2.correccion && q1.max === 1 && q2.criterio_id === 'CA2.1',
+      `niveles, notas y corrección vuelven iguales por ${nombre}`, JSON.stringify(q1.niveles)?.slice(0, 80))
+  }
+  // Y en el examen escrito como examen, con la clave.
+  const md = examenAMarkdown(p, { conClave: true })
+  ok(md.includes('   Nivel: 0,75 pt · Tres dos catro elementos') && md.includes('   Notas: Admítese'), 'el examen con clave lista los niveles y las notas bajo la pregunta')
+  // Un nivel que vale más que la pregunta no entra; un examen que no es de puntos no lleva niveles.
+  const n = normalizarPrueba({ tipo: 'puntos', preguntas: [{ id: 'a', enunciado: '', max: 1, niveles: [{ puntos: 2, texto: 'de más' }, { puntos: 0.5, texto: 'medio' }, { puntos: 1, texto: 'todo' }] }] })
+  ok(JSON.stringify(n.preguntas[0].niveles?.map(v => v.puntos)) === '[1,0.5]', 'normalizar quita el nivel que se pasa y ordena de más a menos')
+  const t = normalizarPrueba({ tipo: 'test', preguntas: [{ id: 'a', enunciado: '', max: 1, opciones: ['a', 'b'], niveles: [{ puntos: 1, texto: 'x' }] }] })
+  ok(!t.preguntas[0].niveles, 'un test no arrastra niveles')
+
+  // El instrumento solo evalúa CA2.1 en la UD1 (lo que trae PROENS): CA2.2 y
+  // CA2.3 no pondrían nota. El docente elige adónde van, por criterio.
+  ok(JSON.stringify(criteriosSinDestino(p, ['CA2.1'])) === '["CA2.2","CA2.3"]', 'se señalan los criterios del fichero que el instrumento no evalúa')
+  const r1 = reasignarCriterio(p, 'CA2.2', 'CA2.1')
+  ok(r1.preguntas.filter(q => q.criterio_id === 'CA2.1').length === 9 && !r1.preguntas.some(q => q.criterio_id === 'CA2.2'), 'reasignar CA2.2 a CA2.1 mueve sus tres preguntas de una vez')
+  const r2 = reasignarCriterio(r1, 'CA2.3', null)
+  ok(r2.preguntas.filter(q => q.criterio_id === null).length === 2 && criteriosSinDestino(r2, ['CA2.1']).length === 0, 'reasignar a «todos» deja las preguntas sin criterio y ya no hay aviso')
+  ok(notaDePrueba(r2, Object.fromEntries(r2.preguntas.map(q => [q.id, q.max])), ['CA2.1']).porCriterio['CA2.1'] === 10, 'y el examen completo da 10 en CA2.1')
+  ok(p.preguntas.filter(q => q.criterio_id === 'CA2.2').length === 3, 'el examen original no se toca')
+}
+
+console.log('\n11. Un examen que también cuenta en otras unidades')
+{
+  // Las unidades vinculadas van dentro del JSON: se conservan limpias (enteros
+  // positivos, sin repetir) y desaparecen si no hay ninguna.
+  const d = normalizarPrueba({ titulo: 'UD2', tipo: 'puntos', reparto: 'unica', preguntas: [{ id: 'p1', enunciado: '', max: 1 }],
+    unidades_vinculadas: [7, 7, '9' as any, 0, -1, 2.5, 'x' as any] })
+  ok(JSON.stringify(d.unidades_vinculadas) === '[7,9]', 'normalizar conserva solo ids de unidad válidos, sin repetir', JSON.stringify(d.unidades_vinculadas))
+  ok(!('unidades_vinculadas' in normalizarPrueba({ titulo: 'T', tipo: 'puntos', reparto: 'unica', preguntas: [], unidades_vinculadas: [] })), 'sin vínculos no deja la clave')
+  ok(JSON.stringify(unidadesDelExamen(2, d)) === '[2,7,9]', 'el examen de la UD2 corrige en la suya y en las vinculadas')
+  ok(JSON.stringify(unidadesDelExamen(7, d)) === '[7,9]', 'y nunca repite la suya si viniera en la lista')
+  ok(unidadesDelExamen(null, d).length === 0, 'el examen general no vincula nada: ya vale para todas por separado')
+}
+
+console.log('\n12. Preguntas por unidad: cada unidad recibe la nota de las suyas')
+{
+  // Examen de la UD1 (id 1) que cuenta también en la UD2 (id 2): dos preguntas
+  // de cada una y una común (presentación), sin unidad.
+  const d = normalizarPrueba({
+    titulo: 'UD1 + UD2', tipo: 'puntos', reparto: 'unica', unidades_vinculadas: [2],
+    preguntas: [
+      { id: 'p1', enunciado: 'a', max: 2, unidad_id: 1 },
+      { id: 'p2', enunciado: 'b', max: 2, unidad_id: 1 },
+      { id: 'p3', enunciado: 'c', max: 2, unidad_id: 2 },
+      { id: 'p4', enunciado: 'd', max: 2, unidad_id: '2' as any },
+      { id: 'p5', enunciado: 'presentación', max: 2 },
+      { id: 'p6', enunciado: 'x', max: 1, unidad_id: 0 },
+      { id: 'p7', enunciado: 'y', max: 1, unidad_id: 'UD2' as any },
+    ],
+  })
+  ok(JSON.stringify(d.preguntas.map(q => q.unidad_id ?? null)) === '[1,1,2,2,null,null,null]', 'normalizar conserva la unidad de cada pregunta si es un id válido', JSON.stringify(d.preguntas.map(q => q.unidad_id ?? null)))
+  ok(tieneUnidadesPorPregunta(d) && !tieneUnidadesPorPregunta(normalizarPrueba(PRUEBA_EJEMPLO)), 'se sabe si el examen reparte por unidad')
+  const sinExtras = { ...d, preguntas: d.preguntas.slice(0, 5) }
+  ok(pruebaDeUnidad(sinExtras, 1).preguntas.map(q => q.id).join() === 'p1,p2,p5', 'la UD1 cuenta con sus preguntas y la común')
+  ok(pruebaDeUnidad(sinExtras, 2).preguntas.map(q => q.id).join() === 'p3,p4,p5', 'la UD2, con las suyas y la común')
+  ok(pruebaDeUnidad(sinExtras, null) === sinExtras && pruebaDeUnidad(sinExtras, 0) === sinExtras, 'sin unidad (examen general, «todo el curso») es el examen entero')
+  ok(pruebaDeUnidad(normalizarPrueba(PRUEBA_EJEMPLO), 1).preguntas.length === normalizarPrueba(PRUEBA_EJEMPLO).preguntas.length, 'un examen sin etiquetas da lo de siempre en cualquier unidad')
+  // El alumno falla lo de la UD1 y borda lo de la UD2.
+  const respuestas = { p1: 0.5, p2: 0, p3: 2, p4: 2, p5: 2 }
+  const ud1 = notaDePrueba(pruebaDeUnidad(sinExtras, 1), respuestas, ['CE1.1'])
+  const ud2 = notaDePrueba(pruebaDeUnidad(sinExtras, 2), respuestas, ['CE2.1'])
+  ok(ud1.nota === 4.17 && ud1.porCriterio['CE1.1'] === 4.17, 'suspende la UD1: 2,5 de 6 → 4,17', String(ud1.nota))
+  ok(ud2.nota === 10 && ud2.porCriterio['CE2.1'] === 10, 'y aprueba la UD2: 6 de 6 → 10', String(ud2.nota))
+  ok(notaDePrueba(sinExtras, respuestas, ['CE1.1']).nota === 6.5, 'antes las dos recibían la del examen entero (6,5)')
+  ok(ud1.total === 3 && ud1.anotadas === 3, 'la cuenta de anotadas es la de las preguntas de la unidad')
+  // Una unidad sin ninguna pregunta: el examen filtrado queda vacío y quien guarda la salta.
+  const soloUd1 = { ...d, preguntas: d.preguntas.slice(0, 2) }
+  ok(pruebaDeUnidad(soloUd1, 2).preguntas.length === 0, 'una unidad sin preguntas se queda con el examen vacío (no recibe nota)')
+  // Etiquetas de unidades que ya no son del examen vuelven a «todas».
+  const limpio = sinUnidadesAjenas(sinExtras, [1])
+  ok(JSON.stringify(limpio.preguntas.map(q => q.unidad_id ?? null)) === '[1,1,null,null,null]', 'al desvincular la UD2, sus preguntas vuelven a contar en todas')
+  ok(!limpio.preguntas.some(q => 'unidad_id' in q && q.unidad_id == null), 'sin dejar la clave vacía en el JSON')
+  ok(sinUnidadesAjenas(sinExtras, []).preguntas.every(q => q.unidad_id == null), 'y un examen que ya no cuenta en varias no guarda ninguna')
+
+  // La unidad de cada pregunta viaja por su NOMBRE: el id solo vale en este aparato.
+  const aqui = [{ id: 1, nombre: 'UD1 · A nosa saúde' }, { id: 2, nombre: 'UD2 · Os ríos de Galicia' }]
+  // Otra clase: mismas unidades, otros ids.
+  const alli = [{ id: 71, nombre: 'UD1 · A nosa saúde' }, { id: 72, nombre: 'UD2 · Os ríos de Galicia' }, { id: 73, nombre: 'UD3 · O relevo' }]
+  const esperado = '[71,71,72,72,null]'
+  const unidadesDe = (x: { preguntas: { unidad_id?: number | null }[] }) => JSON.stringify(x.preguntas.map(q => q.unidad_id ?? null))
+  const filasU = filasDePrueba(sinExtras, aqui)
+  const iCab = filasU.findIndex(f => f[0] === 'Pregunta')
+  ok(filasU[iCab].includes('Unidad') && filasU[iCab + 1].includes('UD1 · A nosa saúde') && filasU[iCab + 5].includes('Todas'), 'la tabla lleva la columna «Unidad» con el nombre, y «Todas» en la común')
+  ok(!filasDePrueba(normalizarPrueba(PRUEBA_EJEMPLO), aqui).some(f => f.includes('Unidad')), 'un examen sin etiquetas no gana columna')
+  for (const [formato, leida] of [
+    ['xlsx', (await importarPrueba('e.xlsx', pruebaAXlsx(sinExtras, aqui).buffer as ArrayBuffer)).prueba],
+    ['md', (await importarPrueba('e.md', bytes(pruebaAMarkdown(sinExtras, aqui)))).prueba],
+    ['json', (await importarPrueba('e.json', bytes(pruebaAJson(sinExtras, aqui)))).prueba],
+    ['examen escrito', pruebaDeExamenMarkdown(examenAMarkdown({ ...sinExtras, tipo: 'test', preguntas: sinExtras.preguntas.map(q => ({ ...q, opciones: ['a', 'b'], correcta: 0 })) }, { conClave: true, unidades: aqui }), 't').prueba],
+  ] as const) {
+    const r = casarUnidades(leida, alli, 71)
+    ok(unidadesDe(r.def) === esperado, `${formato}: exportado y vuelto a leer en otra clase, cada pregunta cae en su unidad`, unidadesDe(r.def))
+    ok(r.vinculadas.join() === '72' && r.def.unidades_vinculadas?.join() === '72' && r.sinCasar.length === 0, `${formato}: y la otra unidad queda vinculada`, JSON.stringify([r.vinculadas, r.def.unidades_vinculadas, r.sinCasar]))
+    ok(!r.def.preguntas.some(q => 'unidad_texto' in q), `${formato}: el texto de paso no se guarda`)
+  }
+  // Lo que no casa no se inventa.
+  const raro = casarUnidades({ ...sinExtras, preguntas: sinExtras.preguntas.map((q, i) => ({ ...q, unidad_id: undefined, unidad_texto: i === 0 ? 'O clima' : i === 1 ? 'UD3' : undefined })) }, alli, 71)
+  ok(raro.sinCasar.join() === 'O clima' && raro.def.preguntas[0].unidad_id == null, 'una unidad que no existe en el área se dice y la pregunta cuenta en todas')
+  ok(raro.def.preguntas[1].unidad_id === 73 && raro.vinculadas.join() === '73', '«UD3» casa por el número escrito en el nombre')
+  ok(unidadDeTexto('2', alli) === 72 && unidadDeTexto('os rios de galicia', alli) === 72 && unidadDeTexto('ríos', alli) === 72, 'vale el número, el nombre sin tildes o un trozo')
+  ok(unidadDeTexto('UD', alli) === null && unidadDeTexto('4', alli) === null, 'y lo ambiguo o inexistente no casa con ninguna')
+  const general = casarUnidades(pruebaDeJson(pruebaAJson(sinExtras, aqui), 't').prueba, alli, null)
+  ok(general.def.preguntas.every(q => q.unidad_id == null) && general.vinculadas.length === 0, 'el examen general no reparte: las etiquetas se quitan')
+  ok(casarUnidades(sinExtras, alli, 71).def.preguntas.every(q => q.unidad_id == null), 'los ids de otra clase que no son del área se quitan')
+  // Los prompts piden la unidad solo si el examen cuenta en varias.
+  const conU = { asignatura: 'Ciencias', nivel: '6º', unidades: aqui.map(u => u.nombre) }
+  ok(/\| Unidad \|/.test(generarPromptPlanilla({ ...conU, examen: 'x' })) && /Unidad: \[nombre/.test(generarPromptTest({ ...conU, contexto: 'x', nPreguntas: 4, nOpciones: 4 })), 'los dos prompts piden la unidad de cada pregunta')
+  ok(!/Unidad/.test(generarPromptPlanilla({ asignatura: 'C', nivel: '6º', examen: 'x', unidades: ['UD1'] })), 'con una sola unidad no se pide nada')
+  const planillaIA = pruebaDeTexto('# Examen\n\n| Ítem | Pregunta | Criterio | Unidad | Tipo | Máximo | Clave | Puntuación |\n|---|---|---|---|---|---|---|---|\n| 1 | Uno | | UD2 · Os ríos de Galicia | Desarrollo | 1 | x | y |\n| 2 | Dos | | | Desarrollo | 1 | x | y |', 't').prueba
+  ok(unidadesDe(casarUnidades(planillaIA, alli, 71).def) === '[72,null]', 'y la tabla que devuelve la IA con «Unidad» se lee')
+}
+
+console.log('\nQué examen toca en cada unidad, y de qué examen es cada corrección')
+{
+  const def = (vinculadas: number[] = []): PruebaDef => normalizarPrueba({ ...PRUEBA_EJEMPLO, unidades_vinculadas: vinculadas })
+  const ex = (id: number, unidad_id: number | null, vinculadas: number[] = [], actualizado = '2026-11-01') => ({ id, unidad_id, def: def(vinculadas), actualizado })
+  const ud1 = ex(10, 1), ud2 = ex(20, 2, [1, 3]), general = ex(30, null)
+  ok(resolverExamen([ud1, ud2, general], 1)?.prueba.id === 10 && resolverExamen([ud1, ud2, general], 1)?.via === 'propio', 'la unidad con examen propio usa el suyo, aunque otro la vincule')
+  ok(resolverExamen([ud2, general], 1)?.prueba.id === 20 && resolverExamen([ud2, general], 1)?.via === 'vinculado', 'sin propio, el de la unidad que la vincula va antes que el general')
+  ok(resolverExamen([ud2, general], 3)?.prueba.id === 20 && resolverExamen([ud2, general], 4)?.via === 'general', 'y una unidad que nadie vincula cae al general')
+  ok(resolverExamen([ud1, ud2], 4) === null && resolverExamen([ud1, ud2], null) === null, 'sin general, «Todo el curso» y una unidad suelta no tienen examen')
+  ok(resolverExamen([ud1, ud2, general], null)?.prueba.id === 30, 'sin unidad, solo el general')
+  ok(resolverExamen([ex(50, 5, [1]), ex(40, 4, [1])], 1)?.prueba.id === 40, 'si dos exámenes vinculan la misma unidad, el de menor id (siempre el mismo)')
+  // Dos aparatos crearon un examen cada uno en la misma plaza.
+  const viejo = ex(11, 1, [], '2026-11-01'), nuevo = ex(12, 1, [], '2026-11-05')
+  ok(elQueCuenta([viejo, nuevo])?.id === 12 && elQueCuenta([nuevo, viejo])?.id === 12, 'de dos en la misma plaza cuenta el más reciente, se lean en el orden que se lean')
+  ok(elQueCuenta([ex(13, 1), ex(11, 1)])?.id === 11, 'y con el mismo sello, el de menor id')
+  ok(resolverExamen([viejo, nuevo], 1)?.prueba.id === 12, 'la unidad se corrige con ese')
+  ok(esDeEsteExamen({ prueba_id: 10 }, 10) && !esDeEsteExamen({ prueba_id: 10 }, 20), 'una corrección es del examen que anota')
+  ok(esDeEsteExamen({}, 20) && esDeEsteExamen({ prueba_id: null }, 20), 'y una de antes, sin examen anotado, se da por buena para el que ocupa el sitio')
+}
+
+console.log('\nLa marca de IA de un examen (AI Act, art. 50.2)')
+{
+  const marcado = normalizarPrueba({ ...PRUEBA_EJEMPLO, generada_ia: true })
+  ok(marcado.generada_ia === true, 'normalizar conserva la marca')
+  ok(pruebaDeJson(pruebaAJson(marcado), 't').prueba.generada_ia === true, 'y viaja en el JSON exportado')
+  ok(!('generada_ia' in normalizarPrueba(PRUEBA_EJEMPLO)), 'un examen hecho a mano no la lleva')
+  ok(!('generada_ia' in normalizarPrueba({ ...PRUEBA_EJEMPLO, generada_ia: 'si' as any })), 'solo vale true, no cualquier cosa')
+}
+
+console.log('\nLa nota del examen entero, para las correcciones ya hechas')
+{
+  // p1 es de CE1, p2 de CE2 y p3 «de todos»: cuenta en los dos criterios.
+  const d = normalizarPrueba({ titulo: 'T', tipo: 'puntos', reparto: 'criterios', preguntas: [
+    { id: 'p1', enunciado: '', max: 4, criterio_id: 'CE1' }, { id: 'p2', enunciado: '', max: 4, criterio_id: 'CE2' },
+    { id: 'p3', enunciado: '', max: 2 } ] })
+  const respuestas = { p1: 4, p2: 2, p3: 1 }
+  const r = notaDePrueba(d, respuestas, ['CE1', 'CE2'])
+  ok(r.nota === 7 && r.porCriterio.CE1 === 8.33 && r.porCriterio.CE2 === 5, 'el examen da 7; a CE1, 8,33 y a CE2, 5', JSON.stringify(r.porCriterio))
+  const j = (m: Map<string, number>) => JSON.stringify([...m])
+  const todas = notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }, { criterio_id: 'CE2', valor: 5 }], ['CE1', 'CE2'])
+  ok(j(todas) === '[["CE1",7],["CE2",7]]', 'las dos casillas reciben la nota del examen entero', j(todas))
+  const tocada = notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }, { criterio_id: 'CE2', valor: 6 }], ['CE1', 'CE2'])
+  ok(j(tocada) === '[["CE1",7]]', 'una casilla cuya nota no es la que da el examen se deja como está', j(tocada))
+  const sinProgramar = notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }], [])
+  ok(j(sinProgramar) === '[["CE1",7]]', 'vale aunque la programación ya no asigne ese criterio: la nota está puesta', j(sinProgramar))
+  ok(notasDePruebaParaAnotar(d, 1, {}, [{ criterio_id: 'CE1', valor: 8.33 }], ['CE1']).size === 0, 'sin respuestas no hay nota de examen que anotar')
+  ok(notasDePruebaParaAnotar(d, 1, respuestas, [{ criterio_id: 'CE1', valor: null }], ['CE1']).size === 0, 'ni en una casilla sin nota')
+  // El examen cambió después de corregir (p1 pasa a valer 8) y no se recalculó.
+  const cambiado = normalizarPrueba({ ...d, preguntas: d.preguntas.map(q => q.id === 'p1' ? { ...q, max: 8 } : q) })
+  ok(notasDePruebaParaAnotar(cambiado, 1, respuestas, [{ criterio_id: 'CE1', valor: 8.33 }, { criterio_id: 'CE2', valor: 5 }], ['CE1', 'CE2']).has('CE1') === false,
+    'si el examen cambió sin recalcular, la nota ya no es la suya y no se anota')
+  // Con preguntas por unidad, cada unidad anota la nota de SUS preguntas.
+  const porUnidad = normalizarPrueba({ titulo: 'T', tipo: 'puntos', reparto: 'unica', unidades_vinculadas: [2], preguntas: [
+    { id: 'p1', enunciado: '', max: 5, unidad_id: 1 }, { id: 'p2', enunciado: '', max: 5, unidad_id: 2 } ] })
+  const ud1 = notasDePruebaParaAnotar(porUnidad, 1, { p1: 5, p2: 2 }, [{ criterio_id: 'CE1', valor: 10 }], ['CE1'])
+  const ud2 = notasDePruebaParaAnotar(porUnidad, 2, { p1: 5, p2: 2 }, [{ criterio_id: 'CE1', valor: 4 }], ['CE1'])
+  ok(ud1.get('CE1') === 10 && ud2.get('CE1') === 4, 'la UD1 anota 10 y la UD2 anota 4 con el mismo examen', `${ud1.get('CE1')} · ${ud2.get('CE1')}`)
 }
 
 console.log(`\n${fallos === 0 ? '✅ TODO CORRECTO' : `❌ ${fallos} FALLO(S)`}\n`)

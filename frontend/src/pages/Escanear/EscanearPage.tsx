@@ -1,4 +1,13 @@
 /**
+ * «Exámenes y pruebas de evaluación»: una cámara, dos códigos.
+ *
+ * El QR de mesa abre el panel de evaluación rápida del alumno; el QR de una
+ * hoja de respuestas (`MCT1|examen|alumno|…`, `leerPayloadHoja`) abre el
+ * corrector de ese examen, resolviendo clase, área, unidad e instrumento a
+ * partir del examen, sin elegir nada antes. Debajo, la lista de exámenes con
+ * hoja de respuestas de todas las clases (`ExamenesConHoja`), con imprimir,
+ * corregir y «Nuevo examen».
+ *
  * Escáner de QR de mesa: apunta la cámara de la tablet al código del alumno
  * y se abre su panel de evaluación rápida. Usa el detector nativo del
  * navegador cuando existe (Chrome/Android) y un decodificador en JavaScript
@@ -10,6 +19,7 @@
  *   /escanear?alumno=12    ← toque en el plano de clase
  */
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { getAlumnoPorCodigo } from '@/db/queries'
 import { db } from '@/db/localDb'
@@ -17,6 +27,9 @@ import type { Alumno } from '@/db/localDb'
 import { extraerCodigo } from '@/utils/qrSheet'
 import { crearLector, sePuedeEscanear, type Lector } from '@/utils/lectorQR'
 import EvaluacionRapida from '@/components/EvaluacionRapida'
+import ExamenesConHoja from '@/components/ExamenesConHoja'
+import { leerPayloadHoja } from '@/db/hojaOMR'
+import { useClaseActiva } from '@/contexto/ClaseActiva'
 
 const tieneDetector = sePuedeEscanear()
 
@@ -28,6 +41,9 @@ export default function EscanearPage() {
   const [codigoManual, setCodigoManual] = useState('')
   const [noEncontrado, setNoEncontrado] = useState('')
   const [historial, setHistorial] = useState<Alumno[]>([])
+  /** Examen cuyo QR de hoja ha leído la cámara: la tarjeta de exámenes abre su corrector. */
+  const [hojaDe, setHojaDe] = useState<number | null>(null)
+  const { trimestre } = useClaseActiva()
 
   const [motor, setMotor] = useState<'nativo' | 'javascript' | null>(null)
 
@@ -61,6 +77,15 @@ export default function EscanearPage() {
   }
 
   const abrirPorCodigo = async (raw: string) => {
+    // El QR de una hoja de respuestas no es un alumno: es un examen que corregir.
+    const hoja = leerPayloadHoja(raw)
+    if (hoja) {
+      pararCamara()
+      setNoEncontrado('')
+      if ('vibrate' in navigator) navigator.vibrate?.(80)
+      setHojaDe(hoja.prueba_id)
+      return
+    }
     const codigo = extraerCodigo(raw)
     if (!codigo) { setNoEncontrado(raw); return }
     const a = await getAlumnoPorCodigo(codigo)
@@ -79,11 +104,15 @@ export default function EscanearPage() {
         audio: false,
       })
       streamRef.current = stream
-      setCamaraActiva(true)
-      // El <video> se monta al cambiar el estado; conectar en el siguiente tick
+      // El <video> se monta al cambiar el estado, y hay que montarlo YA: tras un
+      // `await`, React deja el pintado para más tarde y en Safari el fotograma
+      // siguiente llegaba antes que el <video>. Entonces no había a quién darle
+      // la cámara y se salía en silencio: recuadro negro y «Buscando código
+      // QR…» para siempre. Luis lo vio en el iPad con Lámina (25/11/2026).
+      flushSync(() => setCamaraActiva(true))
       requestAnimationFrame(async () => {
         try {
-          if (!videoRef.current) return
+          if (!videoRef.current) throw new Error('sin vídeo')
           videoRef.current.srcObject = stream
           // `playsInline` es obligatorio en iOS: sin él el vídeo se abre a
           // pantalla completa y no se puede escanear
@@ -167,11 +196,12 @@ export default function EscanearPage() {
 
   return (
     <>
-      <h1 className="page-title">Evaluar con QR</h1>
-      <p style={{ color: 'var(--gris-600)', fontSize: 14, marginBottom: 20, maxWidth: 620 }}>
+      <h1 className="page-title">Exámenes y pruebas de evaluación</h1>
+      <p style={{ color: 'var(--gris-600)', fontSize: 14, marginBottom: 20, maxWidth: 720 }}>
         Apunta la cámara al código QR de la mesa del alumno para abrir su panel de
-        evaluación al instante. Los QR se imprimen desde la ficha de cada clase y
-        llevan solo un código anónimo, nunca el nombre.
+        evaluación al instante, o al QR de una hoja de respuestas para corregir ese
+        examen. Los QR de mesa se imprimen desde la ficha de cada clase y llevan
+        solo un código anónimo, nunca el nombre.
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, maxWidth: 900 }}>
@@ -180,7 +210,7 @@ export default function EscanearPage() {
           {tieneDetector ? (
             camaraActiva ? (
               <>
-                <video ref={videoRef} playsInline muted
+                <video ref={videoRef} playsInline muted autoPlay
                   style={{ width: '100%', maxHeight: 380, borderRadius: 10, background: '#000', objectFit: 'cover' }} />
                 <div style={{ fontSize: 13, color: 'var(--gris-600)', margin: '10px 0' }}>
                   Buscando código QR…
@@ -253,6 +283,10 @@ export default function EscanearPage() {
             </>
           )}
         </div>
+      </div>
+
+      <div style={{ maxWidth: 900, marginTop: 16 }}>
+        <ExamenesConHoja trimestre={trimestre} abrirCorrectorDe={hojaDe} onCorrectorCerrado={() => setHojaDe(null)} />
       </div>
     </>
   )

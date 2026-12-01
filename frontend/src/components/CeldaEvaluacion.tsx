@@ -8,11 +8,11 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import {
-  getRubrica, getCalificacionUnica, saveCalificaciones,
+  getRubrica, getCalificacionUnica, saveCalificaciones, getMinimoDeCriterio,
   crearEvidencia, getEvidenciasAlumno, eliminarEvidencia,
   getPrueba, getPruebasDeInstrumento, guardarExamenDeAlumno, getRespuestasDeExamen,
   recuperarNotaAnterior, descartarNotaAnterior, getRegistrosDeCelda,
-  type CeldaInstrumento, type PruebaGuardada,
+  type CeldaInstrumento, type PruebaGuardada, evolucionarRubrica, editarRegistro, borrarRegistro,
 } from '@/db/queries'
 import PruebaEditor from './PruebaEditor'
 import CorregirPrueba from './CorregirPrueba'
@@ -22,11 +22,26 @@ import InstrumentosManager from './InstrumentosManager'
 import RubricaEditor from './RubricaEditor'
 import CriteriosHermanos from './CriteriosHermanos'
 import DiarioCelda from './DiarioCelda'
-import { etiquetaAgregacion } from '@/db/diario'
+import PreguntaRubrica, { SelectorModoRubrica, type ModoRubrica } from './PreguntaRubrica'
+import { etiquetaAgregacion, nivelDeNota, notaDeRegistro } from '@/db/diario'
 import { notaDeRubrica, nivelANota, calificativo } from '@/db/calculo'
 import { getInstrConfig } from '@/ia/instrumentosConfig'
-import type { Alumno, Asignatura, Grupo, Evidencia, RegistroDiario } from '@/db/localDb'
+import type { HerramientaSimple } from '@/ia/rubricaPlantillas'
+import { BotonesHerramienta, esDeObservacion } from './ElegirHerramienta'
+import type { Alumno, Asignatura, Grupo, Evidencia, RegistroDiario, Instrumento, Medida } from '@/db/localDb'
+import { celdasParaAlumno, estadoCasilla } from '@/db/medidasVista'
+import { etiquetaMedida, medidasDelAlumno } from '@/db/medidas'
+import { claveUnidad } from '@/db/migracionUnidades'
+import NotaAlEquipo from './NotaAlEquipo'
+import { verNeae, verEvidencias } from '@/db/datosSensibles'
+import type { ConexionDeCriterio } from '@/db/competenciasClave'
+import ChipsCompetencias from './ChipsCompetencias'
+import InformePrueba from './InformePrueba'
+import InformeActividad from './InformeActividad'
+import { BotonEditarActividad } from './FichaActividad'
 
+import { confirmar } from '@/utils/confirmar'
+import { notaDePrueba, pruebaDeUnidad } from '@/db/prueba'
 type NivelRubrica = { nombre: string; valor: number; descripcion?: string }
 
 /** Los instrumentos de la casilla, agrupados por familia y en su orden. */
@@ -48,6 +63,8 @@ type IndicadorRubrica = { nombre: string; peso?: number; descriptores?: Record<s
 interface Props {
   alumno: Alumno
   criterio: { id: string; descripcion: string }
+  /** Descriptores y competencias clave del criterio, si el currículo los trae */
+  conexion?: ConexionDeCriterio
   instrumentos: CeldaInstrumento[]
   grupo: Grupo
   asig: Asignatura
@@ -76,19 +93,38 @@ interface Props {
   enfoque?: 'criterio' | 'instrumento'
   /** Con enfoque de instrumento: pasar a otro de sus criterios. */
   onElegirCriterio?: (criterio: { id: string; descripcion: string }) => void
+  /**
+   * Todos los instrumentos del área y las medidas del alumno (`db/medidas.ts`):
+   * con ellas los pesos que se enseñan son los de ESTE alumno y la franja
+   * `[data-medida-aviso]` dice qué cambia. Sin ellas, lo de la clase.
+   */
+  instrumentosArea?: Instrumento[]
+  medidas?: Medida[]
 }
 
 export default function CeldaEvaluacion({
-  alumno, criterio, instrumentos, grupo, asig, trimestre, unidadId, unidadNombre,
+  alumno, criterio, conexion, instrumentos: instrumentosClase, grupo, asig, trimestre, unidadId, unidadNombre,
   onGuardado, onCerrar, onAnterior, onSiguiente, posicion, hermanosDe, alumnoIds,
-  enfoque = 'criterio', onElegirCriterio,
+  enfoque = 'criterio', onElegirCriterio, instrumentosArea, medidas,
 }: Props) {
+  // Los pesos que ve el docente son los que valen para este alumno: con un
+  // refuerzo, «Proba escrita · 50 %» en vez del 80 % de la clase.
+  const instrumentos = instrumentosArea
+    ? celdasParaAlumno(instrumentosClase, instrumentosArea, medidas, trimestre)
+    : instrumentosClase
+  const medida = instrumentosArea
+    ? estadoCasilla(instrumentosArea, medidas, criterio.id, instrumentosClase.map(i => i.instrumento_id), trimestre)
+    : { noCuenta: null, adaptado: null }
+  const medidasVisibles = verNeae() ? medidasDelAlumno(medidas) : []
   const [instrumentoId, setInstrumentoId] = useState<number | null>(instrumentos[0]?.instrumento_id ?? null)
   const [niveles, setNiveles] = useState<NivelRubrica[]>([])
   const [indicadores, setIndicadores] = useState<IndicadorRubrica[]>([])
   /** nombre del indicador → valor del nivel marcado. */
   const [marcado, setMarcado] = useState<Record<string, number>>({})
   const [valorActual, setValorActual] = useState<number | null>(null)
+  /** Mínimo de consecución del criterio en esta unidad, si la programación lo trae. */
+  const [minimo, setMinimo] = useState<string | null>(null)
+  const [minimoEntero, setMinimoEntero] = useState(false)
   const [observacion, setObservacion] = useState('')
   const [evidencias, setEvidencias] = useState<Evidencia[]>([])
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
@@ -110,9 +146,15 @@ export default function CeldaEvaluacion({
   // panel, salir del calificador y volver a bajar hasta la ficha del área.
   const [instrumentosAbierto, setInstrumentosAbierto] = useState(false)
   const [rubricaAbierta, setRubricaAbierta] = useState(false)
+  /** Forma con la que arranca el editor de rúbrica cuando se elige desde «sin herramienta». */
+  const [inicioRubrica, setInicioRubrica] = useState<HerramientaSimple | undefined>(undefined)
+  const abrirRubrica = (inicio?: HerramientaSimple) => { setInicioRubrica(inicio); setRubricaAbierta(true) }
   const [pruebaAbierta, setPruebaAbierta] = useState(false)
   /** El examen con el que se corrige aquí, si el instrumento es una prueba escrita y lo tiene. */
   const [prueba, setPrueba] = useState<PruebaGuardada | null>(null)
+  /** El informe de este alumno en el examen, abierto desde el corrector. */
+  const [informeAlumno, setInformeAlumno] = useState(false)
+  const [informeActividad, setInformeActividad] = useState(false)
   /** Hay exámenes definidos, pero por unidad, y se está mirando «Todo el curso». */
   const [pruebaSoloPorUnidad, setPruebaSoloPorUnidad] = useState(false)
   /** Nota fantasma de esta casilla: la anterior a un recálculo. Visible, pero no cuenta. */
@@ -126,6 +168,18 @@ export default function CeldaEvaluacion({
   const [manualAbierta, setManualAbierta] = useState(false)
   /** «Más»: lo que no es el instrumento, plegado al final. Abierto, se queda abierto al cambiar de alumno. */
   const [masAbierto, setMasAbierto] = useState(false)
+  /**
+   * Cambiar una rúbrica que ya tenía nota: ¿corrección u observación nueva?
+   * Se pregunta la primera vez (`PreguntaRubrica`) y vale mientras el panel
+   * siga en este alumno; `registroRubrica` es la observación creada desde
+   * aquí, que los retoques siguientes editan en vez de crear otra.
+   */
+  const [modoRubrica, setModoRubrica] = useState<ModoRubrica | null>(null)
+  const [registroRubrica, setRegistroRubrica] = useState<number | null>(null)
+  const [pendienteRubrica, setPendienteRubrica] = useState<Record<string, number> | null>(null)
+  /** La nota se ha puesto desde este mismo panel: afinarla no es «cambiar una nota ya puesta». */
+  const [tocadaAqui, setTocadaAqui] = useState(false)
+  useEffect(() => { setModoRubrica(null); setRegistroRubrica(null); setPendienteRubrica(null); setTocadaAqui(false) }, [alumno.id, instrumentoId])
   // Sube uno cada vez que se toca la configuración: obliga a releer la rúbrica
   // del instrumento, que si no se quedaba con los niveles de antes.
   const [refrescoInstr, setRefrescoInstr] = useState(0)
@@ -135,6 +189,17 @@ export default function CeldaEvaluacion({
   /** Criterios que este instrumento evalúa en lo que se está viendo: este y sus hermanos. */
   const hermanos = instrumentoSel && hermanosDe ? hermanosDe(instrumentoSel.instrumento_id) : []
   const destinosPrueba = [criterio.id, ...hermanos.map(h => h.id)]
+  /**
+   * Desde la vista por instrumento, la casilla es «el alumno con el cuaderno»
+   * y enseña la media de todos los criterios que cubre. Si la nota fuera solo
+   * a uno de los treinta, la media no se movía y parecía que no se guardaba
+   * (le pasó a Luis tras copiar una nota a toda la columna). Así que por
+   * defecto la nota va a todos, como «Pegar columna» y «Evaluar hoy», y
+   * «solo este criterio» es la excepción que se pide.
+   */
+  const [soloEsteCriterio, setSoloEsteCriterio] = useState(false)
+  const notaATodos = enfoque === 'instrumento' && hermanos.length > 0 && !soloEsteCriterio
+  const destinosNota = notaATodos ? destinosPrueba : [criterio.id]
 
   // Al cambiar de alumno, reiniciar el instrumento al primero disponible
   useEffect(() => {
@@ -149,7 +214,7 @@ export default function CeldaEvaluacion({
   // Rúbrica del instrumento seleccionado
   useEffect(() => {
     if (!instrumentoId) { setNiveles([]); setIndicadores([]); return }
-    getRubrica(instrumentoId).then(r => {
+    getRubrica(instrumentoId, unidadId).then(r => {
       if (!r) { setNiveles([]); setIndicadores([]); return }
       try {
         const nvs = JSON.parse(r.niveles_json) as NivelRubrica[]
@@ -161,7 +226,7 @@ export default function CeldaEvaluacion({
         setIndicadores(Array.isArray(inds) ? inds.filter(i => i?.nombre) : [])
       } catch { setNiveles([]); setIndicadores([]) }
     })
-  }, [instrumentoId, refrescoInstr])
+  }, [instrumentoId, unidadId, refrescoInstr])
 
   // Examen del instrumento para esta unidad (o el general)
   const esPruebaEscrita = instrumentoSel?.tipo === 'prueba-escrita'
@@ -182,8 +247,8 @@ export default function CeldaEvaluacion({
     let vigente = true
     ;(async () => {
       const [c, regs] = await Promise.all([
-        getCalificacionUnica(alumno.id!, instrumentoId, criterio.id, trimestre),
-        getRegistrosDeCelda(alumno.id!, instrumentoId, trimestre, criterio.id),
+        getCalificacionUnica(alumno.id!, instrumentoId, criterio.id, trimestre, claveUnidad(unidadId)),
+        getRegistrosDeCelda(alumno.id!, instrumentoId, trimestre, claveUnidad(unidadId), criterio.id),
       ])
       // Lo marcado en cada indicador la última vez. Una nota puesta antes de
       // que esto existiera no lo trae: se muestra el número y ya.
@@ -192,8 +257,10 @@ export default function CeldaEvaluacion({
       // este: entonces aquí no hay nota, pero el examen sí está corregido. Se
       // traen las respuestas de otro de sus criterios, o parecería sin
       // corregir y anotar una pregunta borraría las demás.
-      if (prueba && Object.keys(marcas).length === 0) {
-        marcas = await getRespuestasDeExamen(alumno.id!, instrumentoId, trimestre, hermanos.map(h => h.id))
+      // Y solo las de ESTE examen: lo anotado con el que ocupó antes el sitio
+      // no se enseña como suyo.
+      if (prueba) {
+        marcas = await getRespuestasDeExamen(alumno.id!, instrumentoId, trimestre, claveUnidad(unidadId), [criterio.id, ...hermanos.map(h => h.id)], prueba.id)
       }
       if (!vigente) return
       setValorActual(c?.valor ?? null)
@@ -207,6 +274,15 @@ export default function CeldaEvaluacion({
     })()
     return () => { vigente = false }
   }, [alumno.id, instrumentoId, criterio.id, trimestre, prueba, recarga])
+
+  // El mínimo se pide después de la nota: lo primero que tiene que llegar al
+  // panel es la nota, y esta consulta no debe ponerse por delante.
+  useEffect(() => {
+    let vigente = true
+    setMinimo(null); setMinimoEntero(false)
+    if (unidadId) getMinimoDeCriterio(unidadId, criterio.id).then(m => { if (vigente) setMinimo(m) }).catch(() => {})
+    return () => { vigente = false }
+  }, [unidadId, criterio.id])
 
   // Evidencias de este alumno en este criterio
   const recargarEvidencias = () => {
@@ -232,19 +308,31 @@ export default function CeldaEvaluacion({
     return () => window.removeEventListener('keydown', onKey)
   }, [onCerrar, onSiguiente, onAnterior, instrumentosAbierto, rubricaAbierta, pruebaAbierta])
 
-  const guardarNota = async (valor: number | null, niveles_rubrica?: Record<string, number> | null) => {
+  /**
+   * Guarda la nota. Con `soloEste`, en este criterio aunque el panel esté en
+   * modo «a todos» (la observación es de este criterio, no del instrumento).
+   */
+  const guardarNota = async (valor: number | null, niveles_rubrica?: Record<string, number> | null, opciones: { soloEste?: boolean } = {}) => {
     if (!instrumentoId) return
     setGuardando(true)
     try {
-      const vinculadas = await saveCalificaciones([{
-        alumno_id: alumno.id!, instrumento_id: instrumentoId, criterio_id: criterio.id,
+      const destinos = opciones.soloEste ? [criterio.id] : destinosNota
+      const aTodos = destinos.length > 1
+      const vinculadas = await saveCalificaciones(destinos.map(criterio_id => ({
+        alumno_id: alumno.id!, instrumento_id: instrumentoId, criterio_id,
         asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa,
         comunidad: asig.comunidad || grupo.comunidad, trimestre,
-        valor, observacion: observacion.trim() || null, unidad_id: unidadId,
+        valor,
+        // La observación es de este criterio; a los demás no se les pisa la suya.
+        observacion: criterio_id === criterio.id ? observacion.trim() || null : undefined,
+        unidad_id: claveUnidad(unidadId),
         // `undefined` significa «no lo toques»: al borrar la nota o al
         // escribir una observación no hay que perder lo marcado.
         ...(niveles_rubrica !== undefined ? { niveles_rubrica } : {}),
-      }])
+      })),
+      // A todos los criterios del instrumento el reparto ya está decidido,
+      // como al pegar una columna: los vínculos no añaden nada.
+      { sinVinculos: aTodos })
       // Misma regla que `saveCalificaciones`: otra nota a mano sobre una
       // casilla derivada del diario la vuelve manual.
       if (valor !== valorActual) setOrigenActual(null)
@@ -252,7 +340,8 @@ export default function CeldaEvaluacion({
       // Si la nota ha ido a más casillas, se dice: que un vínculo escriba en
       // otro criterio sin avisar sería justo lo que no debe pasar.
       const tambien = vinculadas > 0 ? ` y en ${vinculadas} criterio${vinculadas !== 1 ? 's' : ''} vinculado${vinculadas !== 1 ? 's' : ''}` : ''
-      avisar({ tipo: 'ok', texto: valor == null ? `Nota borrada${tambien}` : `${valor} guardado en ${criterio.id}${tambien}` }, 2000)
+      const donde = aTodos ? `los ${destinos.length} criterios de ${instrumentoSel?.nombre ?? 'este instrumento'}` : criterio.id
+      avisar({ tipo: 'ok', texto: valor == null ? `Nota borrada${aTodos ? ` en ${donde}` : ''}${tambien}` : `${valor} guardado en ${donde}${tambien}` }, 2000)
       onGuardado()
     } catch {
       avisar({ tipo: 'error', texto: 'No se pudo guardar la nota' })
@@ -264,7 +353,7 @@ export default function CeldaEvaluacion({
     try {
       await crearEvidencia({
         alumno_id: alumno.id!, asignatura_id: asig.id, criterio_id: criterio.id,
-        instrumento_id: instrumentoId, unidad_id: unidadId, trimestre,
+        instrumento_id: instrumentoId, unidad_id: claveUnidad(unidadId), trimestre,
         tipo: ev.tipo, mime: ev.mime, blob: ev.blob, duracion_ms: ev.duracion_ms ?? null,
         descripcion: observacion.trim() || undefined,
       })
@@ -278,7 +367,7 @@ export default function CeldaEvaluacion({
   }
 
   const borrarEvidencia = async (id: number) => {
-    if (!confirm('¿Eliminar esta evidencia?')) return
+    if (!await confirmar({ texto: '¿Eliminar esta evidencia?', aceptar: 'Eliminar', peligro: true })) return
     await eliminarEvidencia(id)
     recargarEvidencias()
     onGuardado()
@@ -298,15 +387,70 @@ export default function CeldaEvaluacion({
     const siguiente = { ...marcado }
     if (siguiente[nombre] === valor) delete siguiente[nombre]
     else siguiente[nombre] = valor
+    // Una casilla que ya evoluciona (tiene observaciones) sigue evolucionando;
+    // una con nota puesta de una vez pregunta antes de tocarla.
+    const modo = modoRubrica ?? (registros.length > 0 ? 'evolucion' : null)
+    const teniaNota = valorActual != null && Object.keys(marcado).length > 0 && !tocadaAqui
+    if (teniaNota && modo === null && registroRubrica == null) { setPendienteRubrica(siguiente); return }
     setMarcado(siguiente)
-    const { nota } = notaDeRubrica(indicadores, niveles, siguiente)
-    await guardarNota(nota, siguiente)
+    if (!teniaNota && registroRubrica == null && registros.length === 0) setTocadaAqui(true)
+    await aplicarMarcas(siguiente, (teniaNota || registroRubrica != null || registros.length > 0) ? (modo ?? 'corregir') : 'corregir')
   }
 
-  /** Quitar todas las marcas y la nota que salía de ellas. */
+  /** Guarda las marcas: sustituyendo la nota (corregir) o como observación del diario (evolución). */
+  const aplicarMarcas = async (siguiente: Record<string, number>, modo: ModoRubrica) => {
+    const { nota } = notaDeRubrica(indicadores, niveles, siguiente)
+    if (modo !== 'evolucion' || !instrumentoId) { await guardarNota(nota, siguiente); return }
+    setGuardando(true)
+    try {
+      const area = { asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa, comunidad: asig.comunidad || grupo.comunidad }
+      if (nota == null) {
+        if (registroRubrica != null) { await borrarRegistro(registroRubrica); setRegistroRubrica(null) }
+      } else if (registroRubrica != null) {
+        await editarRegistro(registroRubrica, { nota, niveles_rubrica: siguiente, valor: nivelDeNota(nota) })
+      } else {
+        const r = await evolucionarRubrica({
+          alumno_id: alumno.id!, instrumento_id: instrumentoId, trimestre, unidad_id: claveUnidad(unidadId),
+          criterios: destinosNota, area, nota, niveles_rubrica: siguiente,
+        })
+        setRegistroRubrica(r.id)
+      }
+      setOrigenActual('diario')
+      setRecarga(n => n + 1)
+      avisar({ tipo: 'ok', texto: nota == null ? 'Observación retirada' : `Observación con ${nota} guardada: la nota es la ${etiquetaAgregacion(instrumentoSel?.agregacion).toLowerCase()} de todas` }, 2500)
+      onGuardado()
+    } catch {
+      avisar({ tipo: 'error', texto: 'No se pudo guardar la observación' })
+    } finally { setGuardando(false) }
+  }
+
+  const elegirModoRubrica = (m: ModoRubrica) => {
+    setModoRubrica(m)
+    const siguiente = pendienteRubrica
+    setPendienteRubrica(null)
+    if (siguiente) { setMarcado(siguiente); void aplicarMarcas(siguiente, m) }
+  }
+
+  /** Quitar todas las marcas y la nota que salía de ellas (y las observaciones, si las hay). */
   const limpiarRubrica = async () => {
+    if (registros.length > 0) {
+      if (!await confirmar({ texto: `¿Borrar las ${registros.length} observaciones con la rúbrica? La casilla se queda sin nota.`, aceptar: 'Borrar las observaciones', peligro: true })) return
+      setGuardando(true)
+      try { for (const r of registros) await borrarRegistro(r.id!) } finally { setGuardando(false) }
+      setRegistroRubrica(null); setOrigenActual(null); setMarcado({}); setValorActual(null)
+      setRecarga(n => n + 1); onGuardado()
+      return
+    }
     setMarcado({})
     await guardarNota(null, {})
+  }
+
+  const borrarObservacionRubrica = async (id: number) => {
+    if (!await confirmar({ texto: '¿Borrar esta observación? La nota se recalcula con las que queden.', aceptar: 'Borrar', peligro: true })) return
+    setGuardando(true)
+    try { await borrarRegistro(id) } finally { setGuardando(false) }
+    if (id === registroRubrica) setRegistroRubrica(null)
+    setRecarga(n => n + 1); onGuardado()
   }
 
   /**
@@ -325,7 +469,7 @@ export default function CeldaEvaluacion({
     setGuardando(true)
     try {
       const r = await guardarExamenDeAlumno({
-        alumno_id: alumno.id!, instrumento_id: instrumentoId, trimestre, unidad_id: unidadId,
+        alumno_id: alumno.id!, instrumento_id: instrumentoId, trimestre, unidad_id: claveUnidad(unidadId),
         def: prueba.def, respuestas, destinos: destinosPrueba,
         area: { asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa, comunidad: asig.comunidad || grupo.comunidad },
         observacion: { criterio_id: criterio.id, texto: observacion.trim() || null },
@@ -333,11 +477,13 @@ export default function CeldaEvaluacion({
       const criterios = r.criterios
       const mia = r.porCriterio[criterio.id] ?? null
       setValorActual(criterio.id in r.porCriterio ? mia : valorActual)
+      // Con preguntas por unidad, cada unidad tiene su nota: se dice cuál.
+      const tambien = r.tambien.length ? ` · también en ${r.tambien.map(t => t.nota != null && t.nota !== r.nota ? `${t.nombre} (${t.nota})` : t.nombre).join(', ')}` : ''
       avisar({
         tipo: 'ok',
         texto: r.nota == null
-          ? 'Examen sin anotar: nota borrada'
-          : `Examen: ${r.nota}${criterios.length > 1 ? ` · nota puesta en ${criterios.join(', ')}` : ` guardado en ${criterio.id}`}`,
+          ? `Examen sin anotar: nota borrada${tambien}`
+          : `Examen: ${r.nota}${criterios.length > 1 ? ` · nota puesta en ${criterios.join(', ')}` : ` guardado en ${criterio.id}`}${tambien}`,
       }, 2500)
       onGuardado()
     } catch {
@@ -353,6 +499,15 @@ export default function CeldaEvaluacion({
   const calificaPorDiario = !calificaPorPrueba && (registros.length > 0 || origenActual === 'diario')
   // Con examen definido manda el examen: es lo que el docente ha dicho que corrige.
   const calificaPorRubrica = !calificaPorPrueba && niveles.length > 0 && indicadores.length > 0
+  /**
+   * El diario es la herramienta natural de los instrumentos de observación:
+   * ahí sus cuatro niveles salen a la vista. En un examen sin definir o un
+   * trabajo sin rúbrica, en cambio, enseñarlos abierto decía con qué se
+   * califica sin que nadie lo hubiera decidido.
+   */
+  const diarioEsHerramienta = esDeObservacion(instrumentoSel?.tipo ?? '')
+  /** Nadie ha dicho aún con qué se califica este instrumento: se pregunta, no se supone. */
+  const sinHerramienta = !!instrumentoSel && !calificaPorPrueba && !calificaPorRubrica && !calificaPorDiario && !diarioEsHerramienta
 
   /**
    * Tras tocar instrumentos o rúbrica hay dos vistas que se quedarían viejas:
@@ -365,7 +520,17 @@ export default function CeldaEvaluacion({
     onGuardado()
   }
 
-  const cal = calificativo(valorActual)
+  // Con un examen corregido, el recuadro grande es la nota del EXAMEN —la de
+  // esta unidad, la misma que da el corrector— y la del criterio abierto va
+  // aparte y con su nombre. Antes iba la del criterio junto al nombre del
+  // examen: con reparto por criterios, Luis leyó un 9,87 (CE1.1) como la nota
+  // de un examen que tenía un 9,07. No calcula nada nuevo ni cambia lo guardado.
+  const notaExamen = prueba && Object.keys(marcado).length > 0
+    ? notaDePrueba(pruebaDeUnidad(prueba.def, unidadId), marcado, destinosPrueba).nota
+    : null
+  const notaRecuadro = notaExamen ?? valorActual
+  const cal = calificativo(notaRecuadro)
+  const conComa = (n: number) => String(n).replace('.', ',')
 
   return (
     <>
@@ -379,19 +544,34 @@ export default function CeldaEvaluacion({
       />
     )}
 
+    {pendienteRubrica && (
+      <PreguntaRubrica
+        notaActual={valorActual}
+        regla={etiquetaAgregacion(instrumentoSel?.agregacion)}
+        onElegir={elegirModoRubrica}
+        onCancelar={() => setPendienteRubrica(null)}
+      />
+    )}
+
     {pruebaAbierta && instrumentoSel && (
       <PruebaEditor
         instrumentoId={instrumentoSel.instrumento_id}
         instrumentoNombre={instrumentoSel.nombre}
+        asignaturaId={asig.id!}
         unidadId={unidadId}
         unidadNombre={unidadNombre}
         criterios={[criterio, ...hermanos]}
+        asignaturaNombre={asig.nombre_display}
+        nivel={`${grupo.curso}º ${grupo.etapa}`}
         onCerrar={() => { setPruebaAbierta(false); trasEditarConfig() }}
       />
     )}
 
     {rubricaAbierta && instrumentoSel && (
       <RubricaEditor
+        inicio={inicioRubrica}
+        unidadId={unidadId}
+        unidadNombre={unidadNombre}
         instrumentoId={instrumentoSel.instrumento_id}
         instrumentoNombre={instrumentoSel.nombre}
         asignaturaNombre={asig.nombre_display}
@@ -410,7 +590,7 @@ export default function CeldaEvaluacion({
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--azul-900)' }}>
               {alumno.apellidos}, {alumno.nombre}
-              {alumno.neae ? <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--ambar-500)', fontWeight: 700 }}>NEAE</span> : null}
+              {alumno.neae && verNeae() ? <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--ambar-500)', fontWeight: 700 }}>NEAE</span> : null}
             </div>
             <div style={{ fontSize: 12, color: 'var(--gris-600)' }}>
               {grupo.nombre} · {asig.nombre_display} · {trimestre}º trim.
@@ -419,17 +599,34 @@ export default function CeldaEvaluacion({
           </div>
           {(onAnterior || onSiguiente) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <button onClick={onAnterior} disabled={!onAnterior} title="Alumno anterior (↑)"
-                className="btn-secondary" style={{ padding: '4px 9px', fontSize: 13 }}>↑</button>
+              <button onClick={onAnterior} disabled={!onAnterior} title="Alumno anterior (↑)" aria-label="Alumno anterior"
+                className="btn-secondary" style={{ minWidth: 44, minHeight: 44, padding: '4px 9px', fontSize: 16 }}>↑</button>
               {posicion && <span style={{ fontSize: 11, color: 'var(--gris-500)', minWidth: 40, textAlign: 'center' }}>{posicion}</span>}
-              <button onClick={onSiguiente} disabled={!onSiguiente} title="Alumno siguiente (↓)"
-                className="btn-secondary" style={{ padding: '4px 9px', fontSize: 13 }}>↓</button>
+              <button onClick={onSiguiente} disabled={!onSiguiente} title="Alumno siguiente (↓)" aria-label="Alumno siguiente"
+                className="btn-secondary" style={{ minWidth: 44, minHeight: 44, padding: '4px 9px', fontSize: 16 }}>↓</button>
             </div>
           )}
           <button onClick={onCerrar} className="modal-close" aria-label="Cerrar">✕</button>
         </div>
 
         <div style={{ padding: '14px 18px 18px' }}>
+          {/* 0. La medida del alumno, si la hay y el interruptor NEAE está
+              encendido: el criterio adaptado en lugar del de la clase, o que
+              la casilla no cuenta. La nota se calcula con ella en todo caso. */}
+          {(medidasVisibles.length > 0 && (medida.noCuenta || medida.adaptado || instrumentos !== instrumentosClase)) && (
+            <div data-medida-aviso style={{ padding: '8px 12px', marginBottom: 10, borderRadius: 8, background: 'var(--azul-50, #eff6ff)', borderLeft: '4px solid var(--azul-700)', fontSize: 12.5, color: 'var(--azul-900)' }}>
+              <strong>{medidasVisibles.map(m => etiquetaMedida(m).texto).join(' · ')}</strong>
+              {medida.adaptado && (
+                <div style={{ marginTop: 3 }}>
+                  Criterio adaptado{medida.adaptado.curso ? ` (${medida.adaptado.curso})` : ''}: <b>{medida.adaptado.codigo}</b> {medida.adaptado.descripcion}
+                </div>
+              )}
+              {medida.noCuenta && <div style={{ marginTop: 3 }}>{medida.noCuenta} La nota se guarda, pero no entra en la del área.</div>}
+              {!medida.noCuenta && instrumentos !== instrumentosClase && (
+                <div style={{ marginTop: 3, color: 'var(--gris-600)' }}>Los porcentajes de abajo son los de este alumno, no los de la clase.</div>
+              )}
+            </div>
+          )}
           {/* 1. Franja del instrumento: qué se corrige y con qué nota va. Lo
               primero que se ve es el instrumento, no el criterio: el docente
               corrige el cuaderno o el examen, y el criterio es la etiqueta. */}
@@ -448,19 +645,62 @@ export default function CeldaEvaluacion({
                   {hermanos.length > 0 ? `y ${hermanos.length} más` : 'ver entero'}
                 </button>
               </div>
+              {/* El mínimo de consecución de la programación: con qué se da el
+                  criterio por conseguido. En dos líneas; al tocarlo, entero. */}
+              {minimo && (
+                <button type="button" data-minimo-criterio aria-expanded={minimoEntero} onClick={() => setMinimoEntero(v => !v)}
+                  title={minimoEntero ? 'Recoger' : 'Ver el mínimo entero'}
+                  style={{
+                    display: minimoEntero ? 'block' : '-webkit-box', WebkitLineClamp: minimoEntero ? undefined : 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                    width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, marginTop: 5, cursor: 'pointer',
+                    fontSize: 12.5, lineHeight: 1.35, color: 'var(--gris-600)',
+                  }}>
+                  <strong style={{ color: 'var(--azul-700)' }}>Mínimo:</strong> {minimo}
+                </button>
+              )}
+              {/* Desde la vista por instrumento se dice a dónde va la nota, y se
+                  puede cambiar: a todos es lo normal; a uno, la excepción. */}
+              {enfoque === 'instrumento' && hermanos.length > 0 && !calificaPorPrueba && (
+                <div data-alcance-nota={notaATodos ? 'instrumento' : 'criterio'} style={{ fontSize: 12, color: 'var(--gris-600)', marginTop: 5 }}>
+                  {notaATodos
+                    ? <>La nota va a los <strong>{destinosPrueba.length} criterios</strong> de {instrumentoSel?.nombre}.</>
+                    : <>La nota va <strong>solo a {criterio.id}</strong>.</>}{' '}
+                  <button type="button" data-alcance-toggle onClick={() => setSoloEsteCriterio(v => !v)}
+                    style={{ background: 'none', border: 'none', color: 'var(--azul-500)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
+                    {notaATodos ? 'solo este criterio' : 'a todos los criterios'}
+                  </button>
+                </div>
+              )}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-              <div data-nota-actual style={{
+              {instrumentoSel && (
+                <BotonEditarActividad instrumento={instrumentoSel} criterios={[criterio, ...hermanos]} unidadNombre={unidadNombre} unidadId={unidadId}
+                  area={{ asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa, comunidad: asig.comunidad || grupo.comunidad }}
+                  onCambio={trasEditarConfig} />
+              )}
+              <div data-nota-actual data-nota-de={notaExamen != null ? 'examen' : 'criterio'} style={{
                 width: 60, height: 60, borderRadius: 12, display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
-                background: valorActual == null ? 'white' : cal.color, border: valorActual == null ? '1.5px dashed var(--gris-300)' : 'none',
-                color: valorActual == null ? 'var(--gris-500)' : 'white',
+                background: notaRecuadro == null ? 'white' : cal.color, border: notaRecuadro == null ? '1.5px dashed var(--gris-300)' : 'none',
+                color: notaRecuadro == null ? 'var(--gris-500)' : 'white',
               }}>
-                <span style={{ fontSize: 23, fontWeight: 800, lineHeight: 1 }}>{valorActual == null ? '—' : valorActual}</span>
+                <span style={{ fontSize: 23, fontWeight: 800, lineHeight: 1 }}>{notaRecuadro == null ? '—' : notaRecuadro}</span>
                 <span style={{ fontSize: 9.5, fontWeight: 700, opacity: .9 }}>{cal.sigla}</span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--gris-600)', lineHeight: 1.4, maxWidth: 150 }}>
-                {valorActual == null
+                {notaExamen != null
+                  ? <>
+                      {cal.etiqueta} en el examen de <strong>{instrumentoSel?.nombre}</strong>.
+                      {/* La nota del criterio abierto solo se dice si no es la del examen. */}
+                      {valorActual !== notaExamen && (
+                        <span data-nota-criterio style={{ display: 'block', marginTop: 2, color: 'var(--gris-900)' }}>
+                          {valorActual == null
+                            ? <>En {criterio.id} no pone nota.</>
+                            : <>En {criterio.id} cuenta <strong>{conComa(valorActual)}</strong>.</>}
+                        </span>
+                      )}
+                    </>
+                  : valorActual == null
                   ? <>Sin calificar con <strong>{instrumentoSel?.nombre ?? 'este instrumento'}</strong>.</>
                   : origenActual === 'diario'
                     ? <>{cal.etiqueta} con <strong>{instrumentoSel?.nombre}</strong> · calculada del diario ({etiquetaAgregacion(instrumentoSel?.agregacion).toLowerCase()} de {registros.length} registro{registros.length !== 1 ? 's' : ''}).</>
@@ -506,7 +746,7 @@ export default function CeldaEvaluacion({
                           <span>
                             {ins.nombre}
                             <span style={{ display: 'block', fontSize: 10, fontWeight: 500, opacity: .85 }}>
-                              {c.label}{ins.familia_id != null ? ` · peso ${ins.peso} en ${ins.familia_nombre}` : ` · ${ins.peso}%`}{ins.tiene_prueba ? ' · con examen' : ins.tiene_rubrica ? ' · con rúbrica' : ''}
+                              {c.label}{ins.familia_id != null ? ` · ${ins.pct_familia} % de ${ins.familia_nombre}` : ` · ${ins.peso}%`}{ins.tiene_prueba ? ' · con examen' : ins.tiene_rubrica ? ' · con rúbrica' : ''}
                             </span>
                           </span>
                         </button>
@@ -528,14 +768,58 @@ export default function CeldaEvaluacion({
               respuestas={marcado}
               destinos={destinosPrueba}
               criterioActual={criterio.id}
+              unidadId={unidadId}
               guardando={guardando}
               onCambio={guardarRespuestas}
+            />
+          )}
+          {calificaPorPrueba && prueba && instrumentoSel && Object.keys(marcado).length > 0 && (
+            <button type="button" className="btn-secondary" data-informe-alumno-abrir onClick={() => setInformeAlumno(true)}
+              style={{ minHeight: 44, fontSize: 13, marginTop: 8 }}>
+              Informe de {alumno.nombre} en este examen
+            </button>
+          )}
+          {informeAlumno && instrumentoSel && (
+            <InformePrueba
+              instrumentoId={instrumentoSel.instrumento_id}
+              instrumentoNombre={instrumentoSel.nombre}
+              unidadId={unidadId}
+              unidadNombre={unidadNombre}
+              criterios={[criterio, ...hermanos]}
+              grupo={grupo}
+              asig={asig}
+              grupoNombre={grupo.nombre}
+              areaNombre={asig.nombre_display || asig.nombre}
+              alumnoInicial={alumno.id!}
+              onCerrar={() => setInformeAlumno(false)}
+            />
+          )}
+
+          {/* El mismo informe para lo que no es examen: rúbrica marcada o registros del diario. */}
+          {instrumentoSel && !calificaPorPrueba && ((calificaPorRubrica && Object.keys(marcado).length > 0) || registros.length > 0) && (
+            <button type="button" className="btn-secondary" data-informe-actividad-abrir onClick={() => setInformeActividad(true)}
+              style={{ minHeight: 44, fontSize: 13, marginBottom: 10 }}>
+              Informe de {alumno.nombre} en esta actividad
+            </button>
+          )}
+          {informeActividad && instrumentoSel && (
+            <InformeActividad
+              asignaturaId={asig.id!}
+              instrumentoId={instrumentoSel.instrumento_id}
+              instrumentoNombre={instrumentoSel.nombre}
+              unidadId={claveUnidad(unidadId)}
+              trimestre={trimestre}
+              grupoNombre={grupo.nombre}
+              areaNombre={asig.nombre_display || asig.nombre}
+              alumnoInicial={alumno.id!}
+              anidado
+              onCerrar={() => setInformeActividad(false)}
             />
           )}
 
           {/* La rúbrica se califica indicador a indicador. La nota no se pide:
               sale de lo marcado, ponderado por el peso de cada indicador. */}
-          {calificaPorRubrica && (!calificaPorDiario || manualAbierta) && (
+          {calificaPorRubrica && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 7, flexWrap: 'wrap' }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gris-600)', letterSpacing: '.06em', textTransform: 'uppercase' }}>
@@ -553,6 +837,30 @@ export default function CeldaEvaluacion({
                 )}
               </div>
 
+              {/* Las observaciones con la rúbrica, si la casilla evoluciona: la nota es su agregación. */}
+              {registros.length > 0 && (
+                <div data-historial-rubrica style={{ marginBottom: 10, padding: '8px 11px', borderRadius: 9, background: 'var(--azul-100)', fontSize: 12.5, lineHeight: 1.5 }}>
+                  <div style={{ fontWeight: 700, color: 'var(--azul-900)' }}>
+                    {registros.length} observaci{registros.length !== 1 ? 'ones' : 'ón'} · la nota es la {etiquetaAgregacion(instrumentoSel?.agregacion).toLowerCase()}
+                    {valorActual != null ? <>: <strong>{valorActual}</strong></> : null}
+                  </div>
+                  <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
+                    {registros.map(r => (
+                      <li key={r.id} data-registro-rubrica style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ color: 'var(--gris-600)' }}>{r.fecha.slice(0, 10)}</span>
+                        <strong style={{ color: calificativo(notaDeRegistro(r)).color }}>{notaDeRegistro(r)}</strong>
+                        {r.id === registroRubrica && <span style={{ fontSize: 10.5, color: 'var(--gris-500)' }}>(de hoy)</span>}
+                        <button type="button" onClick={() => borrarObservacionRubrica(r.id!)} disabled={guardando} title="Borrar esta observación" aria-label={`Borrar la observación del ${r.fecha.slice(0, 10)}`}
+                          style={{ background: 'none', border: 'none', color: 'var(--rojo-500)', cursor: 'pointer', fontSize: 14, padding: '0 2px', lineHeight: 1 }}>×</button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div style={{ fontSize: 11.5, color: 'var(--gris-600)', marginTop: 3 }}>Las marcas de abajo son las de la última; cambiarlas añade o retoca la observación de hoy.</div>
+                </div>
+              )}
+              {valorActual != null && registros.length === 0 && (
+                <div style={{ marginBottom: 8 }}><SelectorModoRubrica modo={modoRubrica} onCambiar={setModoRubrica} /></div>
+              )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {indicadores.map((ind, ii) => {
                   const pesoMostrado = ind.peso ?? Math.round((100 / indicadores.length) * 10) / 10
@@ -616,6 +924,24 @@ export default function CeldaEvaluacion({
             </div>
           )}
 
+          {/* Sin rúbrica, examen ni diario, el panel no finge una herramienta:
+              dice que falta y deja elegirla aquí mismo. La parrilla 0-10 queda
+              debajo como nota directa, sin disfrazarse de escala. */}
+          {sinHerramienta && (
+            <div data-sin-herramienta style={{ padding: '11px 14px', borderRadius: 9, marginBottom: 12, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', fontSize: 12.5, lineHeight: 1.5 }}>
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>
+                «{instrumentoSel?.nombre}» no tiene todavía herramienta de evaluación.
+              </div>
+              <div style={{ marginBottom: 8 }}>
+                {pruebaSoloPorUnidad
+                  ? <>Sus exámenes están definidos por unidad: entra en la pestaña de la unidad para corregir pregunta a pregunta. O elige con qué se evalúa aquí:</>
+                  : esPruebaEscrita
+                    ? <>¿Corriges por preguntas? Define el examen y la nota saldrá sola al anotar cada una. O elige otra herramienta; el panel la mostrará cada vez que pulses una casilla suya:</>
+                    : <>Elige con qué se evalúa y el panel la mostrará cada vez que pulses una casilla suya:</>}
+              </div>
+              <BotonesHerramienta tipo={instrumentoSel?.tipo ?? ''} onRubrica={abrirRubrica} onExamen={() => setPruebaAbierta(true)} />
+            </div>
+          )}
           {/* Diario de evaluación: varias observaciones que no se pisan. */}
           {instrumentoSel && !calificaPorPrueba && !calificaPorRubrica && (
             <DiarioCelda
@@ -630,16 +956,16 @@ export default function CeldaEvaluacion({
               guardando={guardando}
               onCambio={texto => { avisar({ tipo: 'ok', texto }, 2500); setRecarga(n => n + 1); onGuardado() }}
               onError={texto => avisar({ tipo: 'error', texto })}
-              abiertoPorDefecto
+              abiertoPorDefecto={diarioEsHerramienta || calificaPorDiario}
             />
           )}
 
           {/* Con la nota derivada del diario, poner otra a mano es una decisión:
               se avisa de que el diario deja de contar hasta el próximo registro. */}
-          {calificaPorDiario && !manualAbierta && (
+          {calificaPorDiario && !manualAbierta && !calificaPorRubrica && (
             <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--gris-600)' }}>
-              <button data-diario-manual onClick={() => {
-                  if (confirm('Esta nota sale del diario. Si pones una a mano, el diario deja de contar hasta el próximo registro. ¿Seguir?')) setManualAbierta(true)
+              <button data-diario-manual onClick={async () => {
+                  if (await confirmar({ texto: 'Esta nota sale del diario. Si pones una a mano, el diario deja de contar hasta el próximo registro. ¿Seguir?', aceptar: 'Poner la nota a mano' })) setManualAbierta(true)
                 }}
                 style={{ background: 'none', border: 'none', color: 'var(--azul-700)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
                 poner la nota a mano
@@ -652,7 +978,7 @@ export default function CeldaEvaluacion({
               si no el criterio se quedaría sin forma de calificar. */}
           {!calificaPorRubrica && !calificaPorPrueba && (!calificaPorDiario || manualAbierta) && (
             <>
-              {esPruebaEscrita && (
+              {esPruebaEscrita && !sinHerramienta && (
                 <div style={{ fontSize: 12, color: 'var(--gris-600)', marginBottom: 8, lineHeight: 1.5 }}>
                   {pruebaSoloPorUnidad
                     ? <>Los exámenes de «{instrumentoSel?.nombre}» están definidos por unidad: entra en la pestaña de la unidad para corregir pregunta a pregunta.</>
@@ -661,10 +987,15 @@ export default function CeldaEvaluacion({
                 </div>
               )}
               {niveles.length > 0 && indicadores.length === 0 && (
-                <div style={{ padding: '9px 13px', borderRadius: 8, fontSize: 12, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', marginBottom: 10 }}>
+                <div style={{ padding: '9px 13px', borderRadius: 8, fontSize: 12, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', marginBottom: 10 }}>
                   Esta rúbrica tiene niveles pero ningún indicador, así que no puede
                   calcular la nota. Añádeselos en <strong>📊 Rúbrica</strong> y se
                   calificará marcando cada uno.
+                </div>
+              )}
+              {sinHerramienta && (
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gris-600)', letterSpacing: '.06em', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Nota directa 0-10 · mientras no haya herramienta
                 </div>
               )}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(11, 1fr)', gap: 5, marginBottom: 14 }}>
@@ -708,7 +1039,7 @@ export default function CeldaEvaluacion({
               <button className="btn-secondary" style={{ fontSize: 11.5 }} disabled={guardando}
                 title="Quitar la nota anterior. La nota que cuenta no se toca."
                 onClick={async () => {
-                  if (!confirm(`¿Descartar la nota anterior (${fantasma.valor})? Esta sí se pierde.`)) return
+                  if (!await confirmar({ texto: `¿Descartar la nota anterior (${fantasma.valor})? Esta sí se pierde.`, aceptar: 'Descartar', peligro: true })) return
                   await descartarNotaAnterior(fantasma.id)
                   setRecarga(n => n + 1); onGuardado()
                 }}>
@@ -726,6 +1057,19 @@ export default function CeldaEvaluacion({
             }}>
               {msg.tipo === 'ok' ? '✅ ' : '❌ '}{msg.texto}
             </div>
+          )}
+
+          {/* La nota, a su equipo: a la vista, porque en un trabajo de equipo es lo
+              siguiente que hace el docente. Sin equipo no se pinta nada. */}
+          {instrumentoSel && !calificaPorPrueba && (
+            <NotaAlEquipo
+              alumno={alumno} grupoId={grupo.id!} asignaturaId={asig.id!}
+              unidadId={unidadId} unidadClave={claveUnidad(unidadId)}
+              instrumentoId={instrumentoSel.instrumento_id} trimestre={trimestre} criterios={destinosNota}
+              tieneNota={valorActual != null} deshabilitado={guardando}
+              onCambio={texto => { avisar({ tipo: 'ok', texto }); onGuardado() }}
+              onError={texto => avisar({ tipo: 'error', texto })}
+            />
           )}
 
           {/* 4. Lo demás, plegado: el criterio entero, los otros criterios, copiar o
@@ -774,6 +1118,7 @@ export default function CeldaEvaluacion({
               <div style={{ fontSize: 13, color: 'var(--gris-900)', lineHeight: 1.5 }}>
                 <strong style={{ color: 'var(--azul-700)' }}>{criterio.id}</strong> — {criterio.descripcion}
               </div>
+              <ChipsCompetencias criterio={conexion} />
             </div>
           ) : (
             <div style={{ background: 'var(--azul-100)', borderRadius: 9, padding: '12px 14px', marginBottom: 14 }}>
@@ -783,6 +1128,7 @@ export default function CeldaEvaluacion({
               <div style={{ fontSize: 13.5, color: 'var(--gris-900)', lineHeight: 1.5 }}>
                 {criterio.descripcion}
               </div>
+              <ChipsCompetencias criterio={conexion} />
             </div>
           )}
 
@@ -823,12 +1169,12 @@ export default function CeldaEvaluacion({
           <div style={{ marginBottom: 12 }}>
             <input value={observacion} onChange={e => setObservacion(e.target.value)}
               placeholder="Observación para este criterio…"
-              onBlur={() => { if (valorActual != null) guardarNota(valorActual) }}
+              onBlur={() => { if (valorActual != null) guardarNota(valorActual, undefined, { soloEste: true }) }}
               style={{ width: '100%', minHeight: 42, marginBottom: 8 }} />
             <CapturaEvidencia onCapturada={guardarEvidencia} compacto deshabilitado={guardando} />
           </div>
 
-          {evidencias.length > 0 && (
+          {evidencias.length > 0 && verEvidencias() && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
               {evidencias.map(ev => (
                 <MiniaturaEvidencia key={ev.id} evidencia={ev} onBorrar={() => borrarEvidencia(ev.id!)} />
@@ -859,11 +1205,11 @@ export default function CeldaEvaluacion({
                 </button>
               )}
               {instrumentoSel && (
-                <button onClick={() => setRubricaAbierta(true)}
+                <button onClick={() => abrirRubrica()}
                   title={`${instrumentoSel.tiene_rubrica ? 'Ver o editar' : 'Crear'} la rúbrica de «${instrumentoSel.nombre}»`}
                   style={{
                     fontSize: 11, fontWeight: 600, padding: '4px 10px', borderRadius: 6, cursor: 'pointer',
-                    background: instrumentoSel.tiene_rubrica ? '#166534' : 'white',
+                    background: instrumentoSel.tiene_rubrica ? 'var(--bien-tinta)' : 'white',
                     color: instrumentoSel.tiene_rubrica ? 'white' : 'var(--gris-600)',
                     border: instrumentoSel.tiene_rubrica ? 'none' : '1px solid var(--gris-300)',
                   }}>

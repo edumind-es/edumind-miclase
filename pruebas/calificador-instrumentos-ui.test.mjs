@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, unidadElegida, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -30,7 +30,7 @@ const ctx = await navegador.newContext({ viewport: { width: 1500, height: 1000 }
 const p = await ctx.newPage()
 const erroresConsola = []
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
-p.on('dialog', d => d.accept())
+await aceptarConfirmaciones(p)
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: true })
 
 /** Estado vivo en IndexedDB del primer alumno (por apellidos): notas y registros del diario. */
@@ -79,7 +79,7 @@ try {
   await p.getByText(/Programación importada/).waitFor({ timeout: 15000 })
   await p.getByRole('button', { name: 'Cerrar' }).click()
 
-  await p.getByRole('link', { name: 'Alumnado', exact: true }).click()
+  await irAlAlumnado(p)
   await p.waitForTimeout(500)
   await p.getByRole('button', { name: /Importar lista/ }).click()
   await p.getByPlaceholder('Pega aquí la lista de alumnado…').fill('Abad Ríos, Ana\nBello Souto, Bruno\nCasal Vidal, Carla')
@@ -96,7 +96,7 @@ try {
   // así que empieza por la de criterios y cierra la tarjeta de bienvenida.
   await p.locator('[data-presentacion-entendido]').click({ timeout: 5000 }).catch(() => {})
   await p.locator('[data-vista="criterios"]').click()
-  await p.locator('.tab-unidad').nth(1).click()
+  await elegirUnidad(p, 1)
   await p.waitForTimeout(1200)
   const nCriterios = await p.locator('th.criterio-th').count()
   ok(nCriterios >= 3, 'por criterio hay una columna por criterio de la unidad', `${nCriterios} columnas`)
@@ -111,15 +111,77 @@ try {
   await p.reload({ waitUntil: 'networkidle' })
   await p.waitForTimeout(1500)
   ok(await p.locator('[data-instr-th]').count() >= 1, 'la vista elegida se recuerda al recargar')
-  await p.locator('.tab-unidad').nth(1).click()
+  await elegirUnidad(p, 1)
   await p.waitForTimeout(1200)
   await foto('instrumentos-01-matriz')
+
+  console.log('\n2b. La unidad se elige en un selector, con su número y su título')
+  // Un solo selector sustituye a las pestañas: cada opción dice «UDn · título · Tn».
+  const opcion = p.locator('[data-unidad-select] option').nth(1)
+  const rotulo = (await opcion.textContent()).trim()
+  const nombreUnidad = await opcion.getAttribute('data-unidad-nombre')
+  ok(/^UD\s*\d+/.test(rotulo) && rotulo.includes(nombreUnidad), 'cada unidad sale con su número y su título', rotulo)
+  ok((await p.locator('[data-unidad-select] option').first().textContent()).includes('Todo el curso'), 'y la primera opción es «Todo el curso»')
+  ok(await unidadElegida(p) === 1, 'el selector marca la unidad abierta')
+  ok(await p.locator('.tab-unidad, .tab-area').count() === 0, 'ya no hay filas de pestañas de área ni de unidad')
+  ok(await p.getByLabel('Área').count() === 1, 'el área se elige en la barra de la clase')
+  await p.reload({ waitUntil: 'networkidle' })
+  await p.waitForTimeout(1500)
+  ok(await unidadElegida(p) === 1, 'al recargar se sigue en la misma unidad')
+  await elegirUnidad(p, 1)
+  await p.locator('[data-instr-th]').first().waitFor({ timeout: 5000 })
+
+  // Renombrar: el lápiz de la cabecera abre un campo en el sitio; Enter guarda.
+  // Dentro de una unidad el nombre cambia SOLO en ella; llevarlo a todas es un botón.
+  const primera = p.locator('[data-instr-th]').first()
+  const nombreViejo = await primera.getAttribute('data-nombre')
+  const leerInstrumentos = () => p.evaluate(async () => {
+    const db = await new Promise((res) => { const r = indexedDB.open('miclase_db'); r.onsuccess = () => res(r.result) })
+    return new Promise((res) => { const tx = db.transaction('instrumentos', 'readonly').objectStore('instrumentos').getAll(); tx.onsuccess = () => res(tx.result.map(i => ({ nombre: i.nombre, propios: i.nombres_unidad ?? null }))) })
+  })
+  const renombrarPrimera = async (texto) => {
+    await primera.locator('[data-renombrar-abrir]').click()
+    const campo = primera.locator('[data-renombrar-campo]')
+    await campo.waitFor({ timeout: 3000 })
+    await campo.fill(texto)
+    await campo.press('Enter')
+    await p.locator(`[data-instr-th][data-nombre="${texto}"]`).waitFor({ timeout: 5000 })
+  }
+  await renombrarPrimera(nombreViejo + ' (solo aquí)')
+  ok(true, 'la cabecera enseña el nombre nuevo tras pulsar Enter', nombreViejo + ' (solo aquí)')
+  let enBase = await leerInstrumentos()
+  ok(enBase.some(i => i.nombre === nombreViejo && Object.values(i.propios ?? {}).includes(nombreViejo + ' (solo aquí)')),
+    'en la base el nombre general sigue igual y la unidad guarda el suyo', JSON.stringify(enBase.find(i => i.nombre === nombreViejo)))
+  const avisoNombre = await p.locator('[data-columna-aviso]').textContent()
+  ok(/solo en/.test(avisoNombre) && avisoNombre.includes(nombreViejo), 'el aviso dice que es solo en esta unidad y cómo se llama en las demás', avisoNombre.trim().slice(0, 120))
+  await elegirUnidad(p, 0)
+  await p.locator('[data-instr-th]').first().waitFor({ timeout: 5000 })
+  ok(await p.locator(`[data-instr-th][data-nombre="${nombreViejo} (solo aquí)"]`).count() === 0, '«Todo el curso» no enseña el nombre de la unidad')
+  await elegirUnidad(p, 1)
+  await p.locator(`[data-instr-th][data-nombre="${nombreViejo} (solo aquí)"]`).waitFor({ timeout: 5000 })
+  ok(true, 'al volver a la unidad, su nombre propio sigue ahí')
+  await renombrarPrimera(nombreViejo + ' (renombrado)')
+  await p.locator('[data-renombrar-todas]').click()
+  await p.locator('[data-columna-aviso]').filter({ hasText: 'todas las unidades' }).waitFor({ timeout: 5000 })
+  enBase = await leerInstrumentos()
+  const instrumentosDb = enBase.map(i => i.nombre)
+  ok(instrumentosDb.includes(nombreViejo + ' (renombrado)') && !instrumentosDb.includes(nombreViejo), '«Ponerlo en todas las unidades» renombra el instrumento de verdad, sin duplicarlo', instrumentosDb.join(', '))
+  ok(enBase.find(i => i.nombre === nombreViejo + ' (renombrado)')?.propios == null, 'y ya no queda ningún nombre propio de unidad')
+  // Escape cancela sin tocar nada.
+  await primera.locator('[data-renombrar-abrir]').click()
+  await primera.locator('[data-renombrar-campo]').fill('esto no se guarda')
+  await primera.locator('[data-renombrar-campo]').press('Escape')
+  await p.waitForTimeout(300)
+  ok(await p.locator(`[data-instr-th][data-nombre="${nombreViejo} (renombrado)"]`).count() === 1, 'Escape cancela el cambio de nombre')
 
   console.log('\n3. «Evaluar hoy» con un instrumento que no es examen')
   const colDiario = p.locator('[data-instr-th]:not([data-tipo="prueba-escrita"])').first()
   const nombreInstr = await colDiario.getAttribute('data-nombre')
-  const idsCabecera = (await colDiario.locator('.instr-th-criterios').textContent()).split(':')[1].split('·').map(s => s.trim()).filter(Boolean)
+  const idsCabecera = (await colDiario.getAttribute('data-criterios')).split(' ').filter(Boolean)
   ok(idsCabecera.length >= 1, `«${nombreInstr}» cubre ${idsCabecera.length} criterio(s)`, idsCabecera.join(', '))
+  // De observación: el diario es su herramienta y «Evaluar hoy» va primero,
+  // pero la cabecera ofrece definir una rúbrica por si el docente la prefiere.
+  ok((await colDiario.locator('[data-herramienta-definir]').textContent()).includes('Definir una rúbrica'), 'un instrumento de observación ofrece «Definir rúbrica» como segunda opción')
   await colDiario.locator('[data-sesion-abrir]').click()
   const sesion = p.getByRole('dialog', { name: /^Evaluar hoy: / })
   await sesion.waitFor({ timeout: 5000 })
@@ -150,6 +212,34 @@ try {
   await filas.nth(1).locator('button.nivel-4').click()
   await filas.nth(1).locator('[data-sesion-nota]').getByText('10').waitFor({ timeout: 5000 })
   await foto('instrumentos-02-sesion')
+
+  // «Editar» en la cabecera: la ficha de la actividad, sin salir de la pasada.
+  await sesion.locator('[data-editar-actividad]').click()
+  const fichaAct = p.locator('[data-ficha-actividad]')
+  await fichaAct.waitFor({ timeout: 5000 })
+  ok(true, '«Editar» abre la ficha desde «Evaluar hoy»')
+  const nombreAntes = await fichaAct.locator('[data-ficha-nombre]').inputValue()
+  ok(nombreAntes.length > 0 && /%/.test(await fichaAct.locator('[data-ficha-peso]').textContent()), 'con su nombre y lo que pesa', nombreAntes)
+  ok(await fichaAct.locator('[data-ficha-herramienta]').getAttribute('data-ficha-herramienta') === 'diario'
+    && await fichaAct.locator('[data-elegir-herramienta="rubrica"]').count() === 1, 'dice con qué se evalúa y ofrece rúbrica, lista o escala')
+  ok(await fichaAct.locator('[data-ficha-criterios] span[title]').count() >= 1, 'y los criterios que evalúa en la unidad')
+  await fichaAct.locator('[data-ficha-nombre]').fill('Nombre de prueba')
+  await fichaAct.locator('[data-ficha-nombre]').blur()
+  await p.getByRole('dialog', { name: 'Evaluar hoy: Nombre de prueba' }).waitFor({ timeout: 5000 })
+  ok(true, 'cambiar el nombre lo cambia en la pasada sin cerrarla')
+  // Dentro de una unidad, la ficha guarda el nombre solo en ella y lo dice.
+  await fichaAct.locator('[data-ficha-nombre-alcance="unidad"]').waitFor({ timeout: 5000 })
+  const alcance = await fichaAct.locator('[data-ficha-nombre-alcance]').textContent()
+  ok(alcance.includes('solo en') && alcance.includes(nombreAntes), 'la ficha dice que el nombre es solo de esta unidad y cuál es el de las demás', alcance.trim())
+  ok(await fichaAct.locator('[data-ficha-nombre-todas]').count() === 1, 'y ofrece ponerlo en todas las unidades')
+  await fichaAct.locator('[data-ficha-nombre-general]').click()
+  await p.getByRole('dialog', { name: `Evaluar hoy: ${nombreAntes}` }).waitFor({ timeout: 5000 })
+  await fichaAct.locator('[data-ficha-nombre-alcance="general"]').waitFor({ timeout: 5000 })
+  ok(await fichaAct.locator('[data-ficha-nombre]').inputValue() === nombreAntes, '«Volver a…» le devuelve el nombre de las demás unidades')
+  await foto('instrumentos-02b-ficha')
+  await fichaAct.locator('[data-ficha-hecho]').click()
+  await fichaAct.waitFor({ state: 'detached', timeout: 5000 })
+
   await sesion.getByRole('button', { name: 'Hecho' }).click()
   await sesion.waitFor({ state: 'hidden', timeout: 5000 })
 
@@ -202,6 +292,179 @@ try {
   await p.locator('[data-vista="criterios"]').click()
   await p.locator('th.criterio-th').first().waitFor({ timeout: 5000 })
   ok(await p.locator('.celda-btn.cal-5').count() >= idsCabecera.length, 'las casillas de los criterios cubiertos valen 5', `${await p.locator('.celda-btn.cal-5').count()}`)
+
+  console.log('\n8. Desde la casilla por instrumento, la nota a mano va a todos sus criterios')
+  await p.locator('[data-vista="instrumentos"]').click()
+  await p.locator('[data-instr-th]').first().waitFor({ timeout: 5000 })
+  await p.waitForTimeout(600)
+  // Cabeceras plegadas por defecto: solo nombre y botón de calificar.
+  ok(await p.locator('.matriz-instrumentos.cabeceras-compactas').count() === 1, 'las cabeceras salen plegadas')
+  ok(!(await colDiario.locator('.instr-th-criterios').isVisible()), 'sin la lista de criterios a la vista')
+  const celdaDiario = p.locator('tbody tr').nth(2).locator('[data-celda-instr]').nth(idx)
+  await celdaDiario.click()
+  await panel.waitFor({ timeout: 8000 })
+  ok(await panel.locator('[data-alcance-nota="instrumento"]').count() === 1, 'el panel dice que la nota va a todos los criterios del instrumento')
+  await panel.locator('button.cal-8').click()
+  await panel.getByText(new RegExp(`8 guardado en los ${idsCabecera.length} criterios`)).waitFor({ timeout: 5000 })
+  await p.keyboard.press('Escape')
+  await panel.waitFor({ state: 'hidden', timeout: 5000 })
+  await p.waitForTimeout(900)
+  ok((await celdaDiario.textContent()).startsWith('8'), 'la casilla pasa a 8 entera', await celdaDiario.textContent())
+  const tercero = await p.evaluate(async () => {
+    const db = await new Promise((res) => { const r = indexedDB.open('miclase_db'); r.onsuccess = () => res(r.result) })
+    const leer = (tabla) => new Promise((res) => {
+      const tx = db.transaction(tabla, 'readonly').objectStore(tabla).getAll()
+      tx.onsuccess = () => res(tx.result.filter(r => !r.deleted_at))
+    })
+    const alumnos = (await leer('alumnos')).sort((a, b) => `${a.apellidos} ${a.nombre}`.localeCompare(`${b.apellidos} ${b.nombre}`, 'es'))
+    const a = alumnos[2]
+    return (await leer('calificaciones')).filter(c => c.alumno_id === a.id && c.valor != null).map(c => c.valor)
+  })
+  ok(tercero.length === idsCabecera.length && tercero.every(v => v === 8), 'un 8 por cada criterio del instrumento', tercero.join(','))
+
+  console.log('\n9. Con rúbrica, la pasada de clase es con la rúbrica, no con la escala')
+  await celdaDiario.click()
+  await panel.waitFor({ timeout: 8000 })
+  await abrirMas()
+  await panel.getByRole('button', { name: /Crear rúbrica/ }).click()
+  const editor = p.getByRole('dialog', { name: /^Rúbrica de / })
+  await editor.waitFor({ timeout: 8000 })
+  await editor.locator('input[type="file"]:not([data-uso])').setInputFiles(join(process.cwd(), 'pruebas/fixtures/rubrica_juegos.xlsx'))
+  await editor.getByText(/importada con 3 indicadores/).waitFor({ timeout: 8000 })
+  await editor.getByRole('button', { name: /Guardar rúbrica/ }).click()
+  await editor.getByText('✅ Guardada en este dispositivo').waitFor({ timeout: 5000 })
+  await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+  await editor.waitFor({ state: 'hidden', timeout: 5000 })
+  await p.keyboard.press('Escape')
+  await panel.waitFor({ state: 'hidden', timeout: 5000 })
+  await p.waitForTimeout(900)
+  await colDiario.locator('[data-sesion-abrir]').click()
+  const sesionR = p.getByRole('dialog', { name: /^Calificar con la rúbrica: / })
+  await sesionR.waitFor({ timeout: 8000 })
+  ok(await p.getByRole('dialog', { name: /^Evaluar hoy: / }).count() === 0, 'no sale la escala del diario')
+  ok(await sesionR.locator('[data-rubrica-tabla] tbody tr').count() === 3, 'la rúbrica entera arriba: tres indicadores')
+  const filasR = sesionR.locator('[data-sesion-fila]')
+  ok(await filasR.count() === 3, 'y una fila por alumno')
+  const nivelesFila = filasR.first().locator('button[data-nivel]')
+  const nNiveles = await nivelesFila.count()
+  ok(nNiveles === 4, 'con los cuatro niveles de la rúbrica', `${nNiveles}`)
+  await nivelesFila.first().click()
+  await filasR.first().locator('[data-sesion-nota]').getByText('3 de 3 indicadores').waitFor({ timeout: 5000 })
+  ok(await nivelesFila.first().getAttribute('aria-pressed') === 'true', 'un nivel en la fila marca todos los indicadores')
+  await filasR.first().locator('[data-sesion-detalle]').click()
+  const porIndicador = filasR.first().locator('[data-sesion-indicadores] [data-indicador]')
+  ok(await porIndicador.count() === 3, 'desplegada, la fila enseña los tres indicadores')
+  await porIndicador.nth(1).locator('button[data-nivel]').last().click()
+  // El «3 de 3» ya estaba: lo que cambia es que el nivel de la fila deja de estar marcado.
+  await nivelesFila.first().and(p.locator('[aria-pressed="false"]')).waitFor({ timeout: 5000 })
+  ok(true, 'afinar un indicador deja la fila a medias')
+  const primero = await estado()
+  const notasR = Object.values(primero.notas).map(n => n.valor)
+  ok(notasR.length === idsCabecera.length && new Set(notasR).size === 1 && notasR[0] != null, 'la nota de la rúbrica está en todos los criterios del instrumento', notasR.join(','))
+  await foto('instrumentos-04-rubrica')
+  await sesionR.getByRole('button', { name: 'Hecho' }).click()
+  await sesionR.waitFor({ state: 'hidden', timeout: 5000 })
+
+  console.log('\n9b. Cambiar una rúbrica ya calificada pregunta: corregir o nueva observación')
+  const observaciones = () => p.evaluate(async () => {
+    const db = await new Promise((res) => { const r = indexedDB.open('miclase_db'); r.onsuccess = () => res(r.result) })
+    const leer = (tabla) => new Promise((res) => {
+      const tx = db.transaction(tabla, 'readonly').objectStore(tabla).getAll()
+      tx.onsuccess = () => res(tx.result.filter(r => !r.deleted_at))
+    })
+    const alumnos = (await leer('alumnos')).sort((a, b) => `${a.apellidos} ${a.nombre}`.localeCompare(`${b.apellidos} ${b.nombre}`, 'es'))
+    const a = alumnos[0]
+    return (await leer('diario')).filter(r => r.alumno_id === a.id)
+      .sort((x, y) => x.fecha < y.fecha ? -1 : 1)
+      .map(r => ({ rubrica: r.nota != null, nota: r.nota ?? r.valor * 2.5, marcas: Object.keys(r.niveles_rubrica ?? {}).length }))
+  })
+  const deRubrica = (lista) => lista.filter(o => o.rubrica)
+  const mediaDe = (lista) => Math.round((lista.reduce((s, o) => s + o.nota, 0) / lista.length) * 10) / 10
+  const notaAntes = notasR[0]
+  await colDiario.locator('[data-sesion-abrir]').click()
+  await sesionR.waitFor({ timeout: 8000 })
+  ok(await sesionR.locator('[data-selector-modo]').count() === 1, 'la pasada lleva el conmutador «al cambiar una nota ya puesta»')
+  // Otro nivel en toda la fila del primer alumno, que ya tenía nota de la pasada anterior.
+  await sesionR.locator('[data-sesion-fila]').first().locator('button[data-nivel]').nth(2).click()
+  const pregunta = p.locator('[data-pregunta-rubrica]')
+  await pregunta.waitFor({ timeout: 5000 })
+  ok((await pregunta.textContent()).includes(String(notaAntes)), 'pregunta diciendo la nota que ya tenía', String(notaAntes))
+  // El primer alumno ya tenía registros de nivel del paso 3; ninguno de rúbrica.
+  const nivelesPrevios = (await observaciones()).length
+  ok(deRubrica(await observaciones()).length === 0, 'y hasta elegir no ha escrito nada')
+  await pregunta.locator('[data-modo-rubrica="evolucion"]').click()
+  await pregunta.waitFor({ state: 'hidden', timeout: 5000 })
+  await p.waitForTimeout(900)
+  let obs = deRubrica(await observaciones())
+  ok(obs.length === 2 && obs[0].nota === notaAntes && obs[0].marcas === 3, 'la nota anterior se convierte en una observación más, con sus marcas', JSON.stringify(obs))
+  ok(obs[1].nota != null && obs[1].nota !== notaAntes, 'y la nueva es la siguiente', JSON.stringify(obs))
+  let e9 = await estado()
+  let esperada = mediaDe(await observaciones())
+  ok((await observaciones()).length === nivelesPrevios + 2, 'los registros de nivel que ya había siguen contando')
+  ok(idsCabecera.every(c => e9.notas[c]?.valor === esperada && e9.notas[c]?.origen === 'diario'), `la casilla pasa a ser la media de todas (${esperada}), derivada del diario, en todos los criterios`, JSON.stringify(e9.notas))
+  ok(await sesionR.locator('[data-selector-modo] [data-modo-rubrica="evolucion"][aria-checked="true"]').count() === 1, 'el conmutador queda en «nueva observación»')
+  // Afinar en la misma pasada retoca esa observación, no crea otra.
+  const notaHoy = obs[1].nota
+  await sesionR.locator('[data-sesion-fila]').first().locator('button[data-nivel]').nth(3).click()
+  await p.waitForTimeout(900)
+  obs = deRubrica(await observaciones())
+  ok(obs.length === 2 && obs[1].nota !== notaHoy, 'otro nivel en la misma pasada edita la observación de hoy, no crea otra', JSON.stringify(obs))
+  await foto('instrumentos-07-rubrica-evolutiva')
+  await sesionR.getByRole('button', { name: 'Hecho' }).click()
+  await sesionR.waitFor({ state: 'hidden', timeout: 5000 })
+
+  // En el panel de la casilla se ven las observaciones y la rúbrica con las marcas de la última.
+  await p.locator('[data-vista="instrumentos"]').click().catch(() => {})
+  const idxCol = await p.locator('[data-instr-th]').evaluateAll(ths => ths.findIndex(t => t.dataset.tipo !== 'prueba-escrita'))
+  await p.locator('table.matriz tbody tr').first().locator('[data-celda-instr]').nth(idxCol).click()
+  await panel.waitFor({ timeout: 8000 })
+  const historial = panel.locator('[data-historial-rubrica]')
+  await historial.waitFor({ timeout: 5000 })
+  ok(await historial.locator('[data-registro-rubrica]').count() === nivelesPrevios + 2, 'el panel de la casilla lista todas las observaciones, las de nivel y las de rúbrica')
+  ok(await panel.getByText(/Nota anterior: no cuenta/).count() === 0, 'y no enseña la nota convertida como fantasma: sí cuenta')
+  await foto('instrumentos-08-panel-evolutivo')
+  await p.keyboard.press('Escape')
+  await panel.waitFor({ state: 'hidden', timeout: 5000 })
+
+  console.log('\n10. «Todo el curso» es un resumen de solo lectura que explica cada nota')
+  await elegirUnidad(p, 0)
+  await p.locator('[data-resumen-curso]').waitFor({ timeout: 5000 })
+  // La cabecera que cuenta es la del resumen, no la de la matriz que se deja:
+  // se espera a que el resumen termine de calcularse.
+  await p.locator('[data-resumen-cargando]').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {})
+  await p.locator('[data-instr-th]').first().waitFor({ timeout: 5000 })
+  ok(await p.locator('[data-instr-th] [data-sesion-abrir], [data-instr-th] [data-corregir-abrir], [data-instr-th] [data-renombrar-abrir]').count() === 0,
+    'las cabeceras no ofrecen calificar, corregir ni renombrar')
+  ok(await p.locator('[data-familia-th]').evaluateAll(ths => ths.every(t => t.getAttribute('colspan') === '3')), 'cada familia abarca los tres trimestres a la vez')
+  const casillaResumen = p.locator('[data-celda-resumen][data-instrumento]').filter({ hasNotText: '·' }).first()
+  const textoCasilla = (await casillaResumen.locator('span').first().textContent()).trim()
+  await casillaResumen.click()
+  const ficha = p.locator('[data-explicacion-nota]')
+  await ficha.waitFor({ timeout: 5000 })
+  ok(await p.getByRole('dialog', { name: /^Evaluar / }).count() === 0, 'pulsar una casilla no abre el panel de edición')
+  await ficha.locator('[data-explicacion-fila]').first().waitFor({ timeout: 5000 })
+  const filasFicha = await ficha.locator('[data-explicacion-fila]').count()
+  ok(filasFicha >= 1, 'la ficha lista las notas de las que sale la media', `${filasFicha} filas`)
+  const valoresFicha = await ficha.locator('[data-explicacion-valor]').allTextContents()
+  ok(valoresFicha.some(v => v.trim() !== '—'), 'con la nota de cada criterio', `casilla ${textoCasilla} · ficha ${valoresFicha.join(' / ')}`)
+  await foto('instrumentos-05-explicacion')
+  await p.keyboard.press('Escape')
+  await ficha.waitFor({ state: 'hidden', timeout: 5000 })
+  // Por criterio también: la casilla explica y enseña los tres trimestres.
+  // El resumen arranca plegado por competencia: se despliega todo para llegar a un criterio.
+  await p.locator('[data-vista="criterios"]').click()
+  const plegarTodas = p.locator('[data-plegar-todas]')
+  if (/Desplegar/.test(await plegarTodas.textContent())) await plegarTodas.click()
+  await p.locator('[data-celda-resumen][data-criterio]').filter({ hasNotText: '·' }).first().click()
+  await ficha.waitFor({ timeout: 5000 })
+  // La ficha carga las notas en segundo plano: los chips aparecen después de
+  // que sea visible. Contarlos nada más abrirla fallaba una de cada tres.
+  await ficha.locator('[data-explicacion-trimestres]').waitFor({ timeout: 5000 }).catch(() => {})
+  ok(await ficha.locator('[data-explicacion-trimestres]').count() === 1, 'por criterio enseña T1 · T2 · T3 y la final')
+  ok(await ficha.locator('[data-explicacion-area]').count() === 1, 'y la nota del área')
+  await foto('instrumentos-06-explicacion-criterio')
+  await p.keyboard.press('Escape')
+  await p.locator('[data-vista="instrumentos"]').click()
 
   ok(erroresConsola.length === 0, 'sin errores de página', erroresConsola.join(' | '))
 } catch (e) {

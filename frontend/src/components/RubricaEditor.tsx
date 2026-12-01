@@ -8,10 +8,13 @@ import {
 import { importarRubrica, rubricaAXlsx, rubricaAMarkdown, rubricaAJson } from '@/ia/rubricaImportar'
 import AyudaImportarRubrica, { TIPO_XLSX } from './AyudaImportarRubrica'
 import BancoRubricas from './BancoRubricas'
-import { PLANTILLAS_RUBRICA, rubricaDesdePlantilla } from '@/ia/rubricaPlantillas'
+import { PLANTILLAS_RUBRICA, rubricaDesdePlantilla, herramientaInicial, type HerramientaSimple } from '@/ia/rubricaPlantillas'
 import { pesosAPartesIguales, nivelANota, calificativo } from '@/db/calculo'
 import { useLocalAI, hasWebGPU } from '@/ia/useLocalAI'
+import { descargarFichero } from '@/utils/compartir'
+import { AvisoContextoIA, AvisoBorradorIA } from './AvisoIA'
 
+import { confirmar } from '@/utils/confirmar'
 interface Props {
   instrumentoId: number
   instrumentoNombre: string
@@ -25,6 +28,22 @@ interface Props {
    * un piso más o la rúbrica sale por debajo de quien la abrió.
    */
   capa?: string
+  /**
+   * Con qué forma arrancar si el instrumento aún no tiene rúbrica: lista de
+   * control (Sí/No) o escala de estimación (niveles sin descriptores). Lo
+   * elige el docente en el panel de la casilla; sin esto se ofrece de dónde
+   * partir, como siempre. Si ya hay rúbrica, se abre esa y esto no cuenta.
+   */
+  inicio?: HerramientaSimple
+  /**
+   * La unidad desde la que se abre. Con ella el editor carga la rúbrica de
+   * esa unidad (o la general, si no tiene propia) y deja elegir para qué
+   * vale lo que se guarde; sin ella es siempre la general.
+   */
+  unidadId?: number | null
+  unidadNombre?: string
+  /** Un modelo que se COPIA al abrir: nada se guarda hasta pulsar «Guardar rúbrica». */
+  modelo?: { rubrica: RubricaParsed; nombre: string; generadaIA?: boolean }
 }
 
 /**
@@ -43,7 +62,11 @@ type Tab = 'diseniar' | 'ia'
 /** Antes de editar hay que decidir de dónde parte la rúbrica. */
 type Modo = 'cargando' | 'elegir' | 'editar'
 
-export default function RubricaEditor({ instrumentoId, instrumentoNombre, asignaturaNombre, nivel, onCerrar, capa = 'var(--z-modal-anidado)' }: Props) {
+export default function RubricaEditor({ instrumentoId, instrumentoNombre, asignaturaNombre, nivel, onCerrar, capa = 'var(--z-modal-anidado)', inicio, unidadId = null, unidadNombre, modelo }: Props) {
+  // Para qué vale lo que se guarde: todas las unidades o solo la que se mira.
+  const [alcance, setAlcance] = useState<'general' | 'unidad'>('general')
+  const [hayGeneral, setHayGeneral] = useState(false)
+  const unidadDeGuardado = alcance === 'unidad' && unidadId ? unidadId : null
   const [tab, setTab] = useState<Tab>('diseniar')
   const [modo, setModo] = useState<Modo>('cargando')
   const [plantillasAbiertas, setPlantillasAbiertas] = useState(false)
@@ -76,8 +99,8 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
 
   // Ningún camino de salida descarta trabajo sin preguntar: ni la ✕, ni Esc,
   // ni el clic fuera del modal.
-  const cerrar = () => {
-    if (sucio && !confirm('Tienes cambios sin guardar en esta rúbrica. Si sales ahora se pierden.\n\n¿Salir de todos modos?')) return
+  const cerrar = async () => {
+    if (sucio && !await confirmar({ texto: 'Tienes cambios sin guardar en esta rúbrica. Si sales ahora se pierden.\n\n¿Salir de todos modos?', aceptar: 'Salir sin guardar', cancelar: 'Seguir editando' })) return
     onCerrar()
   }
 
@@ -102,7 +125,23 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
   // el docente se encontraba el trabajo por hacer y sin pistas de por dónde.
   // Ahora se le ofrece de dónde partir.
   useEffect(() => {
-    getRubrica(instrumentoId).then(r => {
+    getRubrica(instrumentoId, unidadId).then(r => {
+      const propia = !!unidadId && r?.unidad_id === unidadId
+      setAlcance(propia ? 'unidad' : 'general')
+      // Con la propia abierta hay que saber si detrás queda una general: es lo que dice el aviso al eliminarla.
+      if (propia) getRubrica(instrumentoId).then(g => setHayGeneral(!!g)).catch(() => {})
+      else setHayGeneral(!!r)
+      if (modelo) {
+        // Un modelo elegido se copia encima de lo que hubiera; se guarda al pulsar «Guardar».
+        setTieneDatos(!!r)
+        setRubrica({ ...modelo.rubrica, titulo: modelo.rubrica.titulo || instrumentoNombre })
+        setVieneDeIA(!!modelo.generadaIA)
+        setSucio(true)
+        setTab('diseniar')
+        setModo('editar')
+        setMsg({ tipo: 'ok', texto: `«${modelo.nombre}» copiado${r ? ' encima de la rúbrica que había (no se cambia hasta guardar)' : ''}. Adáptalo si hace falta y pulsa «Guardar rúbrica».` })
+        return
+      }
       if (r) {
         setTieneDatos(true)
         setRubrica({
@@ -110,7 +149,17 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
           niveles: JSON.parse(r.niveles_json),
           indicadores: JSON.parse(r.indicadores_json),
         })
+        // Sin esto, volver a guardar una rúbrica de la IA le quitaba la marca.
+        setVieneDeIA(!!r.generada_ia)
         setModo('editar')
+      } else if (inicio) {
+        setRubrica(herramientaInicial(inicio, instrumentoNombre))
+        setSucio(true)
+        setTab('diseniar')
+        setModo('editar')
+        setMsg({ tipo: 'ok', texto: inicio === 'lista'
+          ? 'Lista de control: cada ítem se cumple (Sí) o no (No). Escribe los ítems y guárdala.'
+          : 'Escala de estimación: gradúa cada aspecto sin descriptores. Escribe los aspectos y guárdala.' })
       } else {
         setModo('elegir')
       }
@@ -252,8 +301,12 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
         indicadores_json: JSON.stringify(rubrica.indicadores),
         generada_ia: generadaIA ? 1 : 0,
         contexto: iaContexto || undefined,
+        unidad_id: unidadDeGuardado,
       })
-      setMsg({ tipo: 'ok', texto: 'Rúbrica guardada correctamente.' })
+      setMsg({ tipo: 'ok', texto: unidadDeGuardado != null
+        ? `Rúbrica guardada solo para ${unidadNombre ?? 'esta unidad'}: las demás unidades siguen con la general.`
+        : 'Rúbrica guardada correctamente.' })
+      if (unidadDeGuardado == null) setHayGeneral(true)
       setTieneDatos(true)
       setSucio(false)
     } catch {
@@ -262,8 +315,13 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
   }
 
   const borrar = async () => {
-    if (!confirm('¿Eliminar esta rúbrica? No se puede deshacer.')) return
-    await eliminarRubrica(instrumentoId)
+    const deUnidad = unidadDeGuardado != null
+    if (!await confirmar({ texto: deUnidad
+      ? `¿Eliminar la rúbrica propia de ${unidadNombre ?? 'esta unidad'}? ${hayGeneral ? 'La unidad volverá a usar la general.' : 'La unidad se quedará sin rúbrica.'} No se puede deshacer.`
+      : '¿Eliminar esta rúbrica? No se puede deshacer.', aceptar: 'Eliminar la rúbrica', peligro: true })) return
+    // Solo la que se está editando: la de la unidad o la general, nunca las de otras unidades.
+    await eliminarRubrica(instrumentoId, unidadDeGuardado)
+    if (!deUnidad) setHayGeneral(false)
     setRubrica(rubricaVacia(instrumentoNombre))
     setTieneDatos(false)
     setSucio(false)
@@ -274,21 +332,23 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
 
   const nombreFichero = instrumentoNombre.replace(/\s+/g, '-').toLowerCase()
 
-  const descargar = (nombre: string, contenido: BlobPart, tipo: string) => {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([contenido], { type: tipo }))
-    a.download = nombre
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
-  }
+  // Sale por `descargarFichero`, nunca por un `<a download>`: en la app nativa
+  // ese enlace no hace nada y el docente creería haber exportado sin que
+  // saliera nada. Devuelve el resultado para que quien llama sepa si el
+  // docente cerró la hoja de compartir sin elegir destino.
+  const descargar = (nombre: string, contenido: BlobPart, tipo: string) =>
+    descargarFichero(nombre, new Blob([contenido], { type: tipo }), tipo, `Rúbrica · ${instrumentoNombre}`)
+
+  const avisarFallo = (e: any) =>
+    setMsg({ tipo: 'error', texto: e?.message || 'No se pudo exportar la rúbrica.' })
 
   // Los dos llevan la columna de pesos y se vuelven a importar sin perder nada
   // salvo el contexto, que solo viaja en el formato propio.
   const exportarMD = () =>
-    descargar(`rubrica-${nombreFichero}.md`, rubricaAMarkdown(rubrica), 'text/markdown;charset=utf-8')
+    descargar(`rubrica-${nombreFichero}.md`, rubricaAMarkdown(rubrica), 'text/markdown;charset=utf-8').catch(avisarFallo)
 
   const exportarXlsx = () =>
-    descargar(`rubrica-${nombreFichero}.xlsx`, rubricaAXlsx(rubrica), TIPO_XLSX)
+    descargar(`rubrica-${nombreFichero}.xlsx`, rubricaAXlsx(rubrica), TIPO_XLSX).catch(avisarFallo)
 
   /**
    * Intercambio fiel entre docentes.
@@ -300,20 +360,24 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
    */
   const exportarRubrica = () => {
     descargar(`${nombreFichero}.edurubrica.json`,
-      rubricaAJson(rubrica, { area: asignaturaNombre, nivel, contexto: iaContexto }), 'application/json')
-    setMsg({ tipo: 'ok', texto: 'Rúbrica exportada. Puedes pasársela a quien quieras: es un fichero, no sube a ningún sitio.' })
+      rubricaAJson(rubrica, { area: asignaturaNombre, nivel, contexto: iaContexto, generada_ia: vieneDeIA }), 'application/json')
+      .then(r => {
+        if (r === 'cancelado') return
+        setMsg({ tipo: 'ok', texto: 'Rúbrica exportada. Puedes pasársela a quien quieras: es un fichero, no sube a ningún sitio.' })
+      })
+      .catch(avisarFallo)
   }
 
   /**
    * Importar o cargar del banco sustituye lo que hay en el editor. Si eso es
    * trabajo sin guardar, se pregunta: es la misma regla que al cerrar.
    */
-  const puedeReemplazar = () =>
-    !sucio || confirm('Tienes cambios sin guardar en esta rúbrica. Si cargas otra encima se pierden.\n\n¿Cargarla de todos modos?')
+  const puedeReemplazar = async () =>
+    !sucio || await confirmar('Tienes cambios sin guardar en esta rúbrica. Si cargas otra encima se pierden.\n\n¿Cargarla de todos modos?')
 
   /** Elegir una rúbrica del banco la COPIA aquí: adaptarla no toca la original. */
-  const cargarDelBanco = (elegida: RubricaParsed, origen: RubricaDeBanco) => {
-    if (!puedeReemplazar()) return
+  const cargarDelBanco = async (elegida: RubricaParsed, origen: RubricaDeBanco) => {
+    if (!await puedeReemplazar()) return
     setRubrica(elegida)
     setSucio(true)
     setVieneDeIA(!!origen.generada_ia)
@@ -361,12 +425,12 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
   const importarFichero = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file || !puedeReemplazar()) return
+    if (!file || !await puedeReemplazar()) return
     try {
-      const { rubrica: leida, avisos, contexto, area } = await importarRubrica(file.name, await file.arrayBuffer())
+      const { rubrica: leida, avisos, contexto, area, generada_ia } = await importarRubrica(file.name, await file.arrayBuffer())
       setRubrica(leida)
       setSucio(true)
-      setVieneDeIA(false)
+      setVieneDeIA(!!generada_ia)
       if (contexto) setIaContexto(contexto)
       setTab('diseniar')
       setModo('editar')
@@ -478,6 +542,22 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
         <input ref={importRef} type="file" style={{ display: 'none' }} onChange={importarFichero}
           accept=".xlsx,.md,.markdown,.txt,.json,application/json,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
 
+        {!!unidadId && modo !== 'cargando' && (
+          <label data-rubrica-alcance={alcance} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 24px', fontSize: 13, background: 'var(--gris-100)', borderBottom: '1px solid var(--gris-300)' }}>
+            <span style={{ fontWeight: 700, color: 'var(--gris-700)' }}>Esta rúbrica vale para</span>
+            <select data-rubrica-alcance-select value={alcance} onChange={e => { setAlcance(e.target.value as 'general' | 'unidad'); setSucio(true) }}
+              style={{ minHeight: 44, fontSize: 14, padding: '6px 10px' }}>
+              <option value="general">Todas las unidades (la general)</option>
+              <option value="unidad">Solo {unidadNombre ?? 'esta unidad'}</option>
+            </select>
+            <span style={{ color: 'var(--gris-600)' }}>
+              {alcance === 'unidad'
+                ? 'Se guarda aparte: las demás unidades siguen con la general.'
+                : 'Una unidad con rúbrica propia sigue usando la suya.'}
+            </span>
+          </label>
+        )}
+
         {modo === 'cargando' && (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--gris-600)', fontSize: 13 }}>Cargando…</div>
         )}
@@ -485,7 +565,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
         {modo === 'elegir' && (
           <div style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
           {msg?.tipo === 'error' && (
-            <div style={{ margin: '16px 24px 0', padding: '10px 14px', borderRadius: 8, fontSize: 13, background: '#fee2e2', color: '#991b1b' }}>
+            <div style={{ margin: '16px 24px 0', padding: '10px 14px', borderRadius: 8, fontSize: 13, background: 'var(--mal-fondo)', color: 'var(--mal-tinta)' }}>
               ❌ {msg.texto}
             </div>
           )}
@@ -530,8 +610,8 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
           {msg && (
             <div style={{
               marginBottom: 14, padding: '10px 14px', borderRadius: 8, fontSize: 13,
-              background: msg.tipo === 'ok' ? '#dcfce7' : '#fee2e2',
-              color: msg.tipo === 'ok' ? '#166534' : '#991b1b',
+              background: msg.tipo === 'ok' ? 'var(--bien-fondo)' : 'var(--mal-fondo)',
+              color: msg.tipo === 'ok' ? 'var(--bien-tinta)' : 'var(--mal-tinta)',
             }}>
               {msg.tipo === 'ok' ? '✅ ' : '❌ '}{msg.texto}
             </div>
@@ -540,6 +620,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
           {/* ── TAB: DISEÑAR ── */}
           {tab === 'diseniar' && (
             <>
+              {vieneDeIA && <div style={{ marginBottom: 14 }}><AvisoBorradorIA que="rúbrica" /></div>}
               {ayudaImportar && <AyudaImportarRubrica onCerrar={() => setAyudaImportar(false)} />}
               {bancoAbierto && (
                 <BancoRubricas instrumentoId={instrumentoId} refresco={refrescoBanco}
@@ -721,6 +802,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
                     style={{ width: '100%', fontSize: 13, resize: 'vertical' }}
                     placeholder="Describe lo que quieres evaluar. Ejemplo: 'SA 3 — Juegos populares y tradicionales gallegos. El alumno diseña y presenta un juego de su comunidad, argumentando sus reglas...'"
                   />
+                  <AvisoContextoIA />
                 </div>
                 <div>
                   <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 4 }}>N.º indicadores</label>
@@ -751,7 +833,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
                         </button>
                       )
                     ) : (
-                      <button className="btn-primary" style={{ fontSize: 13, background: '#166534' }}
+                      <button className="btn-primary" style={{ fontSize: 13, background: 'var(--bien-tinta)' }}
                         onClick={ai.cargarModelo}
                         disabled={ai.status === 'descargando' || ai.status === 'cargando'}>
                         {ai.status === 'descargando' && `⬇ Descargando Phi-3.5 (${ai.progress}%)`}
@@ -784,7 +866,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
                   reintentar» y el docente no sabía si era su navegador, la
                   red o el servidor. */}
               {ai.status === 'error' && ai.error && (
-                <div style={{ padding: '10px 14px', background: 'var(--rojo-100)', borderRadius: 8, fontSize: 12, color: '#991b1b', border: '1px solid var(--rojo-500)' }}>
+                <div style={{ padding: '10px 14px', background: 'var(--rojo-100)', borderRadius: 8, fontSize: 12, color: 'var(--mal-tinta)', border: '1px solid var(--rojo-500)' }}>
                   <strong>No se pudo cargar el modelo.</strong> {ai.error}
                   <div style={{ marginTop: 4, color: 'var(--gris-600)' }}>
                     Puedes seguir copiando el prompt y pegándolo en una IA externa: el
@@ -794,14 +876,14 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
               )}
 
               {!hasWebGPU() && (
-                <div style={{ padding: '10px 14px', background: '#fef3c7', borderRadius: 8, fontSize: 12, color: '#92400e' }}>
+                <div style={{ padding: '10px 14px', background: '#fef3c7', borderRadius: 8, fontSize: 12, color: 'var(--aviso-tinta)' }}>
                   ⚠️ Tu navegador no soporta IA local (requiere Chrome o Edge con WebGPU). Copia el prompt y pégalo en cualquier IA externa.
                 </div>
               )}
 
               {/* Información sobre el modelo */}
               {hasWebGPU() && !ai.isReady && ai.status === 'idle' && (
-                <div style={{ padding: '10px 14px', background: '#f0fdf4', borderRadius: 8, fontSize: 12, color: '#166534', border: '1px solid #bbf7d0' }}>
+                <div style={{ padding: '10px 14px', background: '#f0fdf4', borderRadius: 8, fontSize: 12, color: 'var(--bien-tinta)', border: '1px solid #bbf7d0' }}>
                   ℹ️ <strong>Phi-3.5-mini</strong> de Microsoft — se descarga una vez (~2 GB) desde
                   Hugging Face y queda guardado en tu navegador. A partir de ahí genera rúbricas sin
                   conexión y sin pasar por ningún servidor: ni el texto que escribes ni la rúbrica
@@ -824,7 +906,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
               </div>
 
               {iaError && (
-                <div style={{ padding: '8px 12px', background: '#fee2e2', borderRadius: 6, fontSize: 12, color: '#991b1b' }}>
+                <div style={{ padding: '8px 12px', background: 'var(--mal-fondo)', borderRadius: 6, fontSize: 12, color: 'var(--mal-tinta)' }}>
                   ❌ {iaError}
                 </div>
               )}
@@ -849,7 +931,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
         }}>
           <div style={{
             flex: 1, minWidth: 140, fontSize: 12,
-            color: msg?.tipo === 'error' ? '#991b1b' : sucio ? '#92400e' : 'var(--gris-500)',
+            color: msg?.tipo === 'error' ? 'var(--mal-tinta)' : sucio ? 'var(--aviso-tinta)' : 'var(--gris-500)',
             fontWeight: msg?.tipo === 'error' || sucio ? 700 : 400,
           }}>
             {msg?.tipo === 'error'
@@ -860,7 +942,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
           </div>
           {tieneDatos && (
             <button onClick={borrar}
-              style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, cursor: 'pointer', background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5', fontWeight: 600 }}>
+              style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, cursor: 'pointer', background: 'var(--mal-fondo)', color: 'var(--mal-tinta)', border: '1px solid #fca5a5', fontWeight: 600 }}>
               Eliminar rúbrica
             </button>
           )}

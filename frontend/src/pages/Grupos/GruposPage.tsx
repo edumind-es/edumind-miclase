@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Routes, Route, Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { comunidades } from '@/curriculo'
+import { opcionesDeComunidad } from '@/curriculo/nombres'
 import { useAppStore } from '@/store/useAppStore'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
 import { getGrupoDetalle, actualizarGrupo } from '@/db/queries'
@@ -8,20 +10,26 @@ import { urlPublica } from '@/api'
 import QRModal from '@/components/QRModal'
 import AsignaturasPanel from '@/components/AsignaturasPanel'
 import PlanoClase from '@/components/PlanoClase'
+import AlumnadoClase from '@/components/AlumnadoClase'
+import EquiposClase from '@/components/EquiposClase'
 
+import { confirmar, avisar } from '@/utils/confirmar'
+import Pestanas from '@/components/comunes/Pestanas'
 const COLORES = ['#1a4a7a','#27a35a','#d94040','#e07b10','#7b4fa6','#2ea8a0','#c07b1a']
 const CURSOS_PRIMARIA = ['1','2','3','4','5','6']
 const CURSOS_ESO = ['1','2','3','4']
 
-const COMUNIDADES = [
-  { value: 'Galicia',   label: 'Galicia' },
-  { value: 'MADRID',    label: 'Comunidad de Madrid' },
-  { value: 'Aragon',    label: 'Aragón' },
-  { value: 'Canarias',  label: 'Canarias' },
-  { value: 'CyL',       label: 'Castilla y León' },
-  { value: 'CLM',       label: 'Castilla-La Mancha' },
-  { value: 'Valencia',  label: 'Comunitat Valenciana' },
-]
+/**
+ * Las comunidades con currículo, del índice empaquetado en la app: una
+ * comunidad nueva en `curriculum/` aparece aquí sin tocar nada (su nombre
+ * largo va en `curriculo/nombres.ts`). La elegida sale siempre, aunque el
+ * índice no la traiga, para no cambiarle la comunidad a una clase sin querer.
+ */
+function useComunidades(elegida: string) {
+  const [disponibles, setDisponibles] = useState<string[]>([])
+  useEffect(() => { comunidades().then(setDisponibles) }, [])
+  return useMemo(() => opcionesDeComunidad(disponibles, elegida), [disponibles, elegida])
+}
 
 export default function GruposPage() {
   return (
@@ -34,7 +42,7 @@ export default function GruposPage() {
 }
 
 function ListaGrupos() {
-  const { grupos, cargarGrupos, cargando } = useAppStore()
+  const { grupos, cargarGrupos, cargando, error } = useAppStore()
   useEffect(() => { cargarGrupos() }, [cargarGrupos])
 
   return (
@@ -47,7 +55,13 @@ function ListaGrupos() {
       </div>
 
       {cargando && <p>Cargando…</p>}
-      {grupos.length === 0 && !cargando && (
+      {error && !cargando && (
+        <div className="card" role="alert" data-error-clases
+          style={{ borderLeft: '4px solid var(--rojo-500)', color: 'var(--rojo-600, var(--mal-fuerte))', marginBottom: 16 }}>
+          {error}
+        </div>
+      )}
+      {grupos.length === 0 && !cargando && !error && (
         <div className="card" style={{ textAlign: 'center', padding: 48 }}>
           <p style={{ color: 'var(--gris-600)' }}>No tienes clases todavía.</p>
         </div>
@@ -79,6 +93,7 @@ function NuevoGrupo() {
   const [form, setForm] = useState({
     nombre: '', etapa: 'primaria', curso: '3', comunidad: 'Galicia', curso_escolar: '2025-2026', color: COLORES[0]
   })
+  const COMUNIDADES = useComunidades(form.comunidad)
   const [guardando, setGuardando] = useState(false)
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
@@ -174,6 +189,7 @@ function NuevoGrupo() {
 const PESTANAS = [
   { id: 'datos',    label: 'Datos de la clase' },
   { id: 'alumnado', label: 'Alumnado' },
+  { id: 'equipos',  label: 'Equipos' },
   { id: 'areas',    label: 'Áreas y evaluación' },
   { id: 'plano',    label: 'Plano y QR de mesas' },
 ] as const
@@ -222,23 +238,21 @@ function DetalleGrupo() {
         </div>
       </div>
 
-      <div className="tabs-area" role="tablist" aria-label="Configuración de la clase" style={{ margin: '18px 0 22px' }}>
-        {PESTANAS.map(p => (
-          <button key={p.id} role="tab" aria-selected={p.id === pestana}
-            className={`tab-area${p.id === pestana ? ' activa' : ''}`}
-            onClick={() => setParams({ pestana: p.id }, { replace: true })}>
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <Pestanas aspecto="area" etiqueta="Configuración de la clase" style={{ margin: '18px 0 22px' }}
+        pestanas={PESTANAS.map(p => ({ id: p.id, etiqueta: p.label }))} activa={pestana}
+        alCambiar={id => setParams({ pestana: id }, { replace: true })} />
 
       {pestana === 'datos' && (
         <DatosClase grupo={grupo} onGuardado={async () => { await recargar(); await recargarGrupos() }} />
       )}
 
       {pestana === 'alumnado' && (
-        <ListaAlumnado grupo={grupo} modoAnon={modoAnon} onToggleAnon={toggleAnon} />
+        // El alumnado entero vive aquí: `/alumnos` redirige a esta pestaña.
+        <AlumnadoClase grupoId={grupoId} modoAnon={modoAnon} onToggleAnon={toggleAnon}
+          alCambiar={async () => { await recargar(); await recargarGrupos() }} />
       )}
+
+      {pestana === 'equipos' && <EquiposClase grupoId={grupoId} />}
 
       {pestana === 'areas' && (
         <AsignaturasPanel
@@ -277,6 +291,7 @@ function DatosClase({ grupo, onGuardado }: { grupo: any; onGuardado: () => Promi
     curso_escolar: grupo.curso_escolar || '',
     color: grupo.color || COLORES[0],
   })
+  const COMUNIDADES = useComunidades(form.comunidad)
   const [guardando, setGuardando] = useState(false)
   const [guardado, setGuardado] = useState(false)
 
@@ -294,7 +309,7 @@ function DatosClase({ grupo, onGuardado }: { grupo: any; onGuardado: () => Promi
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.nombre) return
-    if (cambiaCurriculo && !confirm(
+    if (cambiaCurriculo && !await confirmar(
       'Vas a cambiar el curso, la etapa o la comunidad.\n\n' +
       'Son los que deciden qué currículo LOMLOE se carga: la programación que ya tengas ' +
       'puede quedar apuntando a criterios que ya no existen. Las calificaciones no se borran.\n\n' +
@@ -309,7 +324,7 @@ function DatosClase({ grupo, onGuardado }: { grupo: any; onGuardado: () => Promi
   }
 
   const eliminar = async () => {
-    if (!confirm(`¿Eliminar la clase "${grupo.nombre}" y todos sus datos? Esta acción no se puede deshacer.`)) return
+    if (!await confirmar({ texto: `¿Eliminar la clase "${grupo.nombre}" y todos sus datos? Esta acción no se puede deshacer.`, aceptar: 'Eliminar la clase', peligro: true })) return
     await eliminarGrupo(grupo.id)
     await recargarGrupos()
     navigate('/grupos')
@@ -387,71 +402,16 @@ function DatosClase({ grupo, onGuardado }: { grupo: any; onGuardado: () => Promi
   )
 }
 
-// ─── Pestaña: alumnado ──────────────────────────────────────────────────────
-
-function ListaAlumnado({ grupo, modoAnon, onToggleAnon }: {
-  grupo: any; modoAnon: boolean; onToggleAnon: () => void
-}) {
-  return (
-    <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Alumnado ({grupo.alumnos?.length || 0})</h2>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button
-            onClick={onToggleAnon}
-            className={modoAnon ? 'btn-primary' : 'btn-secondary'}
-            style={{ fontSize: 13 }}
-            title="Oculta los nombres reales y muestra solo el código. Útil al proyectar en clase."
-          >
-            {modoAnon ? '🔐 Anon. activa' : '🔓 Anonimizar'}
-          </button>
-          <Link to="/alumnos" className="btn-primary"
-            style={{ fontSize: 13, padding: '8px 14px', borderRadius: 6, background: 'var(--azul-700)', color: 'white', fontWeight: 600 }}>
-            + Añadir o editar alumnado
-          </Link>
-        </div>
-      </div>
-
-      {!grupo.alumnos?.length && (
-        <p style={{ color: 'var(--gris-600)', fontSize: 14 }}>
-          Esta clase no tiene alumnado todavía. Puedes escribirlo uno a uno o pegar la lista entera.
-        </p>
-      )}
-
-      {modoAnon && grupo.alumnos?.length > 0 && (
-        <div style={{ fontSize: 12, color: 'var(--azul-700)', background: 'var(--azul-100)', padding: '6px 12px', borderRadius: 6, marginBottom: 12 }}>
-          Modo privacidad activo — se muestran solo códigos
-        </div>
-      )}
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
-        {grupo.alumnos?.map((a: any) => (
-          <div key={a.id} style={{ padding: '8px 12px', background: 'var(--gris-100)', borderRadius: 8, fontSize: 14 }}>
-            {modoAnon ? (
-              <div style={{ fontWeight: 700, fontFamily: 'monospace', color: 'var(--azul-700)', letterSpacing: 1 }}>
-                {a.codigo_cifrado || '—'}
-              </div>
-            ) : (
-              <div style={{ fontWeight: 600 }}>{a.apellidos}, {a.nombre}</div>
-            )}
-            {a.neae ? <span style={{ fontSize: 11, color: 'var(--ambar-500)', fontWeight: 600 }}>NEAE</span> : null}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 // ─── Pestaña: plano y QR ────────────────────────────────────────────────────
 
 function PlanoYQR({ grupo, modoAnon }: { grupo: any; modoAnon: boolean }) {
   const [qrVisible, setQrVisible] = useState(false)
 
   const imprimir = async () => {
-    if (!grupo.alumnos?.length) { alert('Añade alumnado antes de imprimir los QR.'); return }
-    const conNombres = confirm('¿Incluir los nombres bajo cada QR?\n\nAceptar = con nombres · Cancelar = solo códigos (anónimo, recomendado)')
+    if (!grupo.alumnos?.length) { await avisar('Añade alumnado antes de imprimir los QR.'); return }
+    const conNombres = await confirmar({ texto: '¿Incluir los nombres bajo cada QR?\n\nSolo con códigos es anónimo, y es lo recomendado.', aceptar: 'Con nombres', cancelar: 'Solo códigos' })
     try { await imprimirHojaQR(grupo, grupo.alumnos, conNombres) }
-    catch (e: any) { alert(e.message) }
+    catch (e: any) { await avisar(e.message) }
   }
 
   return (

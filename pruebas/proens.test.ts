@@ -7,7 +7,7 @@
  * la app necesita: que cada criterio acabe en su unidad, con su mínimo y con
  * el instrumento que le toca, y que el trimestre y los pesos salgan enteros.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parsearProens, capitalizar, tipoDeInstrumento, limpiarTexto } from '../frontend/src/programacion/proens'
 
@@ -114,11 +114,16 @@ console.log('\n9. El PDF real de PROENS (Ciencias Sociais 6º, 22 páginas)')
 // marca de agua dentro de líneas con texto, título y descripción centrados
 // alrededor del número de la unidad, «UD» y «Título da UD» en líneas
 // distintas, y la tabla 5.2 partida en dos subtablas (UD 1-7 y Total).
-{
-  const r = parsearProens(readFileSync(join(process.cwd(), 'pruebas/fixtures/proens_real_ccss6.txt'), 'utf8'))
+// El documento real no está en el repo: es de un centro y no se publica. Quien lo tenga
+// lo deja en la carpeta que indique MICLASE_FIXTURES_PRIVADAS; si no, este bloque se omite.
+const realTxt = process.env.MICLASE_FIXTURES_PRIVADAS ? join(process.env.MICLASE_FIXTURES_PRIVADAS, 'proens_real_ccss6.txt') : ''
+if (!realTxt || !existsSync(realTxt)) {
+  console.log('  · omitido: falta el documento real (MICLASE_FIXTURES_PRIVADAS)')
+} else {
+  const r = parsearProens(readFileSync(realTxt, 'utf8'))
   const rud = (n: number) => r.unidades.find(u => u.numero === n)!
   const rcrit = (n: number, codigo: string) => rud(n).criterios.find(c => c.codigo === codigo)
-  ok(r.area === 'Ciencias Sociais' && r.curso === '6' && r.centro === 'CEIP de Exemplo', 'cabecera', `${r.area} ${r.curso} ${r.centro}`)
+  ok(r.area === 'Ciencias Sociais' && r.curso === '6' && /^CE(I)?P /.test(r.centro), 'cabecera', `${r.area} ${r.curso} ${r.centro}`)
   ok(r.sesionesSemanales === 2 && r.sesionesAnuales === 70, 'sesiones', `${r.sesionesSemanales}/${r.sesionesAnuales}`)
   ok(r.unidades.map(u => u.numero).join() === '1,2,3,4,5,6,7', 'las siete unidades en orden, sin coger el «3.1» del índice', r.unidades.map(u => u.numero).join())
   ok(rud(1).titulo === 'O mundo que nos rodea' && rud(2).titulo === 'O clima e a paisaxe', 'títulos', `${rud(1).titulo} / ${rud(2).titulo}`)

@@ -8,8 +8,15 @@
  * generador de PDF con Helvetica no puede dar.
  *
  * Todo se compone en memoria y se imprime desde un iframe oculto: no se
- * abre ninguna ventana emergente y no sale nada del dispositivo.
+ * abre ninguna ventana emergente y no sale nada del dispositivo. En la app
+ * nativa, donde no hay `window.print()`, el plugin Impresora compone el PDF y
+ * abre la hoja del sistema (ver `nativo/impresora.ts`).
  */
+import { esNativo } from '@/api'
+import { marcaSVG } from '@/marca'
+import { esWebKit } from '@/nativo/webkit'
+import { Impresora } from '@/nativo/impresora'
+import { descargarFichero } from '@/utils/compartir'
 
 // ─── Utilidades ──────────────────────────────────────────────────────────
 
@@ -107,6 +114,7 @@ body {
   color: var(--lm-ink-2); text-transform: uppercase;
 }
 .lm-plate-meta .fig { color: var(--lm-ink); font-weight: 600; }
+.lm-plate-meta .fig .marca { vertical-align: -3px; margin-right: 5px; }
 
 .kicker {
   font-weight: 600; font-size: 8.5pt; color: var(--lm-fisico-deep);
@@ -211,8 +219,15 @@ tr.destacada td { border-bottom: 2px solid var(--lm-rule-strong); font-weight: 6
 @page { size: A4; margin: 0; }
 
 @media print {
+  /* En papel, la lámina va sobre blanco: el fondo crudo a página completa
+     tintaba cada hoja entera (una por alumno en boletines e informes) y
+     además se forzaba con print-color-adjust. La franja de los Cinco Mundos
+     se queda como un filete fino: identidad sin gastar tinta. En pantalla y
+     en el .html descargado la lámina sigue igual. */
+  :root { --lm-paper: #fff; --lm-paper-2: #fff; }
   body { background: #fff; }
-  .hoja { margin: 0; box-shadow: none; }
+  .hoja { margin: 0; box-shadow: none; background: #fff; }
+  .lm-plate-top { height: 1.5mm; }
   .no-imprimir { display: none !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -248,7 +263,7 @@ export function hoja(contenido: string): string {
 
 export function cabecera(figura: string): string {
   return `<div class="lm-plate-meta">
-    <span class="fig">EDUmind · MiClase</span>
+    <span class="fig">${marcaSVG(14, 'papel')}EDUmind · MiClase</span>
     <span>${esc(figura)}</span>
   </div>`
 }
@@ -287,47 +302,21 @@ export function barraNota(v: number | null | undefined): string {
 // ─── Impresión ───────────────────────────────────────────────────────────
 
 /**
- * Imprime un documento HTML desde un iframe oculto.
- * El iframe evita los bloqueadores de ventanas emergentes y garantiza que
- * el documento nunca abandona la pestaña de la app.
+ * Imprime un documento HTML.
+ *
+ * En el navegador se hace desde un iframe oculto (`ImpresoraWeb`): sin
+ * ventanas emergentes y sin que el documento salga de la pestaña. En la app
+ * nativa no existe `window.print()`: el plugin Impresora compone el PDF en A4
+ * y abre la hoja del sistema, desde donde se imprime, se guarda en Archivos o
+ * se envía. Allí las fuentes van incrustadas, porque el documento se
+ * renderiza fuera del origen de la app y `/fonts/...` no resolvería a nada.
  */
-export function imprimir(html: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const iframe = document.createElement('iframe')
-    iframe.setAttribute('aria-hidden', 'true')
-    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
-    document.body.appendChild(iframe)
-
-    const limpiar = () => {
-      setTimeout(() => { iframe.remove() }, 1500)
-    }
-
-    iframe.onload = () => {
-      try {
-        const win = iframe.contentWindow
-        if (!win) throw new Error('No se pudo preparar el documento')
-        // Esperar a que las tipografías estén listas para que el
-        // documento no se imprima con la fuente de reserva
-        const lanzar = () => {
-          win.focus()
-          win.print()
-          limpiar()
-          resolve()
-        }
-        const docFonts = (win.document as any).fonts
-        docFonts?.ready ? docFonts.ready.then(lanzar).catch(lanzar) : lanzar()
-      } catch (e) {
-        limpiar()
-        reject(e)
-      }
-    }
-
-    const doc = iframe.contentDocument
-    if (!doc) { iframe.remove(); reject(new Error('No se pudo preparar el documento')); return }
-    doc.open()
-    doc.write(html)
-    doc.close()
-  })
+export async function imprimir(html: string, nombre = 'documento'): Promise<boolean> {
+  // Con fuentes dentro cuando el documento puede salir de la pestaña: en
+  // nativo siempre; en Safari y el iPad porque «Compartir» entrega el fichero.
+  const contenido = esNativo() || esWebKit() ? await incrustarFuentes(html) : html
+  const { completado } = await Impresora.imprimirHTML({ html: contenido, nombre })
+  return completado
 }
 
 // ─── Fuentes incrustadas ─────────────────────────────────────────────────
@@ -380,10 +369,5 @@ export async function incrustarFuentes(html: string): Promise<string> {
 /** Descarga el informe como fichero .html autocontenido (archivo o correo). */
 export async function descargarHTML(html: string, nombre: string): Promise<void> {
   const autocontenido = await incrustarFuentes(html)
-  const blob = new Blob([autocontenido], { type: 'text/html;charset=utf-8' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = nombre
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+  await descargarFichero(nombre, autocontenido, 'text/html;charset=utf-8')
 }

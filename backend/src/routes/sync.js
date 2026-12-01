@@ -12,6 +12,7 @@
  * `updated_at`. El servidor rechaza escrituras más antiguas que la que ya
  * tiene, de modo que dos dispositivos que empujan a la vez convergen.
  */
+import { BUZON_ABIERTO } from '../config.js'
 
 const LIMITE_LOTE = 500                    // registros por petición
 
@@ -44,10 +45,33 @@ const TABLAS = new Set([
   'unidades', 'unidad_criterios', 'criterio_instrumentos', 'calificaciones',
   'sesiones', 'asistencia', 'rubricas', 'evidencias', 'planos', 'asientos',
   'diario',   // diario de evaluación (esquema Dexie v6)
+  'medidas',  // medidas de atención a la diversidad (esquema Dexie v8)
+  'tutorias', 'modelos_tutoria',  // seguimiento de tutorías y sus modelos (esquema Dexie v9)
+  'planificacion', 'eventos',  // planificación semanal y calendario (esquema Dexie v10)
+  'agrupamientos',  // equipos y agrupamientos de la clase (esquema Dexie v11)
 ])
 
 export default async function syncRoutes(app) {
   const db = app.db
+
+  /**
+   * ¿Ofrece este servidor el buzón? Público y sin sesión: la app lo pregunta
+   * al arrancar para no enseñar ni cuenta ni buzón donde no los hay.
+   */
+  app.get('/disponible', async () => ({ abierto: BUZON_ABIERTO }))
+
+  // Con el buzón cerrado solo queda vaciarlo: el docente tiene que poder
+  // borrar lo que dejó aquí (derecho de supresión) aunque ya no se use.
+  if (!BUZON_ABIERTO) {
+    app.addHook('onRequest', async (req, reply) => {
+      const ruta = req.routeOptions?.url ?? ''
+      if (ruta.endsWith('/disponible') || (req.method === 'DELETE' && /\/sync\/?$/.test(ruta))) return
+      return reply.status(410).send({
+        error: 'Este servidor ya no ofrece buzón de sincronización. Usa el enlace directo, el fichero o la copia en carpeta.',
+        codigo: 'BUZON_CERRADO',
+      })
+    })
+  }
 
   /** Docente autenticado de verdad, o null. */
   async function docenteSSO(req, reply) {

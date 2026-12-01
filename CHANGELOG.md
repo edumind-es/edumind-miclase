@@ -1,0 +1,243 @@
+# Registro de cambios
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
+[versión semántica](https://semver.org/lang/es/).
+
+- **Mayor**: cambia cómo se usa la app o exige actualizar todos los aparatos antes de seguir.
+- **Menor**: una función nueva.
+- **Parche**: un arreglo.
+
+Cada cambio se anota en «Sin publicar» en su propio PR. Al desplegar,
+`npm run version:subir -- parche|menor|mayor` sube el número en todos los
+sitios y sella esa sección con la versión y la fecha.
+
+## [Sin publicar]
+
+## [2.2.1] — 2026-12-01
+
+### Arreglado
+- **«Descargar MiClase (.zip)», en Instalar MiClase, llevaba a una página «no
+  encontrado» de GitHub**: la versión descargable estaba hecha pero nunca se
+  había publicado. Ahora se publica con cada versión, con el mismo número que
+  la app, y se prueba con su lanzador antes de subirla. El despliegue avisa si
+  falta y `npm run test:prod` lo comprueba.
+
+### Mantenimiento
+- Dependencias al día (16 actualizaciones menores y de parche, entre ellas
+  `better-sqlite3`, `jose`, `vite` y `react-router-dom`). Nada cambia a la
+  vista.
+
+## [2.2.0] — 2026-11-30
+
+### Añadido
+- **«Qué evalúo → Por unidad» deja quitar y eliminar**: cada actividad y cada
+  instrumento llevan «Quitar», que enseña lo que guardan y ofrece quitarlos
+  solo de la unidad que se mira (las notas se conservan y las demás unidades
+  no cambian) o eliminarlos del área entera, preguntando antes con cifras.
+  Hasta ahora solo se podía desde «Pesos del área».
+
+### Cambiado
+- **Un examen cuenta para su instrumento, y con él para el área, con su
+  propia nota**, no con la media de lo que reparte a sus criterios. Un examen
+  de 9,07 que daba 9,87 · 9,48 · 9,23 a sus tres criterios (las preguntas «de
+  todos» cuentan en cada uno) entraba en el área con 9,53; ahora entra con
+  9,07. La nota de cada criterio y las competencias clave no cambian, y
+  tampoco el área con la regla «por criterio».
+  - **Pueden cambiar notas de área ya calculadas**, también las del trimestre
+    en curso: unas décimas, en los exámenes que reparten por criterios.
+  - Los exámenes ya corregidos reciben la nota de su examen al abrir la app y
+    tras sincronizar, sin tocar ninguna nota. Si un examen se cambió después
+    de corregir y no se recalculó, o una nota se tocó a mano, esa casilla
+    sigue contando con la nota del criterio.
+  - La columna del examen, «Todo el curso» por instrumento y «de dónde sale
+    esta nota» enseñan y explican esa misma cuenta.
+  - **Hay que actualizar todos los aparatos**: uno sin actualizar sigue
+    calculando el área con la media de los criterios.
+
+## [2.1.1] — 2026-11-30
+
+### Arreglado
+- **El panel de la casilla enseña la nota del examen, no la de un criterio**:
+  con un examen que reparte por criterios, el recuadro grande daba la nota
+  del criterio abierto (un 9,87) junto al nombre del examen (que tenía un
+  9,07). Ahora da la del examen y dice aparte lo que cuenta en ese criterio.
+  No cambia ninguna nota guardada.
+
+## [2.1.0] — 2026-11-27
+
+### Añadido
+- **Permisos de cámara y micrófono en «Acerca de»**: dice cómo está cada uno
+  en este aparato, deja volver a pedirlo y, si el aparato lo tiene bloqueado,
+  explica dónde se cambia (la app no puede desbloquearlo por su cuenta).
+- **Prompt de repaso** en el informe de una prueba: con lo que más falló el
+  grupo, o lo que falló un alumno, monta el texto para pedir a una IA tareas
+  de repaso o refuerzo. Lleva el examen y cifras, nunca nombres.
+- En «Exámenes y pruebas», el acceso rápido a lo que queda por corregir abre
+  también el **informe** de cada prueba.
+
+### Cambiado
+- **«Exámenes y pruebas» se ordena así**: primero las áreas, después los
+  modelos y al final el acceso rápido a lo que queda por corregir.
+- La fila de la versión, al pie del menú, dice **«Configuración»** con su
+  icono, y debajo el número.
+
+## [2.0.3] — 2026-11-26
+
+### Arreglado
+- **Corregir por cámara daba casi todas las preguntas por dudosas** en una
+  foto real: el papel se comba y la lente deforma, y la app medía cada
+  burbuja a milímetro y medio de donde estaba la tinta. Ahora busca la tinta
+  alrededor de cada pregunta y mide ahí; los aros se pintan donde se mide.
+- **En un examen que cuenta en varias unidades, el corrector por cámara no
+  decía que la nota era solo de las preguntas de la unidad que se mira**: un
+  8,75 con un fallo en 15 preguntas, o un 10 con cuatro. Ahora dice cuántas
+  preguntas cuentan, marca las de otra unidad, enseña los aciertos del examen
+  entero y, al guardar, la nota que queda en cada unidad. El cálculo y lo que
+  se guarda no cambian.
+
+## [2.0.2] — 2026-11-25
+
+### Arreglado
+- **En un diálogo no se podía deslizar con el cursor encima de algunos
+  botones** (los niveles de la pasada con rúbrica, por ejemplo): el gesto se
+  quedaba en el botón. Ahora desliza el diálogo esté donde esté el cursor.
+
+## [2.0.1] — 2026-11-25
+
+### Arreglado
+- **La cámara de «Exámenes y pruebas» se quedaba en negro en el iPad**, con
+  «Buscando código QR…» puesto y sin leer nada: la cámara se conectaba antes
+  de que el recuadro del vídeo existiera. Ahora se monta primero, y si aun
+  así no se pudiera conectar, se dice en vez de callar.
+- En el iPad, la franja de colores de arriba ya no queda bajo el difuminado
+  que iPadOS 26 pone junto a la hora y la batería.
+
+## [2.0.0] — 2026-11-25
+
+### Cambiado
+- **El aspecto de MiClase es EDUmind-Lámina para todos**: papel, tinta y
+  filete, marco nuevo con menú plegable y barra inferior en el móvil, hub de
+  áreas para calificar y para los exámenes, sigla y color por área, notas en
+  filete o relleno e iconos de línea en vez de emoji. Luis la probó en el iPad
+  el 25/11/2026.
+- **El aspecto de siempre se conserva**: «Acerca de» (la fila de la versión,
+  al pie del menú) → Aspecto → «El de siempre». Se vuelve con «Cambiar al
+  aspecto Lámina», al pie del menú. Es una preferencia de cada aparato.
+- **Icono, pantalla de arranque y color de la barra del sistema nuevos**: el
+  corro de clase sobre papel, con los Cinco Mundos desaturados y la clase en
+  tinta. Una app ya instalada puede tardar en enseñar el icono nuevo, o pedir
+  reinstalarla: depende del sistema.
+- La tanda de pruebas pasa con Lámina; GitHub pasa además la del aspecto de
+  siempre (`VITE_ASPECTO=clasico`).
+
+## [1.14.0] — 2026-11-24
+
+### Añadido
+- Con Lámina encendida, una clase con **una sola área entra directa** al
+  Calificador y a «Exámenes y pruebas»: el hub de áreas solo sale cuando hay
+  entre qué elegir.
+- Con Lámina encendida y sesión de EDUmind, el pie del menú dice «Conectado
+  con EDUmind».
+
+### Corregido
+- Con Lámina encendida, Ctrl+B no plegaba ni desplegaba el menú.
+
+## [1.13.0] — 2026-11-24
+
+### Añadido
+- Con Lámina encendida, **los emoji de toda la interfaz se ven como iconos de
+  línea** de un solo color, iguales en todos los sistemas. Los dibuja una
+  fuente propia (`EmojiLamina.woff`, 5 KB) que solo se usa con Lámina; con el
+  aspecto de siempre no se descarga y los emoji siguen como estaban.
+- Con Lámina encendida, las notas que cada diálogo pintaba por su cuenta
+  (panel de la casilla, explicación de la nota, pasadas de clase, corrector)
+  obedecen también a «filete o relleno», y desaparecen los fondos de blanco
+  puro y las sombras que quedaban escritos en las pantallas.
+
+## [1.12.0] — 2026-11-24
+
+### Añadido
+- Con Lámina encendida, el hub de «Exámenes y pruebas» lleva arriba la cola
+  **«Por corregir»**: los exámenes de la clase a los que les faltan alumnos,
+  con cuántos lleva corregidos cada uno y el botón «Corregir».
+- Con Lámina encendida, cada sesión de Planificación lleva el color y la
+  sigla de su área.
+
+## [1.11.0] — 2026-11-24
+
+### Añadido
+- Con Lámina encendida, «Exámenes y pruebas» entra por un **hub de áreas** en
+  vez de por pestañas: una casilla por área con su sigla, su color y cuántos
+  exámenes tiene, y «Todas las áreas» para volver.
+- Con Lámina encendida, las pestañas no se deslizan ni se cortan: las que no
+  caben pasan enteras a «Más · N» y la elegida queda siempre a la vista.
+- Con Lámina encendida, los desplegables que quedan se ven igual cerrados en
+  todos los sistemas, y el aspa de cerrar un diálogo es un icono de línea.
+
+## [1.10.0] — 2026-11-24
+
+El interruptor, el marco y los iconos (fases 0 y 1 de Lámina) se desplegaron
+ya el mismo día con la etiqueta 1.9.0, antes de que el paso de subir versión
+estuviera en uso; se anotan aquí, que es donde quedaron escritos.
+
+### Añadido
+- Interruptor del aspecto Lámina, **apagado por defecto**: la app se ve igual
+  que antes. Se enciende en un aparato abriendo la app con `?aspecto=lamina`
+  y se apaga con `?aspecto=clasico`. Encendido, los colores, radios, sombras y
+  tipografía pasan a papel, tinta y filete; el interior de cada pantalla se
+  irá haciendo por fases hasta la 2.0.0.
+- Familia de iconos propios, de línea y de un solo color, para sustituir a
+  los emoji. Todavía no se usan en ninguna pantalla.
+- Con Lámina encendida, **marco nuevo**: menú con iconos en tres formas
+  (ancho, plegado con nombre corto y barra inferior con «Más» en el móvil),
+  barra superior con la clase, el área y el trimestre en listas propias, y
+  «Acerca de» con la versión, el idioma, el aspecto, la cuenta e «Instalar».
+- Con Lámina encendida, botones, campos, tarjetas, diálogos, pestañas y
+  títulos en papel, tinta y filete, y los avisos sin fondos pastel.
+- Con Lámina encendida, la tabla del Calificador sobre papel y las **notas en
+  filete o en relleno**, a elegir en «Acerca de» (filete por defecto).
+- Con Lámina encendida, **hub de áreas**: el Calificador entra por una
+  pantalla con todas las áreas de la clase, cada una con su sigla y su color,
+  y «seguir donde lo dejaste». Dentro de un área, una franja de su color bajo
+  la barra y la sigla en el selector. El color y la sigla de cada área se
+  cambian en Mis clases → Áreas.
+
+### Corregido
+- Asistencia en el móvil: el pase de lista quedaba en una columna de 78 px y
+  su contenido se salía de la pantalla. Ahora el historial y el pase de
+  lista van uno debajo del otro.
+
+## [1.9.0] — 2026-11-24
+
+Primera versión numerada con este protocolo. Recoge lo que la app es hoy, tras
+133 PR sin número: hasta aquí los `package.json` decían 0.1.0 y el pie del
+menú, «v1.0» escrito a mano.
+
+### Añadido
+- La versión se lee del `package.json` al compilar y sale en el pie del menú.
+- `npm run version:subir`, este registro y una prueba que falla si la versión
+  no coincide en todos sus sitios o no tiene entrada aquí.
+- `desplegar.sh` etiqueta cada versión publicada y no publica dos commits
+  distintos con el mismo número.
+
+### Lo que ya hacía la app
+- **Local primero**: los datos de aula viven en el aparato; el servidor solo
+  sirve el currículo y la cuenta. Sincronización entre aparatos por QR, por
+  paquete (AirDrop, Quick Share) y copia automática en carpeta.
+- **Calificador** por instrumento y por criterio, con unidades estancas,
+  instrumentos y actividades, rúbricas, diario de evaluación, nota directa y
+  «Todo el curso».
+- **Exámenes y pruebas**: editor, planilla de corrección, test con hoja de
+  respuestas y corrección por cámara, examen en varias unidades, informes de
+  la prueba, del grupo y de un alumno.
+- **Programación** desde el PDF de PROENS, leída en el aparato, y
+  planificación semanal y mensual.
+- **Atención a la diversidad**: adaptación curricular y refuerzo por alumno.
+- **Competencias clave** por descriptor, con el currículo de 15 comunidades
+  empaquetado en la app.
+- **Seguimiento**, análisis de un alumno frente a su grupo, tutorías con actas,
+  asistencia, plano de clase (AulaMap) y equipos.
+- **Informes** en Lámina: boletines, informe individual, acta y competencias.
+- **Castellano o galego** (fase 1: menú, Inicio, puesta en marcha e instalar)
+  y versión descargable para usar sin instalar.
+- Web instalable (PWA) y proyectos nativos de iOS y Android con Capacitor.

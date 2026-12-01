@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, rechazarSiguienteConfirmacion, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -30,7 +30,7 @@ const ctx = await navegador.newContext({ viewport: { width: 1500, height: 1100 }
 const p = await ctx.newPage()
 const erroresConsola = []
 p.on('pageerror', e => erroresConsola.push('PAGEERROR: ' + e.message))
-p.on('dialog', d => d.accept())
+await aceptarConfirmaciones(p)
 const foto = async n => p.screenshot({ path: `${TIROS}/${n}.png`, fullPage: true })
 
 /** Lo que hay en la base de datos, leído desde la página. */
@@ -49,19 +49,37 @@ const bd = () => p.evaluate(async () => {
   // para ver el reparto y, además, un criterio que el examen no nombra.
   const criteriosDe = (u) => cis.filter(c => c.unidad_id === u.id && c.instrumento_id === prueba?.id).map(c => c.criterio_id).sort()
   const ud1 = [...unidades].sort((a, b) => criteriosDe(b).length - criteriosDe(a).length)[0]
+  // Otra unidad del mismo trimestre en la que la prueba escrita también evalúa
+  // algo: para mover el examen y para que cuente en las dos.
+  const otra = unidades.find(u => u.id !== ud1.id && u.trimestre === ud1.trimestre && criteriosDe(u).some(c => criteriosDe(ud1).slice(0, 2).includes(c)))
+    ?? unidades.find(u => u.id !== ud1.id)
+  const notasEn = (u) => alumnos.map(a => Object.fromEntries(cals
+    .filter(c => c.alumno_id === a.id && c.instrumento_id === prueba?.id && c.unidad_id === u?.id)
+    .map(c => [c.criterio_id, { valor: c.valor, anterior: c.valor_anterior ?? null, respuestas: Object.keys(c.niveles_rubrica || {}).length,
+      // La nota del examen entero anotada en la casilla, si sigue valiendo para su valor.
+      examen: c.nota_prueba && c.nota_prueba.valor === c.valor ? c.nota_prueba.nota : null }])))
   return {
     instrumento: prueba?.nombre,
     /** Posición de esa unidad entre las pestañas (la 0 es «Todo el curso»). */
     pestana: unidades.indexOf(ud1) + 1,
     /** Criterios que la prueba escrita evalúa en ella. */
     criterios: criteriosDe(ud1),
-    /** Por alumno: criterio → { valor, nº de respuestas guardadas }. */
-    notas: alumnos.map(a => Object.fromEntries(cals
-      .filter(c => c.alumno_id === a.id && c.instrumento_id === prueba?.id)
-      .map(c => [c.criterio_id, { valor: c.valor, anterior: c.valor_anterior ?? null, respuestas: Object.keys(c.niveles_rubrica || {}).length }]))),
-    examenes: rubricas.filter(r => r.tipo === 'prueba').map(r => ({ titulo: r.titulo, unidad_id: r.unidad_id, def: JSON.parse(r.prueba_json) })),
+    /** Por alumno: criterio → { valor, nº de respuestas guardadas }, en la unidad del examen. */
+    notas: notasEn(ud1),
+    /** Lo mismo en la otra unidad. */
+    notasOtra: notasEn(otra),
+    // Los del banco (instrumento 0) no son exámenes en uso: van aparte.
+    examenes: rubricas.filter(r => r.tipo === 'prueba' && r.instrumento_id !== 0).map(r => ({ id: r.id, titulo: r.titulo, unidad_id: r.unidad_id, def: JSON.parse(r.prueba_json) })),
+    banco: rubricas.filter(r => r.tipo === 'prueba' && r.instrumento_id === 0).map(r => r.titulo),
     rubricas: rubricas.filter(r => r.tipo !== 'prueba').length,
     ud1: ud1.id,
+    ud1Nombre: ud1.nombre,
+    /** Otra unidad del área, para mover el examen y para vincularlo. */
+    otraUnidad: otra?.id ?? null,
+    otraUnidadNombre: otra?.nombre ?? '',
+    otraPestana: unidades.indexOf(otra) + 1,
+    /** Criterios que la prueba escrita evalúa en la otra unidad. */
+    otrosCriterios: criteriosDe(otra),
   }
 })
 
@@ -124,7 +142,7 @@ try {
   await p.getByRole('button', { name: /Importar 7 unidades/ }).click({ timeout: 20000 })
   await p.getByText(/Programación importada/).waitFor({ timeout: 15000 })
   await p.getByRole('button', { name: 'Cerrar' }).click()
-  await p.getByRole('link', { name: 'Alumnado', exact: true }).click()
+  await irAlAlumnado(p)
   await p.waitForTimeout(500)
   await p.getByRole('button', { name: /Importar lista/ }).click()
   await p.getByPlaceholder('Pega aquí la lista de alumnado…').fill('Abad Ríos, Ana\nBello Souto, Bruno')
@@ -140,7 +158,7 @@ try {
 
   const inicio = await bd()
   const [cA, cB, cC] = inicio.criterios
-  await p.locator('.tab-unidad').nth(inicio.pestana).click()
+  await elegirUnidad(p, inicio.pestana)
   await p.waitForTimeout(1200)
   ok(inicio.criterios.length >= 3, 'la prueba escrita evalúa varios criterios en la unidad', inicio.criterios.join(', '))
 
@@ -150,17 +168,27 @@ try {
   await panel.getByRole('button', { name: /Definir examen/ }).click()
   await editor.waitFor({ timeout: 8000 })
   await aparece(editor.getByLabel('Título del examen'))   // el editor carga antes de pintar
-  ok(await editor.getByLabel(/Esta unidad/).isChecked(), 'desde una unidad, el examen nace para esa unidad')
+  ok(await editor.getByLabel('Unidad del examen').inputValue() === String(inicio.ud1), 'desde una unidad, el examen nace para esa unidad')
+  ok(await editor.getByLabel('Instrumento del examen').inputValue() !== '', 'y para el instrumento desde el que se abre')
   await editor.getByRole('button', { name: /Cómo importar/ }).click()
   ok(await editor.getByText(/una tabla con una fila por pregunta/).isVisible(), 'la ayuda explica la forma del fichero')
-  const md = `# Examen de la unidad 1\n\n| Pregunta | Puntos | Criterio |\n|---|---|---|\n`
-    + `| Uno | 2 | ${cA} |\n| Dos | 3 | ${cA} |\n| Tres | 3 | ${cB} |\n| Cuatro | 2 | |\n| Cinco | 1 | CE9.9 |\n`
+  // «Uno» reparte 0,5 por acierto (escalones), «Dos» trae su rúbrica por
+  // pregunta (niveles con texto), el resto nada: la casilla de teclear.
+  const md = `# Examen de la unidad 1\n\n| Pregunta | Puntos | Criterio | Corrección | Nivel 1 | Nivel 2 | Nivel 3 |\n|---|---|---|---|---|---|---|\n`
+    + `| Uno | 2 | ${cA} | 0,5 por cada acierto | | | |\n| Dos | 3 | ${cA} | | 3 pt · Todo bien | 1,5 pt · A medias | 0 pt · Nada |\n`
+    + `| Tres | 3 | ${cB} | | | | |\n| Cuatro | 2 | | | | | |\n| Cinco | 1 | CE9.9 | | | | |\n`
   await editor.locator('input[data-uso="examen"]').setInputFiles({ name: 'examen.md', mimeType: 'text/markdown', buffer: Buffer.from(md) })
   ok(await aparece(editor.getByText(/«Examen de la unidad 1» importado: 5 preguntas, 11 puntos/)), 'importa 5 preguntas y 11 puntos')
   ok(await editor.getByLabel('Tipo de examen').count() === 0 && await editor.getByRole('radio', { name: /Puntos por pregunta/ }).isChecked(), 'tipo: puntos por pregunta')
   ok(await editor.getByRole('radio', { name: /Se reparte por criterios/ }).isChecked(), 'con criterios en el fichero, el reparto es por criterios')
   ok(await aparece(editor.getByText(/CE9\.9 no está asignado/)), 'avisa del criterio que la programación no da a este instrumento')
   await foto('prueba-01-editor')
+  // El aviso ofrece, por criterio, elegir adónde van sus preguntas entre los que el instrumento sí evalúa.
+  const reasignar = editor.locator('[data-reasignar-criterio="CE9.9"] select')
+  ok(await reasignar.locator('option').count() >= 2 + 3 && (await reasignar.locator('option').allTextContents()).some(t => t.startsWith(cA + ' ·')) && await editor.locator('[data-reasignar-criterio="CE9.9"]').textContent().then(t => t.includes('1 pregunta · 1 pt')), 'el aviso lista los criterios del instrumento y cuenta las preguntas', await reasignar.locator('option').allTextContents().then(a => a.join(' | ')))
+  await reasignar.selectOption(cA)
+  ok(await editor.locator('[data-reasignar-criterios]').count() === 0, 'al elegir, el aviso desaparece')
+  ok(await editor.getByLabel('Criterio de la pregunta 5').inputValue() === cA, `y la pregunta 5 pasa a ${cA}`)
   await editor.getByRole('button', { name: 'Eliminar la pregunta 5' }).click()
   ok(await aparece(editor.getByText(/4 preguntas · suman 10 puntos/)), 'al quitar la pregunta, el examen suma 10')
   await editor.getByRole('button', { name: /Guardar examen/ }).click()
@@ -176,12 +204,15 @@ try {
   ok(await examen.locator('[data-pregunta]').count() === 4, 'el panel enseña las 4 preguntas en lugar del 0–10')
   ok(await panel.locator('button.cal-8').count() === 0, 'sin los botones de nota a mano')
   const casilla = n => examen.locator(`[data-pregunta="${n}"] input`)
-  await casilla(1).fill('2')
-  await casilla(1).press('Tab')
+  const niveles = n => examen.locator(`[data-pregunta="${n}"] [data-pregunta-niveles] button`)
+  ok(await niveles(1).count() === 5 && await niveles(3).count() === 0, '«0,5 por cada acierto» da cinco escalones; sin reparto, ninguno', `${await niveles(1).count()} · ${await niveles(3).count()}`)
+  ok(await niveles(2).count() === 3 && await niveles(2).nth(1).textContent() === '1,5A medias', 'la rúbrica de la pregunta sale como botones con su texto', await niveles(2).nth(1).textContent())
+  await examen.locator('[data-pregunta="1"] [data-nivel="2"]').click()
   await aparece(panel.getByText(/^✅ Examen: /))
-  await casilla(2).fill('1,5')
-  await casilla(2).press('Enter')
+  await examen.locator('[data-pregunta="2"]').getByRole('button', { name: /1,5 puntos · A medias/ }).click()
   await p.waitForTimeout(500)
+  ok(await examen.locator('[data-pregunta="2"] [data-nivel="1,5"]').getAttribute('aria-pressed') === 'true', 'el nivel pulsado queda marcado')
+  ok(await casilla(2).inputValue() === '1,5', 'y la casilla enseña sus puntos')
   await examen.locator('[data-pregunta="3"]').getByRole('button', { name: /todos los puntos/ }).click()
   await p.waitForTimeout(500)
   await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /cero puntos/ }).click()
@@ -194,7 +225,16 @@ try {
   ok(d.notas[0][cB]?.valor === 6, `${cB}, la de la suya: 6`, JSON.stringify(d.notas[0][cB]))
   ok(Object.keys(d.notas[0]).length === 2, 'y ningún otro criterio recibe nota', Object.keys(d.notas[0]).join(', '))
   ok(d.notas[0][cA].respuestas === 4 && d.notas[0][cB].respuestas === 4, 'las respuestas quedan guardadas en los dos')
+  ok(d.notas[0][cA].examen === 6.5 && d.notas[0][cB].examen === 6.5, 'y cada casilla anota la nota del examen entero: 6,5',
+    `${d.notas[0][cA].examen} · ${d.notas[0][cB].examen}`)
   ok(Object.keys(d.notas[1]).length === 0, 'el otro alumno no se toca')
+  // El recuadro grande es la nota del EXAMEN (6,5) y la del criterio abierto
+  // va aparte, con su nombre: Luis leyó la de un criterio como la del examen.
+  const recuadro = panel.locator('[data-nota-actual]')
+  ok(await recuadro.getAttribute('data-nota-de') === 'examen' && (await recuadro.textContent()).startsWith('6.5'),
+    'el recuadro del panel enseña la nota del examen, no la del criterio', await recuadro.textContent())
+  ok((await panel.locator('[data-nota-criterio]').textContent()) === `En ${cA} cuenta 5.`,
+    `y dice aparte lo que cuenta en ${cA}`, await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))
   await cerrarPanel()
 
   console.log('\n4. Reabrir desde otro criterio')
@@ -209,16 +249,95 @@ try {
   await abrirCelda(0, cC)
   ok(await aparece(panel.getByText(new RegExp(`no tiene ninguna pregunta de ${cC.replace('.', '\\.')}`))), `${cC} no está en el examen: lo dice`)
   ok(await aparece(examen.getByText(/4 de 4 anotadas/)), 'y aun así enseña el examen ya corregido, no uno en blanco')
+  ok((await panel.locator('[data-nota-actual]').textContent()).startsWith('5') && (await panel.locator('[data-nota-criterio]').textContent()) === `En ${cC} no pone nota.`,
+    'el recuadro da la nota del examen y dice que en ese criterio no pone nota', await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))
   await cerrarPanel()
 
-  console.log('\n5. «Todo el curso» no adivina de qué unidad es el examen')
-  await p.locator('.tab-unidad').first().click()
+  console.log('\n4b. Para su instrumento el examen cuenta con su nota, no con la de cada criterio')
+  {
+    // Ana: el examen vale 5 (2 + 1,5 + 1,5 + 0 de 10); a sus criterios les da
+    // 5 y 3. Para «Proba escrita» —y con ella para el área— cuenta el 5 del
+    // examen, no la media de los criterios (4). Decisión de Luis, 30/11/2026.
+    d = await bd()
+    ok(d.notas[0][cA].valor === 5 && d.notas[0][cB].valor === 3 && d.notas[0][cA].examen === 5 && d.notas[0][cB].examen === 5,
+      'los criterios guardan 5 y 3, y los dos anotan el 5 del examen', JSON.stringify(d.notas[0]))
+    await p.locator('[data-vista="instrumentos"]').click()
+    const columna = p.locator('table.matriz tbody tr').nth(0).locator('[data-celda-instr]').first()
+    await columna.waitFor({ timeout: 6000 })
+    ok((await columna.textContent()).trim().startsWith('5') && await columna.getAttribute('data-con-examen') === '',
+      'la columna del instrumento enseña el 5 del examen, no el 4 de la media de criterios', await columna.textContent())
+    ok(/el examen cuenta con su nota/.test(await columna.getAttribute('title')), 'y lo dice al pasar por encima')
+    await p.locator('[data-vista="criterios"]').click()
+    await p.locator('th.criterio-th').first().waitFor({ timeout: 6000 })
+
+    const r = await p.evaluate(async () => {
+      const q = await import('/src/db/queries.ts')
+      const { db } = await import('/src/db/localDb.ts')
+      const vivo = (x) => !x.deleted_at
+      const ins = (await db.instrumentos.toArray()).filter(vivo).find(i => i.tipo === 'prueba-escrita')
+      const ana = (await db.alumnos.toArray()).filter(vivo).sort((a, b) => a.apellidos.localeCompare(b.apellidos))[0]
+      const suyas = async () => (await db.calificaciones.where('instrumento_id').equals(ins.id).toArray())
+        .filter(c => vivo(c) && c.alumno_id === ana.id && c.valor != null).sort((a, b) => a.criterio_id.localeCompare(b.criterio_id))
+      const delArea = async () => {
+        const n = (await q.getResumenCurso(ins.asignatura_id)).notas.get(ana.id)
+        const i = n.instrumentos.find(x => x.instrumento_id === ins.id)
+        const t = [1, 2, 3].find(k => i.trimestres[k] != null)
+        return { instrumento: i.trimestres[t], conExamen: i.con_examen?.[t] === true, criterios: n.criterios.map(c => c.trimestres[t]).filter(v => v != null) }
+      }
+      const conExamen = await delArea()
+      // Como estaban las correcciones antes de este cambio: sin la nota del examen.
+      const sellos = (await suyas()).map(c => c.updated_at)
+      await db.calificaciones.where('instrumento_id').equals(ins.id).modify(c => { delete c.nota_prueba })
+      const antes = await delArea()
+      // La pasada que se hace al abrir la app y tras sincronizar.
+      const anotadas = await q.anotarNotasDePrueba()
+      const despues = await delArea()
+      const filas = await suyas()
+      const otraVez = await q.anotarNotasDePrueba()
+      // Una nota tocada fuera del examen (un aparato sin actualizar): la del examen deja de valer.
+      await db.calificaciones.update(filas[0].id, { valor: 9 })
+      const tocada = await delArea()
+      const trasTocar = await q.anotarNotasDePrueba()
+      await db.calificaciones.update(filas[0].id, { valor: filas[0].valor })
+      return {
+        conExamen, antes, despues, anotadas, otraVez, tocada, trasTocar,
+        notas: filas.map(c => c.nota_prueba), mismosSellos: filas.every((c, k) => c.updated_at === sellos[k]),
+        valores: filas.map(c => c.valor),
+      }
+    })
+    ok(r.conExamen.instrumento === 5 && r.conExamen.conExamen, 'en la nota del área, «Proba escrita» vale el 5 del examen', JSON.stringify(r.conExamen))
+    ok(r.conExamen.criterios.join() === '5,3', 'y sus criterios siguen con 5 y 3', r.conExamen.criterios.join())
+    ok(r.antes.instrumento === 4 && !r.antes.conExamen, 'una corrección anterior, sin la nota del examen, daba la media de criterios: 4', JSON.stringify(r.antes))
+    ok(r.anotadas === 2 && r.despues.instrumento === 5, 'la pasada se la anota a las dos casillas y vuelve a valer 5', `${r.anotadas} · ${r.despues.instrumento}`)
+    ok(r.valores.join() === '5,3' && r.notas.every(n => n?.nota === 5), 'sin tocar ninguna nota', JSON.stringify(r.notas))
+    ok(r.mismosSellos, 'ni el sello de la fila: no la hace pasar por más reciente de lo que es')
+    ok(r.otraVez === 0, 'repetirla no escribe nada')
+    // 9 a mano en un criterio y el 5 del examen en el otro: (9 + 5) / 2
+    ok(r.tocada.instrumento === 7 && r.trasTocar === 0, 'una nota cambiada sin pasar por el examen cuenta con la suya, y la pasada no la «arregla»',
+      `${r.tocada.instrumento} · ${r.trasTocar}`)
+  }
+
+  console.log('\n5. «Todo el curso» no corrige: explica de dónde sale la nota del examen')
+  await elegirUnidad(p, 0)
   await p.waitForTimeout(1200)
-  await abrirCelda(0, cA)
-  ok(await aparece(panel.getByText(/están definidos por unidad/)), 'avisa de que hay que entrar en la unidad')
-  ok(await examen.count() === 0, 'y deja la nota a mano')
-  await cerrarPanel()
-  await p.locator('.tab-unidad').nth(inicio.pestana).click()
+  {
+    // La casilla de Ana en el criterio del examen: en el resumen del curso no
+    // abre el panel (no hay unidad en la que anotar) sino la ficha de la nota.
+    // El resumen arranca plegado por competencia y cada criterio lleva
+    // 1T · 2T · 3T · Final: se despliega todo y se pulsa la final de Ana.
+    const plegarTodas = p.locator('[data-plegar-todas]')
+    if (/Desplegar/.test(await plegarTodas.textContent())) await plegarTodas.click()
+    await p.locator('table.matriz tbody tr').nth(0).locator(`[data-celda-resumen][data-criterio="${cA}"][data-trimestre="final"]`).click()
+    const ficha = p.locator('[data-explicacion-nota]')
+    ok(await aparece(ficha), 'pulsar la casilla abre «de dónde sale esta nota»')
+    ok(await panel.count() === 0 && await examen.count() === 0, 'y no el panel de corregir')
+    ok(await aparece(ficha.locator('[data-explicacion-fila]').first()), 'la ficha dice con qué instrumento y en qué unidad se puso la nota')
+    const textoFicha = await ficha.textContent()
+    ok(/anotada en/.test(textoFicha), 'nombrando la unidad', textoFicha.match(/anotada en [^·]*/)?.[0])
+    await p.keyboard.press('Escape')
+    await ficha.waitFor({ state: 'hidden', timeout: 5000 })
+  }
+  await elegirUnidad(p, inicio.pestana)
   await p.waitForTimeout(1200)
 
   console.log('\n6. Cambiar a test con penalización y nota única')
@@ -263,7 +382,10 @@ try {
   await panel.getByRole('button', { name: '📝 Examen' }).click()
   await editor.waitFor({ timeout: 8000 })
   await aparece(editor.getByLabel('Título del examen'))
-  await editor.getByRole('radio', { name: /Se reparte por criterios/ }).check()
+  await editor.getByRole('radio', { name: /Es una sola/ }).check()
+  ok(await editor.locator('[data-aviso-reparto]').isVisible(), 'con varios criterios y nota única, el editor avisa de qué pasa con las competencias')
+  await editor.locator('[data-aviso-reparto-activar]').click()
+  ok(await editor.getByRole('radio', { name: /Se reparte por criterios/ }).isChecked() && await editor.locator('[data-aviso-reparto]').count() === 0, 'y su botón pasa a repartir por criterios')
   await editor.getByRole('button', { name: /Guardar examen/ }).click()
   ok(await aparece(editor.getByText(/Notas recalculadas para 2 alumnos/)), 'recalcula a los dos alumnos')
   await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
@@ -297,7 +419,341 @@ try {
   d = await bd()
   ok(d.notas[1][cA]?.valor === 6.43 && d.notas[1][cA]?.anterior == null, 'descartar quita la anterior y deja la que cuenta', JSON.stringify(d.notas[1][cA]))
 
+  console.log('\n7a. El informe de la prueba: qué falla la clase')
+  {
+    await cerrarPanel()
+    await p.locator('[data-vista="instrumentos"]').click()
+    await p.waitForTimeout(800)
+    const toggle = p.locator('[data-cabeceras-toggle]')
+    if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+    await p.locator('[data-informe-abrir]').first().click()
+    const informe = p.locator('[data-informe-prueba]')
+    ok(await aparece(informe), 'la cabecera abre el informe')
+    ok(await aparece(informe.locator('[data-informe-resumen]').getByText(/2 alumnos corregidos/)), 'con los dos alumnos corregidos')
+    ok(await informe.locator('[data-informe-lectura] li').count() >= 1, 'y una lectura con frases')
+    ok(await informe.locator('svg').count() === 1, 'y el gráfico radial, sin librerías')
+    const [fichero] = await Promise.all([p.waitForEvent('download'), informe.locator('[data-informe-guardar]').click()])
+    ok(fichero.suggestedFilename() === 'informe-examen-de-la-unidad-1.html', 'se guarda como .html', fichero.suggestedFilename())
+    await foto('prueba-05-informe')
+
+    // El mismo informe, de un alumno: su nota, sus etiquetas y lo que falló.
+    await informe.locator('[data-informe-de="alumno"]').click()
+    const individual = informe.locator('[data-informe-individual]')
+    ok(await aparece(individual), '«Un alumno» enseña el informe individual')
+    ok(await informe.locator('[data-informe-alumno] option').count() === 2, 'con los dos alumnos corregidos para elegir')
+    ok(/Nota\s*\d/.test(await individual.locator('[data-informe-alumno-nota]').textContent()), 'su nota', await individual.locator('[data-informe-alumno-nota]').textContent())
+    ok(await individual.locator('[data-informe-ejes] [data-eje]').count() >= 1, 'su acierto por etiqueta o criterio frente a la clase')
+    ok(await informe.locator('[data-informe-comparar]').count() === 1, 'y con quién se compara: la clase o media parecida')
+    ok(await aparece(informe.locator('[data-informe-pocos]')), 'con dos exámenes avisa de que el documento va sin cifras de la clase')
+    const [suyo] = await Promise.all([p.waitForEvent('download'), informe.locator('[data-informe-guardar]').click()])
+    ok(/^informe-examen-de-la-unidad-1-.+\.html$/.test(suyo.suggestedFilename()), 'el documento del alumno lleva su nombre en el fichero', suyo.suggestedFilename())
+    {
+      // Por defecto, la hoja de una página con el nivel de cada pregunta; «Completo», el de cuatro secciones.
+      const html = (await import('node:fs')).readFileSync(await suyo.path(), 'utf8')
+      ok(html.includes('data-informe-una-pagina') && html.includes('Nivel alcanzado') && (html.match(/class="hoja/g) ?? []).length === 1, 'sale en una página, con el nivel alcanzado en cada pregunta')
+      await informe.locator('[data-informe-formato]').selectOption('completo')
+      const [completo] = await Promise.all([p.waitForEvent('download'), informe.locator('[data-informe-guardar]').click()])
+      ok(!(await import('node:fs')).readFileSync(await completo.path(), 'utf8').includes('data-informe-una-pagina'), '«Completo» guarda el informe de siempre')
+      await informe.locator('[data-informe-formato]').selectOption('una')
+      ok(await informe.locator('[data-informe-imprimir-clase]').count() === 1, 'y se ofrecen los de toda la clase, una hoja por alumno')
+    }
+    await foto('prueba-05b-informe-alumno')
+    await informe.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await informe.waitFor({ state: 'detached', timeout: 5000 })
+  }
+
+  console.log('\n7b. Mover el examen a otra unidad desde la cabecera de la columna')
+  {
+    const toggle = p.locator('[data-cabeceras-toggle]')
+    if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+    await p.locator('[data-editar-examen]').first().click()
+    await editor.waitFor({ timeout: 8000 })
+    await aparece(editor.getByLabel('Título del examen'))
+    ok(await aparece(editor.locator('input[value="Examen de la unidad 1"]')), 'la cabecera abre el editor del examen, sin pasar por una casilla')
+    ok(inicio.otraUnidad != null, 'hay otra unidad a la que moverlo', inicio.otraUnidadNombre)
+    await editor.getByLabel('Unidad del examen').selectOption(String(inicio.otraUnidad))
+    ok(await aparece(editor.getByText(/el examen se mueve ahí/)), 'avisa de que al guardar se mueve')
+    const antes = (await bd()).notas
+    await editor.getByRole('button', { name: /Guardar examen/ }).click()
+    // Está corregido en origen: pregunta (se acepta) y dice que las notas se quedan.
+    const mensaje = editor.locator('[data-mensaje]')
+    /** Espera a que el mensaje del editor diga algo concreto (el anterior sigue en pantalla hasta entonces). */
+    const mensajeDice = async (re) => {
+      for (let i = 0; i < 40; i++) { if (re.test(await mensaje.textContent().catch(() => ''))) return true; await p.waitForTimeout(250) }
+      return false
+    }
+    ok(await mensajeDice(new RegExp(`Movido a .*${inicio.otraUnidadNombre}.*las notas ya puestas se quedan donde estaban`)), 'al guardar lo dice')
+    d = await bd()
+    ok(d.examenes.length === 1 && d.examenes[0].unidad_id === inicio.otraUnidad, 'el examen pasa a la otra unidad, sin duplicarse', JSON.stringify(d.examenes.map(e => [e.titulo, e.unidad_id])))
+    ok(JSON.stringify(d.notas) === JSON.stringify(antes), 'y ninguna nota se mueve ni se pierde')
+    // Y vuelve: el resto de la suite lo espera en su unidad.
+    await editor.getByLabel('Unidad del examen').selectOption(String(inicio.ud1))
+    await editor.getByRole('button', { name: /Guardar examen/ }).click()
+    // El mensaje del primer movimiento sigue en pantalla: se espera al que nombra la unidad de vuelta.
+    ok(await mensajeDice(new RegExp(`Movido a .*${inicio.ud1Nombre}`)), 'se puede volver a mover')
+    d = await bd()
+    ok(d.examenes.length === 1 && d.examenes[0].unidad_id === inicio.ud1, 'de vuelta en su unidad', JSON.stringify([inicio.ud1, inicio.ud1Nombre, d.examenes.map(e => [e.titulo, e.unidad_id])]))
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await p.locator('[data-vista="criterios"]').click()
+    await p.waitForTimeout(800)
+    await abrirCelda(1, cA)
+  }
+
+  console.log('\n7c. El mismo examen cuenta también en otra unidad')
+  {
+    // Ana, desde la unidad del examen: se vincula la otra unidad en el editor.
+    await cerrarPanel()
+    await abrirCelda(0, cA)
+    await panel.getByRole('button', { name: '📝 Examen' }).click()
+    await editor.waitFor({ timeout: 8000 })
+    await aparece(editor.getByLabel('Título del examen'))
+    const vinculo = editor.locator(`[data-unidades-vinculadas] input[data-unidad-id="${inicio.otraUnidad}"]`)
+    ok(await aparece(vinculo), 'el editor ofrece «También cuenta en» con las demás unidades')
+    // Con reparto por criterios, en la otra unidad reciben nota los criterios
+    // que alguna pregunta nombra Y que la prueba evalúa allí.
+    const esperados = inicio.otrosCriterios.filter(c => [cA, cB].includes(c))
+    ok(esperados.length >= 1, 'la prueba escrita evalúa en la otra unidad algún criterio del examen', `${inicio.otraUnidadNombre}: ${inicio.otrosCriterios.join(', ')}`)
+    await vinculo.check()
+    ok(await aparece(editor.getByText(/la nota se pone también en esas unidades/)), 'y explica lo que pasará al corregir')
+    ok(await editor.locator('[data-pregunta-unidad]').count() === 4, 'con otra unidad vinculada, cada pregunta puede decir de cuál es')
+    await editor.getByRole('button', { name: /Guardar examen/ }).click()
+    await aparece(editor.getByText(/Notas recalculadas|Examen guardado/))
+    d = await bd()
+    ok(d.examenes.length === 1 && JSON.stringify(d.examenes[0].def.unidades_vinculadas) === JSON.stringify([inicio.otraUnidad]),
+      'el vínculo se guarda dentro del examen, sin crear otro', JSON.stringify(d.examenes.map(e => [e.unidad_id, e.def.unidades_vinculadas])))
+    ok(Object.keys(d.notasOtra[0]).length === 0, 'vincular no pone notas por sí solo: las pone corregir')
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await examen.waitFor({ timeout: 6000 })
+    // Corregir una pregunta de Ana: la nota va a las dos unidades.
+    await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /fallo/ }).click()
+    ok(await aparece(panel.getByText(new RegExp(`también en ${inicio.otraUnidadNombre}`))), 'al corregir dice que la nota va también a la otra unidad')
+    await p.waitForTimeout(500)
+    d = await bd()
+    ok(Object.keys(d.notasOtra[0]).sort().join(',') === esperados.join(','),
+      'Ana recibe nota en la otra unidad, en los criterios del examen que la prueba evalúa allí', JSON.stringify(d.notasOtra[0]))
+    ok(Object.values(d.notasOtra[0]).every(n => n.respuestas === 4), 'con las mismas respuestas guardadas')
+    ok(d.notas[0][cA] != null && Object.keys(d.notasOtra[1]).length === 0, 'la de la unidad del examen sigue, y Bruno no se toca')
+    await foto('prueba-06-vinculado')
+    await cerrarPanel()
+    // Desde la otra unidad: la columna sabe que el examen es de la primera y abre corregido.
+    await elegirUnidad(p, inicio.otraPestana)
+    await p.waitForTimeout(1200)
+    await p.locator('[data-vista="instrumentos"]').click()
+    await p.waitForTimeout(800)
+    const th = p.locator('[data-instr-th][data-con-examen]').filter({ hasText: /Proba escrita/ }).first()
+    ok(await aparece(th) && new RegExp(`examen de «${inicio.ud1Nombre}»`).test(await th.textContent()), 'en la otra unidad la columna dice de qué unidad es el examen', (await th.textContent().catch(() => '')).slice(0, 120))
+    await p.locator('[data-vista="criterios"]').click()
+    await p.waitForTimeout(800)
+    await abrirCelda(0, esperados[0])
+    ok(await aparece(examen.getByText(/4 de 4 anotadas/)), 'y desde allí el examen de Ana sale corregido')
+    await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /en blanco/ }).click()
+    await p.waitForTimeout(600)
+    d = await bd()
+    // cA de Ana: aciertos en 1 y 2 (2 + 3) y la común en blanco, de 7 → 7,14
+    ok(d.notas[0][cA]?.valor === 7.14 && Object.values(d.notasOtra[0]).every(n => n.respuestas === 4),
+      `corregir desde la otra unidad cambia también la nota en la del examen (${cA} de Ana pasa a 7,14)`, JSON.stringify(d.notas[0][cA]))
+    await cerrarPanel()
+    await elegirUnidad(p, inicio.pestana)
+    await p.waitForTimeout(1200)
+    await abrirCelda(1, cA)
+  }
+
+  console.log('\n7d. Cada unidad recibe la nota de sus preguntas')
+  {
+    // Las preguntas 1, 2 y 3 son de la unidad del examen; la 4, de la otra.
+    await cerrarPanel()
+    await abrirCelda(0, cA)
+    await panel.getByRole('button', { name: '📝 Examen' }).click()
+    await editor.waitFor({ timeout: 8000 })
+    await aparece(editor.getByLabel('Título del examen'))
+    for (const n of [1, 2, 3]) await editor.getByLabel(`Unidad de la pregunta ${n}`).selectOption(String(inicio.ud1))
+    await editor.getByLabel('Unidad de la pregunta 4').selectOption(String(inicio.otraUnidad))
+    ok(await editor.locator('[data-unidad-sin-preguntas]').count() === 0, 'las dos unidades tienen alguna pregunta: sin aviso')
+    // Está corregido para Ana: pregunta si recalcular (se acepta).
+    await editor.getByRole('button', { name: /Guardar examen/ }).click()
+    await aparece(editor.getByText(/Notas recalculadas/))
+    d = await bd()
+    ok(JSON.stringify(d.examenes[0].def.preguntas.map(q => q.unidad_id ?? null)) === JSON.stringify([inicio.ud1, inicio.ud1, inicio.ud1, inicio.otraUnidad]),
+      'la unidad de cada pregunta se guarda dentro del examen', JSON.stringify(d.examenes[0].def.preguntas.map(q => q.unidad_id ?? null)))
+    // Ana: aciertos en 1 y 2 y la 4 en blanco. En la unidad del examen la 4 ya
+    // no cuenta (5 de 5 → 10); en la otra solo cuenta la 4, en blanco → 0.
+    ok(d.notas[0][cA]?.valor === 10, `al recalcular, en la unidad del examen ${cA} sale solo de sus preguntas (10)`, JSON.stringify(d.notas[0][cA]))
+    ok(Object.values(d.notasOtra[0]).length >= 1 && Object.values(d.notasOtra[0]).every(n => n.valor === 0 && n.respuestas === 4),
+      'y en la otra unidad, solo de la suya (en blanco: 0), con las respuestas enteras', JSON.stringify(d.notasOtra[0]))
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await examen.waitFor({ timeout: 6000 })
+    ok(await examen.locator('[data-pregunta="4"] [data-pregunta-otra-unidad]').count() === 1 && await examen.locator('[data-pregunta-otra-unidad]').count() === 1,
+      'el corrector marca la pregunta que es de otra unidad')
+    // Suspende la unidad del examen (fallos en 1 y 2) y aprueba la otra (acierto en la 4).
+    await examen.locator('[data-pregunta="1"]').getByRole('button', { name: /fallo/ }).click()
+    await p.waitForTimeout(400)
+    await examen.locator('[data-pregunta="2"]').getByRole('button', { name: /fallo/ }).click()
+    await p.waitForTimeout(400)
+    await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /acierto/ }).click()
+    ok(await aparece(panel.getByText(new RegExp(`también en ${inicio.otraUnidadNombre} \\(10\\)`))), 'el aviso dice la nota de la otra unidad cuando es distinta')
+    await p.waitForTimeout(500)
+    d = await bd()
+    ok(d.notas[0][cA]?.valor != null && d.notas[0][cA].valor < 5, `Ana suspende ${cA} en la unidad del examen`, JSON.stringify(d.notas[0][cA]))
+    ok(Object.values(d.notasOtra[0]).every(n => n.valor === 10), 'y aprueba en la otra con un 10: un mismo examen, dos notas', JSON.stringify(d.notasOtra[0]))
+    ok(Object.keys(d.notasOtra[1]).length === 0, 'Bruno, sin corregir, no se toca')
+    await foto('prueba-06b-por-unidad')
+    await cerrarPanel()
+    await abrirCelda(1, cA)
+  }
+
+  console.log('\n7e. Una unidad con examen propio no recibe el de otra que la vincula')
+  {
+    // El caso de Luis: la UD1 tiene su examen corregido, y el de la UD2
+    // «también cuenta en» la UD1. Corregir el de la UD2 no puede tocar la UD1.
+    // Aquí la «otra» unidad estrena examen propio y se corrige a Bruno con
+    // él; después se le corrige el examen de la primera, que la vincula.
+    const r = await p.evaluate(async ({ ud1, otra, criterios, otrosCriterios }) => {
+      const q = await import('/src/db/queries.ts')
+      const { db } = await import('/src/db/localDb.ts')
+      const vivo = (x) => !x.deleted_at
+      const ins = (await db.instrumentos.toArray()).filter(vivo).find(i => i.tipo === 'prueba-escrita')
+      const alumnos = (await db.alumnos.toArray()).filter(vivo).sort((a, b) => a.apellidos.localeCompare(b.apellidos))
+      const bruno = alumnos[1]
+      const deBruno = async (u) => (await db.calificaciones.where('instrumento_id').equals(ins.id).toArray())
+        .filter(c => vivo(c) && c.alumno_id === bruno.id && c.unidad_id === u)
+        .sort((a, b) => a.criterio_id.localeCompare(b.criterio_id))
+      const enUd1 = await deBruno(ud1)
+      const base = enUd1.find(c => Object.keys(c.niveles_rubrica || {}).length)
+      if (!base) return { error: 'Bruno no tiene el examen corregido en la primera unidad' }
+      const area = { asignatura: base.asignatura, curso: base.curso, etapa: base.etapa, comunidad: base.comunidad }
+      const vinculado = await q.getPrueba(ins.id, ud1)
+      // Examen propio de la otra unidad: una sola pregunta, sin vínculos.
+      const propio = { ...vinculado.def, titulo: 'Examen propio de la otra unidad', unidades_vinculadas: [],
+        preguntas: [{ ...vinculado.def.preguntas[0], unidad_id: undefined, criterio: undefined, criterios: undefined }] }
+      const propioId = await q.guardarPrueba(ins.id, otra, propio)
+      const defPropio = (await q.getPrueba(ins.id, otra)).def
+      await q.guardarExamenDeAlumno({
+        alumno_id: bruno.id, instrumento_id: ins.id, trimestre: base.trimestre, unidad_id: otra,
+        def: defPropio, respuestas: { [defPropio.preguntas[0].id]: defPropio.preguntas[0].puntos ?? 1 }, destinos: otrosCriterios, area,
+      })
+      const foto = async () => JSON.stringify((await deBruno(otra)).map(c => [c.criterio_id, c.valor, c.niveles_rubrica]))
+      const antes = await foto()
+      // Ahora el examen de la primera unidad, con lo que Bruno ya tenía.
+      const res = await q.guardarExamenDeAlumno({
+        alumno_id: bruno.id, instrumento_id: ins.id, trimestre: base.trimestre, unidad_id: ud1,
+        def: vinculado.def, respuestas: base.niveles_rubrica, destinos: criterios, area,
+      })
+      const despues = await foto()
+      // Se retira el examen propio: el resto de la suite espera uno solo.
+      await db.rubricas.update(propioId, { deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      return { antes, despues, tambien: res.tambien.map(t => t.unidad_id), vinculadas: vinculado.def.unidades_vinculadas ?? [] }
+    }, { ud1: inicio.ud1, otra: inicio.otraUnidad, criterios: inicio.criterios, otrosCriterios: inicio.otrosCriterios })
+    ok(!r.error, 'el caso se puede montar', r.error ?? '')
+    ok(r.vinculadas?.includes(inicio.otraUnidad), 'el examen de la primera unidad sigue vinculando la otra')
+    ok(r.antes !== '[]', 'Bruno tiene su examen propio corregido en la otra unidad', r.antes)
+    ok(r.antes === r.despues, 'corregir el examen que la vincula no toca ni su nota ni sus respuestas', `${r.antes} → ${r.despues}`)
+    ok(r.tambien?.length === 0, 'y no dice haber puesto nota allí', JSON.stringify(r.tambien))
+  }
+
+  console.log('\n7f. Cargar otro examen encima de uno corregido pregunta, y el anterior va al banco')
+  {
+    // Lo que le pasó a Luis: con el examen de la unidad ya corregido, cargó
+    // encima el fichero de otro y al guardar el primero desapareció sin aviso.
+    await p.evaluate(() => { window.__vistas = []; window.__confirmacionVista = t => { window.__vistas.push(t) } })
+    const antes = await bd()
+    const tituloAnterior = antes.examenes[0].titulo
+    const otroMd = `# Problemas de la unidad\n\n| Pregunta | Puntos |\n|---|---|\n| Problema uno | 5 |\n| Problema dos | 5 |\n`
+    const fichero = { name: 'problemas.md', mimeType: 'text/markdown', buffer: Buffer.from(otroMd) }
+    await panel.getByRole('button', { name: '📝 Examen' }).click()
+    await editor.waitFor({ timeout: 8000 })
+    await aparece(editor.getByLabel('Título del examen'))
+    // Primero se dice que no: nada cambia.
+    await rechazarSiguienteConfirmacion(p)
+    await editor.locator('input[data-uso="examen"]').setInputFiles(fichero)
+    await p.waitForTimeout(600)
+    const pregunta = (await p.evaluate(() => window.__vistas)).join('\n')
+    ok(/ya está guardado aquí y corregido para 2 alumnos/.test(pregunta), 'al cargar otro encima, pregunta y dice cuántos hay corregidos', pregunta.slice(0, 140))
+    ok(/SEGUNDO examen/.test(pregunta) && /otra actividad/.test(pregunta), 'y explica cómo tener un segundo examen en la unidad')
+    ok(await editor.getByText(/«Problemas de la unidad» importado/).count() === 0 && await editor.getByLabel('Título del examen').inputValue() === tituloAnterior,
+      'si se dice que no, el examen de pantalla sigue siendo el de antes')
+    // Ahora que sí, pero las notas se dejan como están (es OTRO examen).
+    await editor.locator('input[data-uso="examen"]').setInputFiles(fichero)
+    ok(await aparece(editor.getByText(/«Problemas de la unidad» importado: 2 preguntas/)), 'al aceptar, se carga el nuevo')
+    await rechazarSiguienteConfirmacion(p)
+    await editor.getByRole('button', { name: /Guardar examen/ }).click()
+    ok(await aparece(editor.getByText(/queda en tu banco de exámenes/)), 'al guardar dice que el anterior queda en el banco')
+    ok(await aparece(editor.getByText(/Las notas ya puestas se quedan como estaban/)), 'y las notas no se recalculan con un examen que no es el suyo')
+    const vistas = (await p.evaluate(() => window.__vistas)).join('\n')
+    ok(/¿Lo que vas a guardar es ese mismo examen, con cambios\?/.test(vistas), 'pregunta si es el mismo examen o es otro antes de guardar')
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    d = await bd()
+    ok(d.examenes.length === 1 && d.examenes[0].titulo === 'Problemas de la unidad' && d.examenes[0].id !== antes.examenes[0].id,
+      'en la unidad queda el examen nuevo, con ficha propia', JSON.stringify(d.examenes.map(e => e.titulo)))
+    ok(d.banco.includes(tituloAnterior), 'y el anterior está en el banco de exámenes', JSON.stringify(d.banco))
+    ok(JSON.stringify(d.notas) === JSON.stringify(antes.notas), 'ninguna nota ha cambiado')
+
+    // Las correcciones del examen anterior ya no son del nuevo: llevan anotado el suyo.
+    const s = await p.evaluate(async ({ ud1, criterios, viejoId }) => {
+      const q = await import('/src/db/queries.ts')
+      const { db } = await import('/src/db/localDb.ts')
+      const vivo = (x) => !x.deleted_at
+      const ins = (await db.instrumentos.toArray()).filter(vivo).find(i => i.tipo === 'prueba-escrita')
+      const alumnos = (await db.alumnos.toArray()).filter(vivo).sort((a, b) => a.apellidos.localeCompare(b.apellidos))
+      const ana = alumnos[0]
+      const nuevo = await q.getPrueba(ins.id, ud1)
+      const deAna = async () => (await db.calificaciones.where('instrumento_id').equals(ins.id).toArray())
+        .filter(c => vivo(c) && c.alumno_id === ana.id && c.unidad_id === ud1 && Object.keys(c.niveles_rubrica || {}).length)
+      const antes = await deAna()
+      const corregidosAntes = await q.contarCorregidosDeExamen(ins.id, ud1, nuevo.def)
+      const respuestasAntes = await q.getRespuestasDeExamen(ana.id, ins.id, antes[0].trimestre, ud1, criterios, nuevo.id)
+      // Ahora se corrige a Ana con el examen nuevo.
+      const area = { asignatura: antes[0].asignatura, curso: antes[0].curso, etapa: antes[0].etapa, comunidad: antes[0].comunidad }
+      await q.guardarExamenDeAlumno({
+        alumno_id: ana.id, instrumento_id: ins.id, trimestre: antes[0].trimestre, unidad_id: ud1,
+        def: nuevo.def, respuestas: Object.fromEntries(nuevo.def.preguntas.map(x => [x.id, x.max])), destinos: criterios, area,
+      })
+      const despues = await deAna()
+      return {
+        selladas: antes.every(c => c.prueba_id === viejoId), corregidosAntes, respuestasAntes: Object.keys(respuestasAntes).length,
+        corregidosDespues: await q.contarCorregidosDeExamen(ins.id, ud1, nuevo.def),
+        despues: despues.map(c => ({ prueba_id: c.prueba_id, valor: c.valor, anterior: c.valor_anterior ?? null, motivo: c.anterior_motivo ?? null })),
+        nuevoId: nuevo.id, notaAntes: antes.map(c => c.valor),
+      }
+    }, { ud1: inicio.ud1, criterios: inicio.criterios, viejoId: antes.examenes[0].id })
+    ok(s.selladas, 'lo corregido con el examen anterior queda anotado como suyo')
+    ok(s.corregidosAntes === 0 && s.respuestasAntes === 0, 'el examen nuevo empieza sin nadie corregido y con las preguntas en blanco', JSON.stringify([s.corregidosAntes, s.respuestasAntes]))
+    ok(s.corregidosDespues === 1 && s.despues.length > 0 && s.despues.every(c => c.prueba_id === s.nuevoId && c.valor === 10), 'al corregir a Ana con él, su corrección lleva el examen nuevo', JSON.stringify(s.despues))
+    ok(s.despues.some(c => c.anterior != null && /examen que había antes/.test(c.motivo ?? '')) || s.notaAntes.every(v => v === 10),
+      'y la nota que tenía del examen anterior queda como fantasma', JSON.stringify(s.despues))
+  }
+
+  console.log('\n7g. Guardar un examen no revive el que se retiró de ese sitio')
+  {
+    const r = await p.evaluate(async ({ otra }) => {
+      const q = await import('/src/db/queries.ts')
+      const { db } = await import('/src/db/localDb.ts')
+      const ins = (await db.instrumentos.toArray()).filter(x => !x.deleted_at).find(i => i.tipo === 'prueba-escrita')
+      const def = (titulo) => ({ titulo, tipo: 'puntos', reparto: 'unica', preguntas: [{ id: 'p1', enunciado: 'Una', max: 10, criterio_id: null }] })
+      // X ocupa la otra unidad; Y nace como general y se mueve encima: X se retira.
+      const idX = await q.guardarPrueba(ins.id, otra, def('Examen X'))
+      const idY = await q.guardarPrueba(ins.id, null, def('Examen Y'))
+      await q.guardarPrueba(ins.id, otra, def('Examen Y'), { mover: idY })
+      // Un guardado normal del que quedó: antes revivía X y dejaba dos vivos.
+      const guardado = await q.guardarPrueba(ins.id, otra, def('Examen Y retocado'))
+      const vivos = (await db.rubricas.where('instrumento_id').equals(ins.id).toArray())
+        .filter(x => !x.deleted_at && x.tipo === 'prueba' && x.unidad_id === otra)
+      const enBanco = (await db.rubricas.where('instrumento_id').equals(0).toArray()).filter(x => !x.deleted_at).map(x => x.titulo)
+      // Se retira: el resto de la suite espera un solo examen.
+      for (const v of vivos) await db.rubricas.update(v.id, { deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      // Sin ninguno vivo en la plaza, uno nuevo estrena ficha: no revive una retirada.
+      const estrenado = await q.guardarPrueba(ins.id, otra, def('Examen Z'))
+      await q.eliminarPrueba(estrenado)
+      return { idX, idY, guardado, vivos: vivos.map(v => [v.id, v.titulo]), enBanco, reusa: [idX, idY].includes(estrenado) }
+    }, { otra: inicio.otraUnidad })
+    ok(r.reusa === false, 'y con la plaza vacía, un examen nuevo estrena ficha en vez de revivir una retirada')
+    ok(r.vivos.length === 1 && r.vivos[0][0] === r.idY && r.guardado === r.idY, 'queda un solo examen vivo, el que estaba', JSON.stringify(r.vivos))
+    ok(r.enBanco.includes('Examen X'), 'y el que se retiró al mover otro encima está en el banco', JSON.stringify(r.enBanco))
+  }
+
   console.log('\n8. Quitar el examen conserva las notas')
+  // La nota de Bruno antes de quitar el examen (el paso 7d la recalculó con
+  // las preguntas de su unidad): es la que tiene que seguir.
+  const notaDeBruno = (await bd()).notas[1][cA]?.valor
   await panel.getByRole('button', { name: '📝 Examen' }).click()
   await editor.waitFor({ timeout: 8000 })
   await editor.getByRole('button', { name: 'Eliminar examen' }).click()
@@ -305,7 +761,7 @@ try {
   await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
   ok(await aparece(panel.locator('button.cal-8')), 'el panel vuelve a la nota a mano')
   d = await bd()
-  ok(d.examenes.length === 0 && d.notas[1][cA]?.valor === 6.43, 'sin examen, y la nota sigue ahí')
+  ok(d.examenes.length === 0 && notaDeBruno != null && d.notas[1][cA]?.valor === notaDeBruno, 'sin examen, y la nota sigue ahí', `${notaDeBruno} → ${d.notas[1][cA]?.valor}`)
 
   ok(erroresConsola.length === 0, 'sin errores de página', erroresConsola.join(' | '))
 } catch (e) {

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { api } from '@/api'
 import { useAppStore } from '@/store/useAppStore'
 import { parsearProens, type ProgramacionProens } from '@/programacion/proens'
+import { textoDePdf } from '@/programacion/pdfNavegador'
 import {
   aplicarProgramacionImportada, getFamilias, getHijos, criteriosDeFamiliaPorUnidad,
   type ResultadoImportacion, type CriteriosDeFamiliaPorUnidad,
@@ -10,6 +11,7 @@ import type { Instrumento } from '@/db/localDb'
 import { TIPOS_INSTRUMENTO, getInstrConfig } from '@/ia/instrumentosConfig'
 import AsistenteFamilia from './AsistenteFamilia'
 
+import { confirmar } from '@/utils/confirmar'
 /**
  * Importar la programación didáctica oficial (PROENS) en un área.
  *
@@ -93,36 +95,61 @@ export default function ImportarProens({
 
   // ── Paso 1: leer el fichero ────────────────────────────────────────────
 
+  /**
+   * Reserva: el servidor pasa el PDF por `pdftotext` y lo borra. Solo se usa
+   * si la lectura en el aparato no ha dado ninguna unidad, y nunca sin que el
+   * docente lo acepte, porque es la única vez que el PDF sale del dispositivo.
+   */
+  const textoDelServidor = async (f: File): Promise<string> => {
+    // El PDF va en base64 dentro de un JSON. Mandar el File tal cual
+    // como cuerpo fallaba en Safari y en el iPad con «Load failed» antes
+    // de salir del dispositivo; un JSON es el mismo camino que usa el
+    // resto del API y funciona en la web y en la app nativa.
+    const pdf = await aBase64(f)
+    let r: Response
+    try {
+      r = await fetch(api('/api/programacion/texto'), {
+        method: 'POST',
+        headers: { ...headers(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pdf }),
+      })
+    } catch {
+      throw new Error('No se ha podido enviar el PDF al servidor. Comprueba la conexión y vuelve a intentarlo.')
+    }
+    const datos = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(datos.error || `El servidor ha respondido ${r.status}`)
+    return datos.texto
+  }
+
   const leerFichero = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
     e.target.value = ''
     if (!f) return
     setLeyendo(true); setError(''); setProg(null)
     try {
-      let texto: string
+      let p: ProgramacionProens
       if (/\.txt$/i.test(f.name)) {
-        texto = await f.text()
+        p = parsearProens(await f.text())
       } else {
-        // El PDF va en base64 dentro de un JSON. Mandar el File tal cual
-        // como cuerpo fallaba en Safari y en el iPad con «Load failed» antes
-        // de salir del dispositivo; un JSON es el mismo camino que usa el
-        // resto del API y funciona en la web y en la app nativa.
-        const pdf = await aBase64(f)
-        let r: Response
+        // Primero en el aparato: el PDF no sale de aquí.
+        let motivo = ''
         try {
-          r = await fetch(api('/api/programacion/texto'), {
-            method: 'POST',
-            headers: { ...headers(), 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pdf }),
-          })
-        } catch {
-          throw new Error('No se ha podido enviar el PDF al servidor. Comprueba la conexión y vuelve a intentarlo.')
+          p = parsearProens(await textoDePdf(await f.arrayBuffer()))
+          if (p.unidades.length === 0) motivo = p.avisos[0] || 'no se ha encontrado ninguna unidad'
+        } catch (err: any) {
+          p = parsearProens('')
+          motivo = err?.message || 'el PDF no se ha podido abrir'
         }
-        const datos = await r.json().catch(() => ({}))
-        if (!r.ok) throw new Error(datos.error || `El servidor ha respondido ${r.status}`)
-        texto = datos.texto
+        if (motivo) {
+          const enviar = await confirmar(
+            `No se ha podido leer la programación en este aparato (${motivo}).\n\n`
+            + 'Se puede probar en el servidor de EDUmind: el PDF viaja hasta él, se convierte a texto '
+            + 'y se borra en el momento, sin guardarse. Si la programación lleva anexos con datos de '
+            + 'alumnado, mejor no enviarla.\n\n¿Enviar el PDF al servidor para leerlo?')
+          if (!enviar) throw new Error(`No se ha podido leer la programación en este aparato (${motivo}). No se ha enviado a ningún sitio.`)
+          p = parsearProens(await textoDelServidor(f))
+        }
       }
-      const p = parsearProens(texto)
       if (p.unidades.length === 0) {
         throw new Error(p.avisos[0] || 'No se ha encontrado ninguna unidad en el documento.')
       }
@@ -177,6 +204,21 @@ export default function ImportarProens({
 
   const aplicar = async () => {
     if (!prog) return
+    // Un PDF de otro curso, etapa o área se puede importar (los códigos se
+    // cotejan con el currículo de la clase), pero casi siempre es un error
+    // de fichero: se pregunta antes, no se deja pasar con un aviso arriba.
+    if (cursoDistinto || etapaDistinta || areaDudosa) {
+      const que = [
+        (cursoDistinto || etapaDistinta) ? `es de ${prog.curso ?? '?'}º de ${prog.etapa ?? '?'} y esta clase es de ${cursoGrupo}º de ${grupoEtapa}` : '',
+        areaDudosa ? `dice «${prog.area}» y esta área es «${areaLegible}»` : '',
+      ].filter(Boolean).join(', y ')
+      const seguir = await confirmar({
+        titulo: 'Este PDF no parece el de esta área',
+        texto: `El documento ${que}.\n\nSi lo importas, sus unidades, pesos e instrumentos entran en esta área y sus criterios se casan solo por el número con los del currículo de la clase, que pueden decir otra cosa.`,
+        aceptar: 'Importar de todos modos', cancelar: 'No importar', peligro: true,
+      })
+      if (!seguir) return
+    }
     setAplicando(true); setError('')
     try {
       const r = await aplicarProgramacionImportada(asignaturaId, {
@@ -203,9 +245,9 @@ export default function ImportarProens({
   const aviso = (texto: React.ReactNode, tono: 'ambar' | 'rojo' = 'ambar') => (
     <div style={{
       fontSize: 12.5, padding: '8px 12px', borderRadius: 7, marginBottom: 8, lineHeight: 1.5,
-      background: tono === 'rojo' ? '#fee2e2' : '#fffbeb',
-      border: `1px solid ${tono === 'rojo' ? '#fca5a5' : '#fde68a'}`,
-      color: tono === 'rojo' ? '#991b1b' : '#92400e',
+      background: tono === 'rojo' ? 'var(--mal-fondo)' : 'var(--aviso-fondo)',
+      border: `1px solid ${tono === 'rojo' ? '#fca5a5' : 'var(--aviso-borde)'}`,
+      color: tono === 'rojo' ? 'var(--mal-tinta)' : 'var(--aviso-tinta)',
     }}>{texto}</div>
   )
 
@@ -218,7 +260,7 @@ export default function ImportarProens({
 
       {resultado ? (
         <>
-          <div style={{ fontSize: 13, color: '#166534', background: '#dcfce7', border: '1px solid #86efac', borderRadius: 7, padding: '10px 14px', lineHeight: 1.6 }}>
+          <div style={{ fontSize: 13, color: 'var(--bien-tinta)', background: 'var(--bien-fondo)', border: '1px solid #86efac', borderRadius: 7, padding: '10px 14px', lineHeight: 1.6 }}>
             <strong>Programación importada.</strong>{' '}
             {resultado.unidadesCreadas} unidades nuevas{resultado.unidadesActualizadas ? ` y ${resultado.unidadesActualizadas} actualizadas` : ''} ·{' '}
             {resultado.instrumentosCreados} instrumentos nuevos{resultado.instrumentosReutilizados ? ` y ${resultado.instrumentosReutilizados} reutilizados` : ''} ·{' '}
@@ -233,7 +275,7 @@ export default function ImportarProens({
                 ¿Qué haces dentro de cada uno?
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--gris-600)', lineHeight: 1.55, marginBottom: 10 }}>
-                Lo que trae la programación son <strong>familias</strong> con su peso. Lo que tú corriges de verdad
+                Lo que trae la programación son <strong>instrumentos</strong> con su peso. Lo que tú corriges de verdad
                 —el examen de cada unidad, el cuaderno, speaking, listening, el billete de salida— va dentro.
                 Dilo ahora y el calificador tendrá una columna por cada cosa; o déjalo para después, desde ⚙ Instrumentos.
               </div>
@@ -248,7 +290,7 @@ export default function ImportarProens({
                       <div style={{ flex: '1 1 200px', fontSize: 12.5 }}>
                         <strong>{familia.nombre}</strong> · {familia.peso} % · {nCriterios} criterio{nCriterios !== 1 ? 's' : ''}
                         <div style={{ fontSize: 11.5, color: 'var(--gris-600)' }}>
-                          {hijos.length === 0 ? 'Nada dentro todavía: se califica directamente con la familia.' : `Dentro: ${hijos.join(', ')}.`}
+                          {hijos.length === 0 ? 'Nada dentro todavía: se califica directamente con el instrumento.' : `Dentro: ${hijos.join(', ')}.`}
                         </div>
                       </div>
                       <button data-familia-asistente className="btn-primary" style={{ fontSize: 12 }} onClick={() => setAsistenteDe(familia.id!)}>
@@ -291,7 +333,7 @@ export default function ImportarProens({
               {leyendo ? 'Leyendo…' : '📄 Elegir PDF de PROENS'}
             </button>
             <input ref={fileRef} type="file" accept=".pdf,application/pdf,.txt" style={{ display: 'none' }} onChange={leerFichero} />
-            <span style={{ fontSize: 11.5, color: 'var(--gris-500)' }}>El PDF se convierte a texto en el servidor y no se guarda.</span>
+            <span style={{ fontSize: 11.5, color: 'var(--gris-500)' }}>El PDF se lee en este aparato: no se envía a ningún sitio.</span>
           </div>
           {error && <div style={{ marginTop: 10 }}>{aviso(error, 'rojo')}</div>}
         </>
@@ -326,7 +368,7 @@ export default function ImportarProens({
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gris-700)', margin: '10px 0 6px' }}>Instrumentos de evaluación</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
             {prog.instrumentos.map((ins, i) => (
-              <div key={ins.abrev} style={{ display: 'grid', gridTemplateColumns: '44px 1fr 170px 70px', gap: 6, alignItems: 'center', background: 'white', border: '1px solid #e5e7eb', borderRadius: 6, padding: '5px 8px' }}>
+              <div key={ins.abrev} style={{ display: 'grid', gridTemplateColumns: '44px 1fr 170px 70px', gap: 6, alignItems: 'center', background: 'white', border: '1px solid var(--borde-suave)', borderRadius: 6, padding: '5px 8px' }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--azul-700)' }}>{ins.abrev}</span>
                 <input value={ins.nombre} onChange={e => editarInstrumento(i, { nombre: e.target.value })} style={{ fontSize: 12 }} />
                 <select value={ins.tipo} onChange={e => editarInstrumento(i, { tipo: e.target.value })} style={{ fontSize: 12 }}>
@@ -341,7 +383,7 @@ export default function ImportarProens({
               </div>
             ))}
             {prog.instrumentos.length === 0 && (
-              <div style={{ fontSize: 12, color: '#92400e' }}>El documento no declara instrumentos: los criterios se importarán sin ninguno.</div>
+              <div style={{ fontSize: 12, color: 'var(--aviso-tinta)' }}>El documento no declara instrumentos: los criterios se importarán sin ninguno.</div>
             )}
           </div>
 
@@ -352,7 +394,7 @@ export default function ImportarProens({
               const abiertaEsta = abierta === i
               const fuera = u.criterios.filter(c => !conocidos.has(c.codigoCurriculo)).length
               return (
-                <div key={u.numero} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 6, overflow: 'hidden' }}>
+                <div key={u.numero} style={{ background: 'white', border: '1px solid var(--borde-suave)', borderRadius: 6, overflow: 'hidden' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '34px 1fr 96px 62px 62px auto', gap: 6, alignItems: 'center', padding: '5px 8px' }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gris-500)' }}>UD {u.numero}</span>
                     <input value={u.titulo} onChange={e => editarUnidad(i, { titulo: e.target.value })} style={{ fontSize: 12.5, fontWeight: 600 }} />
@@ -366,26 +408,26 @@ export default function ImportarProens({
                     <button onClick={() => setAbierta(abiertaEsta ? null : i)}
                       style={{ fontSize: 11.5, padding: '3px 10px', borderRadius: 12, cursor: 'pointer', fontWeight: 600, background: abiertaEsta ? 'var(--azul-700)' : 'white', color: abiertaEsta ? 'white' : 'var(--azul-700)', border: '1px solid #c7d2fe', whiteSpace: 'nowrap' }}>
                       {abiertaEsta ? '▼' : '▶'} {u.criterios.length} criterios
-                      {fuera > 0 && <span style={{ marginLeft: 5, color: abiertaEsta ? '#fed7aa' : '#b45309' }}>· {fuera} fuera</span>}
+                      {fuera > 0 && <span style={{ marginLeft: 5, color: abiertaEsta ? '#fed7aa' : 'var(--aviso-fuerte)' }}>· {fuera} fuera</span>}
                     </button>
                   </div>
                   {abiertaEsta && (
-                    <div style={{ borderTop: '1px solid #e5e7eb', background: '#fbfcfe', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ borderTop: '1px solid var(--borde-suave)', background: '#fbfcfe', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {u.criterios.map((c, j) => {
                         const conocido = conocidos.has(c.codigoCurriculo)
                         return (
-                          <div key={c.codigo} style={{ display: 'grid', gridTemplateColumns: '1fr 150px', gap: 8, alignItems: 'start', padding: '5px 8px', borderRadius: 5, background: conocido ? 'white' : '#fef2f2', border: `1px solid ${conocido ? '#e5e7eb' : '#fca5a5'}` }}>
+                          <div key={c.codigo} style={{ display: 'grid', gridTemplateColumns: '1fr 150px', gap: 8, alignItems: 'start', padding: '5px 8px', borderRadius: 5, background: conocido ? 'white' : '#fef2f2', border: `1px solid ${conocido ? 'var(--borde-suave)' : '#fca5a5'}` }}>
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontSize: 11.5, lineHeight: 1.45 }}>
-                                <span style={{ fontWeight: 700, color: conocido ? 'var(--azul-700)' : '#991b1b', marginRight: 6 }}>{c.codigo} → {c.codigoCurriculo}</span>
+                                <span style={{ fontWeight: 700, color: conocido ? 'var(--azul-700)' : 'var(--mal-tinta)', marginRight: 6 }}>{c.codigo} → {c.codigoCurriculo}</span>
                                 <span style={{ color: 'var(--gris-600)' }}>{c.descripcion}</span>
                               </div>
                               {c.minimo && (
-                                <div style={{ fontSize: 11, color: '#166534', marginTop: 3, lineHeight: 1.4 }}>
+                                <div style={{ fontSize: 11, color: 'var(--bien-tinta)', marginTop: 3, lineHeight: 1.4 }}>
                                   <strong>Mínimo:</strong> {c.minimo}
                                 </div>
                               )}
-                              {!conocido && <div style={{ fontSize: 11, color: '#991b1b', marginTop: 3 }}>No existe en el currículo de esta clase: no se importa.</div>}
+                              {!conocido && <div style={{ fontSize: 11, color: 'var(--mal-tinta)', marginTop: 3 }}>No existe en el currículo de esta clase: no se importa.</div>}
                             </div>
                             <select value={c.instrumento ?? ''} disabled={!conocido}
                               onChange={e => editarCriterio(i, j, e.target.value || null)}
@@ -421,7 +463,7 @@ export default function ImportarProens({
             </button>
             <button className="btn-secondary" style={{ fontSize: 13 }} onClick={() => { setProg(null); setError('') }}>Elegir otro fichero</button>
             {sinInstrumento > 0 && (
-              <span style={{ fontSize: 11.5, color: '#92400e' }}>{sinInstrumento} criterio{sinInstrumento !== 1 ? 's' : ''} sin instrumento: saldrán rayados hasta que elijas uno.</span>
+              <span style={{ fontSize: 11.5, color: 'var(--aviso-tinta)' }}>{sinInstrumento} criterio{sinInstrumento !== 1 ? 's' : ''} sin instrumento: saldrán rayados hasta que elijas uno.</span>
             )}
           </div>
         </>
