@@ -17,6 +17,29 @@ export function AvisoContextoIA() {
 }
 
 /**
+ * Lo que la IA local NO puede hacer, dicho junto a su botón. El modelo del
+ * navegador (Phi-3.5-mini) lee 4096 tokens y escribe 1200 (`useLocalAI`):
+ * Luis pegó un examen con su planilla, la respuesta salía cortada y no había
+ * nada que explicara por qué. La línea final cambia con lo que se pide.
+ */
+export function AvisoLimitesIALocal({ que }: { que: 'rúbrica' | 'examen' | 'planilla' | 'planificación' }) {
+  const consejo = que === 'planilla'
+    ? 'Una planilla de más de cuatro o cinco preguntas sale cortada: pega el examen por partes o usa «Copiar prompt» con una IA externa.'
+    : que === 'examen'
+      ? 'Un test de más de diez o doce preguntas sale cortado: pide menos cada vez o usa «Copiar prompt» con una IA externa.'
+      : que === 'rúbrica'
+        ? 'Una rúbrica con muchos indicadores sale cortada: pide menos o usa «Copiar prompt» con una IA externa.'
+        : 'Por eso genera un solo día; para la semana entera, usa «Copiar prompt» con una IA externa.'
+  return (
+    <div data-aviso-limites-ia-local
+      style={{ padding: '8px 12px', background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', fontSize: 12, color: 'var(--aviso-tinta)' }}>
+      ⚠️ <strong>La IA local es pequeña.</strong> Lee unas tres páginas contando las instrucciones y
+      escribe poco más de una; tarda entre uno y tres minutos y se equivoca más que una IA externa. {consejo}
+    </div>
+  )
+}
+
+/**
  * Lo que genera la IA es un borrador. La marca `generada_ia` se guarda y se
  * exporta (AI Act, art. 50.2); aquí se dice a la vista mientras se edita.
  */

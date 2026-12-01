@@ -13,6 +13,25 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Exámenes duplicados y notas sin columna se resuelven desde su aviso.** Si
+  dos aparatos crearon un examen cada uno en el mismo sitio, «Exámenes y
+  pruebas» deja elegir con cuál te quedas (el otro va a tu banco) y el
+  Calificador lo avisa. Las notas que cuentan sin columna llevan dos botones:
+  volver a asignar el criterio o que dejen de contar.
+- **«Importar backup» reconoce un paquete de sincronización**: en vez de «no
+  es válido», dice qué es y lleva a Sincronizar → Recibir un paquete. También
+  al recuperar notas de una copia.
+- Junto al botón de la IA local (examen, planilla, rúbrica y semana) va un
+  aviso de lo que el modelo no puede: cuánto lee, cuánto escribe y qué hacer
+  si se queda corto.
+
+### Arreglado
+- **La IA local ya no se queda colgada en «Detener».** Tras detener una
+  generación, la siguiente esperaba para siempre hasta recargar la página.
+  «Detener» actúa al pulsar, y un texto que no cabe en el modelo se dice en
+  castellano.
+
 ## [2.2.1] — 2026-12-01
 
 ### Arreglado
