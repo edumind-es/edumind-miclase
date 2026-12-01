@@ -28,7 +28,7 @@ try {
   writeFileSync(falso, JSON.stringify({ hola: 1 }))
 
   await p.goto(BASE + '/', { waitUntil: 'networkidle' })
-  await p.getByRole('button', { name: /Exportar \/ Importar/ }).first().click()
+  await p.getByTitle('Exportar / Importar copia de seguridad').first().click()
   await p.getByRole('button', { name: /Importar backup existente/ }).click()
   const entrada = p.locator('input[type="file"]')
 
