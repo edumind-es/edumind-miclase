@@ -13,6 +13,21 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.4.0] — 2026-12-02
+
+### Cambiado
+- **Las evidencias vuelven a estar a mano al calificar.** El panel de la
+  casilla lleva un botón «Evidencia» en la franja del instrumento, arriba, que
+  abre el menú de foto, audio, vídeo y texto con lo ya guardado; antes estaba
+  al final, plegado en «Más». Con las evidencias apagadas en el aparato, el
+  menú lo dice y enlaza a donde se encienden.
+
+### Añadido
+- **Evidencias desde las pasadas de clase.** «Evaluar hoy», la pasada con
+  rúbrica, la nota directa y la recuperación llevan «Evidencia» en la
+  cabecera, junto a «Editar»: se elige al alumno y se le añade una foto, un
+  audio o un vídeo con su texto, sin salir de la pasada.
+
 ## [2.3.0] — 2026-12-01
 
 ### Añadido

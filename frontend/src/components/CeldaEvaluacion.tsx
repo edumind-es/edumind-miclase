@@ -18,6 +18,10 @@ import PruebaEditor from './PruebaEditor'
 import CorregirPrueba from './CorregirPrueba'
 import CapturaEvidencia, { type EvidenciaCapturada } from './CapturaEvidencia'
 import MiniaturaEvidencia from './MiniaturaEvidencia'
+import { Link } from 'react-router-dom'
+import Boton from './comunes/Boton'
+import Icono from './comunes/Icono'
+import { useT } from '@/i18n'
 import InstrumentosManager from './InstrumentosManager'
 import RubricaEditor from './RubricaEditor'
 import CriteriosHermanos from './CriteriosHermanos'
@@ -168,6 +172,11 @@ export default function CeldaEvaluacion({
   const [manualAbierta, setManualAbierta] = useState(false)
   /** «Más»: lo que no es el instrumento, plegado al final. Abierto, se queda abierto al cambiar de alumno. */
   const [masAbierto, setMasAbierto] = useState(false)
+  // El menú de evidencias (foto, audio, vídeo, texto) se abre desde la franja
+  // del instrumento y se queda abierto al pasar de alumno: quien fotografía
+  // los cuadernos de la clase no tiene que abrirlo treinta veces.
+  const [evidenciaAbierta, setEvidenciaAbierta] = useState(false)
+  const t = useT()
   /**
    * Cambiar una rúbrica que ya tenía nota: ¿corrección u observación nueva?
    * Se pregunta la primera vez (`PreguntaRubrica`) y vale mientras el panel
@@ -673,6 +682,15 @@ export default function CeldaEvaluacion({
               )}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+              {/* Evidencia: a mano, en el propio instrumento, no al final del panel. */}
+              <Boton data-evidencia-abrir aria-expanded={evidenciaAbierta} title={t('celda.evidencia.titulo')}
+                variante={evidenciaAbierta ? 'primario' : 'secundario'}
+                onClick={() => setEvidenciaAbierta(v => !v)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                <Icono nombre="anadir" lado={18} />
+                {t('celda.evidencia')}
+                {verEvidencias() && evidencias.length > 0 && <span data-evidencia-cuantas> · {evidencias.length}</span>}
+              </Boton>
               {instrumentoSel && (
                 <BotonEditarActividad instrumento={instrumentoSel} criterios={[criterio, ...hermanos]} unidadNombre={unidadNombre} unidadId={unidadId}
                   area={{ asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa, comunidad: asig.comunidad || grupo.comunidad }}
@@ -714,6 +732,34 @@ export default function CeldaEvaluacion({
               </div>
             </div>
           </div>
+
+          {/* 1b. El menú de evidencias, justo bajo la franja: foto, audio, vídeo
+              y el texto de la observación, con lo ya guardado a la vista. */}
+          {evidenciaAbierta && (
+            <div data-evidencia-menu style={{ padding: '10px 14px', marginBottom: 12, border: '1px solid var(--gris-300)', borderLeft: `6px solid ${instrumentoSel?.color ?? 'var(--azul-700)'}` }}>
+              <CapturaEvidencia onCapturada={guardarEvidencia} compacto deshabilitado={guardando} />
+              {!verEvidencias() && (
+                <div data-evidencia-apagadas style={{ fontSize: 12.5, color: 'var(--gris-600)', lineHeight: 1.5 }}>
+                  {t('celda.evidencia.apagadas')}{' '}
+                  <Link to="/alumnos">{t('celda.evidencia.encender')}</Link>
+                </div>
+              )}
+              <input data-evidencia-texto value={observacion} onChange={e => setObservacion(e.target.value)}
+                placeholder={t('celda.evidencia.texto')} aria-label={t('celda.evidencia.texto')}
+                onBlur={() => { if (valorActual != null) guardarNota(valorActual, undefined, { soloEste: true }) }}
+                style={{ width: '100%', minHeight: 44, marginTop: 8 }} />
+              {valorActual == null && observacion.trim() !== '' && (
+                <div style={{ fontSize: 12, color: 'var(--gris-600)', marginTop: 4 }}>{t('celda.evidencia.textoSinNota')}</div>
+              )}
+              {evidencias.length > 0 && verEvidencias() && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                  {evidencias.map(ev => (
+                    <MiniaturaEvidencia key={ev.id} evidencia={ev} onBorrar={() => borrarEvidencia(ev.id!)} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 2. Varios instrumentos para la misma casilla: se elige con qué se corrige. */}
           {instrumentos.length > 1 && (
@@ -1073,13 +1119,13 @@ export default function CeldaEvaluacion({
           )}
 
           {/* 4. Lo demás, plegado: el criterio entero, los otros criterios, copiar o
-              vincular, observación, evidencias y los ajustes del instrumento. Está
+              vincular y los ajustes del instrumento. Está
               todo, pero no entre el docente y la rúbrica. */}
           <button type="button" data-mas-toggle aria-expanded={masAbierto} onClick={() => setMasAbierto(a => !a)}
             style={{ width: '100%', textAlign: 'left', border: '1px solid var(--gris-300)', borderRadius: 9, background: masAbierto ? 'var(--gris-100)' : 'white', padding: '8px 12px', fontSize: 12.5, color: 'var(--gris-600)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontWeight: 700 }}>{masAbierto ? '▾' : '▸'} Más</span>
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              criterio entero{hermanos.length > 0 ? ` · ${hermanos.length} criterio${hermanos.length !== 1 ? 's' : ''} más · copiar o vincular` : ''} · observación · foto, audio o vídeo{evidencias.length ? ` (${evidencias.length})` : ''} · ajustes
+              criterio entero{hermanos.length > 0 ? ` · ${hermanos.length} criterio${hermanos.length !== 1 ? 's' : ''} más · copiar o vincular` : ''} · ajustes
             </span>
           </button>
 
@@ -1164,24 +1210,6 @@ export default function CeldaEvaluacion({
               onError={texto => avisar({ tipo: 'error', texto })}
             />
           )}
-
-          {/* Observación + evidencia */}
-          <div style={{ marginBottom: 12 }}>
-            <input value={observacion} onChange={e => setObservacion(e.target.value)}
-              placeholder="Observación para este criterio…"
-              onBlur={() => { if (valorActual != null) guardarNota(valorActual, undefined, { soloEste: true }) }}
-              style={{ width: '100%', minHeight: 42, marginBottom: 8 }} />
-            <CapturaEvidencia onCapturada={guardarEvidencia} compacto deshabilitado={guardando} />
-          </div>
-
-          {evidencias.length > 0 && verEvidencias() && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-              {evidencias.map(ev => (
-                <MiniaturaEvidencia key={ev.id} evidencia={ev} onBorrar={() => borrarEvidencia(ev.id!)} />
-              ))}
-            </div>
-          )}
-
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--gris-300)' }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gris-600)', letterSpacing: '.06em', textTransform: 'uppercase', marginRight: 4 }}>Ajustes</span>

@@ -32,6 +32,7 @@ import type { Alumno } from '@/db/localDb'
 import { claveUnidad } from '@/db/migracionUnidades'
 import { verNeae } from '@/db/datosSensibles'
 import { BotonEditarActividad } from './FichaActividad'
+import { BotonEvidenciaClase } from './EvidenciaDeClase'
 
 export type NivelRubrica = { nombre: string; valor: number; descripcion?: string }
 export type IndicadorRubrica = { nombre: string; peso?: number; descriptores?: Record<string, string> }
@@ -199,6 +200,7 @@ export default function SesionRubrica({
               {cfg.label} · {trimestre}º trim.{unidadNombre ? ` · ${unidadNombre}` : ''} · {indicadores.length} indicador{indicadores.length !== 1 ? 'es' : ''} · {niveles.length} niveles
             </div>
           </div>
+          <BotonEvidenciaClase instrumento={instrumento} criterios={criterios} alumnos={alumnos} trimestre={trimestre} unidadId={unidadId} />
           <BotonEditarActividad instrumento={instrumento} criterios={criterios} unidadNombre={unidadNombre} unidadId={unidadId} area={area} onCambio={onCambio} onHerramienta={onHerramienta} />
           <button onClick={onCerrar} className="modal-close" aria-label="Cerrar">✕</button>
         </div>

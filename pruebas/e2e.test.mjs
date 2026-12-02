@@ -288,12 +288,21 @@ ok(await p.getByText('CRITERIO', { exact: false }).first().isVisible(), 'el pane
 ok(await p.locator('[data-franja-instrumento]').isVisible(), 'y arriba, grande, con QUÉ instrumento se evalúa')
 await foto('11-celda-evaluacion')
 
-// Observación, evidencias y ajustes van plegados en «Más»: lo primero es el instrumento.
+// Las evidencias se añaden desde la franja del instrumento, arriba: un botón
+// que abre el menú (foto, audio, vídeo, texto). Cerrado, no estorba a la nota.
 ok(await p.getByRole('button', { name: /📸 Foto/ }).count() === 0, 'las evidencias no se interponen entre el docente y la nota')
-await p.locator('[data-mas-toggle]').click()
-await p.waitForTimeout(300)
+ok(await p.locator('[data-franja-instrumento] [data-evidencia-abrir]').isVisible(), 'pero el botón «Evidencia» está en la franja del instrumento, arriba')
+await p.locator('[data-evidencia-abrir]').click()
+await p.locator('[data-evidencia-menu]').waitFor()
+ok(await p.locator('[data-evidencia-texto]').isVisible(), 'el menú ofrece el texto de la observación')
 // Un aparato nuevo trae las evidencias apagadas (datos sensibles): no se ofrecen
 ok(await p.getByRole('button', { name: /📸 Foto/ }).count() === 0, 'en un aparato nuevo las evidencias vienen apagadas')
+ok(await p.locator('[data-evidencia-apagadas]').isVisible(), 'y el menú dice que están apagadas y dónde se encienden')
+const cajaMenu = await p.locator('[data-evidencia-menu]').boundingBox()
+const cajaMas = await p.locator('[data-mas-toggle]').boundingBox()
+ok(cajaMenu.y < cajaMas.y, 'el menú queda por encima de «Más», no al final')
+await p.locator('[data-mas-toggle]').click()
+await p.waitForTimeout(300)
 await p.evaluate(() => {
   const d = { neae: false, evidencias: true }
   localStorage.setItem('miclase.sensibles', JSON.stringify(d))
@@ -321,6 +330,7 @@ const videoGrabado = await p.evaluate(async () => {
 ok(videoGrabado?.bytes > 0, 'el vídeo queda guardado como evidencia', JSON.stringify(videoGrabado))
 ok(videoGrabado && videoGrabado.bytes < 2 * 1024 * 1024, 'y pesa poco: unos segundos no llegan a 2 MB')
 ok(/^video\/(mp4|webm)$/.test(videoGrabado?.mime ?? ''), 'en un formato que se reproduce', videoGrabado?.mime)
+ok((await p.locator('[data-evidencia-cuantas]').textContent()).includes('1'), 'el botón de la franja cuenta la evidencia guardada')
 
 await p.locator('button.cal-8').first().click()
 await p.waitForTimeout(1000)
