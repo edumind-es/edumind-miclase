@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.4.0] — 2026-12-02
+
 ### Cambiado
 - **Las evidencias vuelven a estar a mano al calificar.** El panel de la
   casilla lleva un botón «Evidencia» en la franja del instrumento, arriba, que
