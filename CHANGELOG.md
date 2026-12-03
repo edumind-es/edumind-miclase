@@ -13,6 +13,16 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.4.1] — 2026-12-03
+
+### Cambiado
+- **El corrector a mano dice las dos notas de un examen repartido por
+  unidades.** Cuando las preguntas de un examen son de unidades distintas, el
+  corrector enseña, sobre 10, la nota de la unidad que se mira (la que va al
+  cuaderno, con cuántas preguntas cuentan) y la del examen entero (la del
+  papel del alumno). Antes solo salía la de la unidad, sin decir que lo era.
+  No cambia lo que se guarda ni lo que cuenta.
+
 ## [2.4.0] — 2026-12-02
 
 ### Cambiado
