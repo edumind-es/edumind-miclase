@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.4.1] — 2026-12-03
+
 ### Cambiado
 - **El corrector a mano dice las dos notas de un examen repartido por
   unidades.** Cuando las preguntas de un examen son de unidades distintas, el
