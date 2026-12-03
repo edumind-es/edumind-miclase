@@ -584,6 +584,12 @@ try {
     await examen.waitFor({ timeout: 6000 })
     ok(await examen.locator('[data-pregunta="4"] [data-pregunta-otra-unidad]').count() === 1 && await examen.locator('[data-pregunta-otra-unidad]').count() === 1,
       'el corrector marca la pregunta que es de otra unidad')
+    // Con preguntas repartidas, el corrector dice las dos notas: la de la
+    // unidad y la del examen entero, que es la del papel del alumno.
+    const deUnidad = await examen.locator('[data-nota-unidad]').innerText()
+    const delEntero = await examen.locator('[data-nota-examen-entero]').innerText()
+    ok(/cuentan 3 de las 4 preguntas/.test(deUnidad) && /Examen entero/.test(delEntero) && /de 4 preguntas anotadas/.test(delEntero),
+      'el corrector dice la nota de la unidad y la del examen entero', `${deUnidad} | ${delEntero}`)
     // Suspende la unidad del examen (fallos en 1 y 2) y aprueba la otra (acierto en la 4).
     await examen.locator('[data-pregunta="1"]').getByRole('button', { name: /fallo/ }).click()
     await p.waitForTimeout(400)

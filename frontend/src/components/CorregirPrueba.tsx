@@ -39,6 +39,11 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
   const propia = pruebaDeUnidad(def, unidadId)
   const deEstaUnidad = new Set(propia.preguntas.map(p => p.id))
   const r = notaDePrueba(propia, respuestas, destinos)
+  // Si el examen reparte sus preguntas por unidad, la nota de arriba es solo
+  // la de esta unidad: al lado se dice la del examen entero, que es la que
+  // el docente escribe en el papel del alumno. Solo pinta; no se guarda.
+  const repartido = propia.preguntas.length < def.preguntas.length
+  const entero = repartido ? notaDePrueba(def, respuestas, destinos) : null
 
   const poner = (id: string, valor: number | undefined) => {
     const siguiente = { ...respuestas }
@@ -94,6 +99,23 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
           </button>
         )}
       </div>
+
+      {entero && (
+        <div data-notas-examen style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+          <div data-nota-unidad style={{ flex: '1 1 200px', padding: '8px 12px', border: '1px solid var(--gris-300)', borderLeft: '4px solid var(--azul-500)', fontSize: 12, lineHeight: 1.4, color: 'var(--gris-700)' }}>
+            <div style={{ fontWeight: 700, color: 'var(--gris-900)' }}>
+              En esta unidad: <span style={{ fontSize: 16 }}>{r.nota == null ? '—' : formato(r.nota)}</span> sobre 10
+            </div>
+            {formato(r.obtenido)} de {formato(r.maximo)} puntos · cuentan {propia.preguntas.length} de las {def.preguntas.length} preguntas. Es la que va al cuaderno.
+          </div>
+          <div data-nota-examen-entero style={{ flex: '1 1 200px', padding: '8px 12px', border: '1px solid var(--gris-300)', borderLeft: '4px solid var(--gris-900)', fontSize: 12, lineHeight: 1.4, color: 'var(--gris-700)' }}>
+            <div style={{ fontWeight: 700, color: 'var(--gris-900)' }}>
+              Examen entero: <span style={{ fontSize: 16 }}>{entero.nota == null ? '—' : formato(entero.nota)}</span> sobre 10
+            </div>
+            {formato(entero.obtenido)} de {formato(entero.maximo)} puntos · {entero.anotadas} de {entero.total} preguntas anotadas. Es la del papel del alumno.
+          </div>
+        </div>
+      )}
 
       {/* A qué criterios va la nota, y cuánto a cada uno si se reparte. */}
       <div data-destinos-prueba style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5, color: 'var(--gris-600)', marginBottom: 8 }}>
