@@ -124,8 +124,12 @@ export default function GrabadorVideo({ onGuardar, onCerrar, onCamaraDelSistema 
   return createPortal(
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Grabar vídeo" data-grabador-video
       style={{ flexDirection: 'column', gap: 12, padding: 'max(16px, env(safe-area-inset-top)) 16px 16px' }}>
+      {/* El hueco de la imagen mide lo mismo antes y después de que llegue la
+          cámara. Con altura automática, al llegar la imagen la tarjeta bajaba
+          más de cien píxeles justo cuando «Grabar» se activaba, y la pulsación
+          que caía en ese instante se perdía: bajaba en el botón y subía en el vídeo. */}
       <video ref={pantalla} autoPlay muted playsInline
-        style={{ width: '100%', maxWidth: 720, maxHeight: '65vh', borderRadius: 10, background: '#000' }} />
+        style={{ width: '100%', maxWidth: 720, height: '55vh', objectFit: 'contain', borderRadius: 10, background: '#000' }} />
 
       <div className="card" style={{ width: '100%', maxWidth: 720, padding: 14 }}>
         {error && <p role="alert" style={{ fontSize: 13, color: 'var(--rojo-500)', marginBottom: 10 }}>❌ {error}</p>}

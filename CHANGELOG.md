@@ -13,6 +13,22 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.4.2] — 2026-12-04
+
+### Arreglado
+- **«Grabar» ya no se mueve al activarse.** En el grabador de vídeo, al llegar
+  la imagen de la cámara la tarjeta de los botones bajaba más de cien píxeles,
+  justo cuando «Grabar» se activaba: una pulsación en ese instante se perdía.
+  El hueco de la imagen tiene ahora su altura desde el principio. Era también
+  la causa de que la prueba del grabador fallase una de cada tres tandas.
+
+### Cambiado
+- **La tanda completa de pruebas se pasa una vez por despliegue, no cuatro.**
+  La pasa GitHub en el PR. El gancho de subida pasa solo las rápidas (y nada
+  al subir una etiqueta) y `desplegar.sh` no la repite si GitHub ya la pasó
+  sobre el mismo código. `COMPLETA=1 git push` y `./desplegar.sh --completas`
+  la fuerzan en el servidor.
+
 ## [2.4.1] — 2026-12-03
 
 ### Cambiado

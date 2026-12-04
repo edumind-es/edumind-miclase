@@ -43,14 +43,15 @@ workspaces: se instalan uno a uno.
 ## Pruebas
 
 ```bash
-npm test              # tanda completa (~3 min)
+npm test              # tanda completa (~15 min)
 npm run test:rapido   # sin interfaz
 ```
 
 Las pruebas de interfaz usan Playwright: `npx playwright install chromium`.
 
-**Antes de abrir un PR, `npm test` tiene que pasar.** Hay un gancho de
-`pre-push` en [`.githooks/`](.githooks/) que lo corre solo; para activarlo:
+**Para fusionar un PR, `npm test` tiene que pasar**: lo corre GitHub en cada
+PR. El gancho de `pre-push` de [`.githooks/`](.githooks/) pasa solo las
+rápidas (`COMPLETA=1 git push` pasa la tanda entera); para activarlo:
 
 ```bash
 git config core.hooksPath .githooks
