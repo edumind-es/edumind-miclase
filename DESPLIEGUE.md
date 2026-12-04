@@ -104,10 +104,20 @@ Las pruebas se lanzan solas en dos momentos (`.githooks/`, activados con
 | Momento | Qué corre | Cuánto tarda |
 |---|---|---|
 | `git commit` | `npm run test:rapido` | ~4 s |
-| `git push` | `npm test` | ~3 min |
-| `./desplegar.sh` | `npm test` | ~3 min |
+| `git push` | `npm run test:rapido` (nada si solo sube una etiqueta) | ~4 s |
+| PR en GitHub | `npm test`, obligatorio para fusionar en `main` | ~18 min |
+| `./desplegar.sh` | `npm run test:rapido` si GitHub ya pasó la tanda sobre ese mismo código; si no, `npm test` | ~4 s o ~15 min |
 
-Para saltárselo puntualmente: `--no-verify` en git, `--sin-pruebas` al desplegar.
+La tanda completa se pasa **una vez**, en GitHub. Hasta dic 2026 se pasaba
+cuatro (al subir la rama, en el CI, al desplegar y al subir la etiqueta): más
+de una hora por despliegue. `desplegar.sh` da el código por probado solo si el
+árbol de trabajo está limpio y un commit con el mismo árbol de ficheros —el
+propio, o la punta de la rama que se acaba de fusionar— tiene el check
+«pruebas» en verde; con cualquier duda pasa la tanda entera.
+
+Para pasarla en el servidor de todos modos: `COMPLETA=1 git push` y
+`./desplegar.sh --completas`. Para saltárselo puntualmente: `--no-verify` en
+git, `--sin-pruebas` al desplegar.
 
 `.github/workflows/ci.yml` corre exactamente lo mismo, y está listo para
 cuando el repositorio suba a GitHub. **No despliega**: el despliegue es
@@ -174,6 +184,7 @@ si el número no coincide en todos sus sitios, si no es la primera entrada del
 ```bash
 ./desplegar.sh              # pruebas, compilar y publicar
 ./desplegar.sh --volver     # deshacer: versión anterior, al instante
+./desplegar.sh --completas  # la tanda completa aquí, aunque GitHub ya la pasara
 ./desplegar.sh --sin-pruebas
 ```
 

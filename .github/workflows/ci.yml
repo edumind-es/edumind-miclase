@@ -1,11 +1,12 @@
 # Integración continua de EDUmind MiClase.
 #
 # Corre la misma tanda que `npm test` en local: no hay dos verdades sobre si
-# el proyecto está bien. Lo que aquí se comprueba es exactamente lo que el
-# gancho de pre-push comprueba en el servidor.
+# el proyecto está bien.
 #
-# El gancho local (.githooks/pre-push) corre lo mismo antes de subir, así que
-# un fallo aquí debería ser raro: significa que algo dependía de este servidor.
+# Esta es LA pasada de la tanda completa: el gancho local (.githooks/pre-push)
+# solo pasa las rápidas, y desplegar.sh se fía del check «pruebas» de aquí
+# cuando es sobre el mismo código. Si se le cambia el nombre al job, hay que
+# cambiarlo también en desplegar.sh (probado_en_github).
 #
 # NO despliega. El despliegue es siempre una decisión manual: ./desplegar.sh
 name: Pruebas

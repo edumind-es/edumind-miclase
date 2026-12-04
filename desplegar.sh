@@ -3,6 +3,7 @@
 # Despliegue de EDUmind MiClase.
 #
 #   ./desplegar.sh              pruebas, compilar y publicar
+#   ./desplegar.sh --completas  pasar aquí la tanda completa aunque GitHub ya la pasara
 #   ./desplegar.sh --volver     deshacer: volver a la versión anterior
 #   ./desplegar.sh --sin-pruebas   publicar sin pasar las pruebas (a tu riesgo)
 #
@@ -100,8 +101,36 @@ fi
 gris "Versión $numero"
 
 # ── Pruebas ─────────────────────────────────────────────────────────────
+# La tanda completa tarda unos 15 minutos y GitHub ya la pasa en cada PR. Si
+# la pasó sobre ESTE MISMO código, aquí bastan las rápidas. «El mismo código»
+# es el mismo árbol de ficheros, no el mismo commit: el commit de fusión de un
+# PR al día tiene el árbol de la punta de su rama, que es donde GitHub anota
+# el resultado. Con cualquier duda (cambios sin confirmar, sin `gh`, sin red,
+# CI a medias o en rojo, otro árbol) se pasa la tanda completa, como siempre.
+probado_en_github() {
+  command -v gh >/dev/null 2>&1 || return 1
+  [ -z "$(git status --porcelain)" ] || return 1
+  local repo arbol candidato sha
+  repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" || return 1
+  arbol="$(git rev-parse 'HEAD^{tree}')"
+  for candidato in HEAD 'HEAD^2' 'HEAD^1'; do
+    sha="$(git rev-parse -q --verify "$candidato^{commit}" 2>/dev/null)" || continue
+    [ "$(git rev-parse "$sha^{tree}")" = "$arbol" ] || continue
+    if gh api "repos/$repo/commits/$sha/check-runs" \
+         --jq '.check_runs[] | select(.name == "pruebas") | .conclusion' 2>/dev/null |
+       grep -qx success; then
+      echo "$sha"
+      return 0
+    fi
+  done
+  return 1
+}
+
 if [ "${1:-}" = "--sin-pruebas" ]; then
   rojo "Publicando SIN pasar las pruebas."
+elif [ "${1:-}" != "--completas" ] && probado="$(probado_en_github)"; then
+  gris "GitHub ya pasó la tanda completa sobre este código ($(git rev-parse --short "$probado")): aquí, solo las rápidas."
+  npm run test:rapido
 else
   gris "Pasando las pruebas…"
   npm test
