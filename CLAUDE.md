@@ -2107,8 +2107,14 @@ edumind_miclase/
 `npm test` monta backend y servidor de desarrollo en puertos libres, corre las
 doce suites y lo apaga todo. Se niega a arrancar contra la BD de producción.
 `npm run test:rapido` para el bucle corto (4 s), `npm run test:prod` contra la
-web ya desplegada. Se lanzan solas en `git commit` (rápidas) y `git push`
-(completas) vía `.githooks/`.
+web ya desplegada. Las rápidas se lanzan solas en `git commit` y `git push`
+vía `.githooks/`. **La tanda completa (unos 15 min) se pasa una vez, en el CI
+del PR**, que `main` exige: el gancho de subida ya no la repite (ni pasa nada
+al subir solo una etiqueta) y `desplegar.sh` se queda en las rápidas si GitHub
+la pasó sobre el mismo árbol de ficheros (`probado_en_github`); con cualquier
+duda la pasa entera. `COMPLETA=1 git push` y `./desplegar.sh --completas` la
+fuerzan en el servidor. Decisión de Luis (dic 2026): corría cuatro veces por
+despliegue. Entre pasos, solo la suite afectada: `npm test -- --solo=<nombre>`.
 
 ## Estado — EN PRODUCCIÓN
 Desplegada en https://miclase.edumind.es (verificado 2026-08-24):
