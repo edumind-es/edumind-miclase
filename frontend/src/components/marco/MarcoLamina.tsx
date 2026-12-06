@@ -41,8 +41,8 @@ const ENTRADAS: Entrada[] = [
   { to: '/areas',         clave: 'menu.calificador',   corto: 'marco.corto.calificador',   icono: 'calificador', tambien: ['/evaluacion'] },
   { to: '/escanear',      clave: 'menu.examenes',      corto: 'marco.corto.examenes',      icono: 'examenes' },
   { to: '/sesiones',      clave: 'menu.asistencia',    corto: 'marco.corto.asistencia',    icono: 'asistencia' },
-  { to: '/seguimiento',   clave: 'menu.seguimiento',   corto: 'marco.corto.seguimiento',   icono: 'seguimiento' },
-  { to: '/tutorias',      clave: 'menu.tutorias',      corto: 'marco.corto.tutorias',      icono: 'tutorias' },
+  // Una sola entrada: las tutorías y sus actas se abren desde el hub de Seguimiento
+  { to: '/seguimiento',   clave: 'menu.seguimiento',   corto: 'marco.corto.seguimiento',   icono: 'seguimiento', tambien: ['/tutorias'] },
   { to: '/informes',      clave: 'menu.informes',      corto: 'marco.corto.informes',      icono: 'informes' },
   { to: '/grupos',        clave: 'menu.clases',        corto: 'marco.corto.clases',        icono: 'clases', bloque: 'menu.configuracion' },
   { to: '/sincronizar',   clave: 'menu.sincronizar',   corto: 'marco.corto.sincronizar',   icono: 'sincronizar' },

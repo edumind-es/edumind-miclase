@@ -2098,6 +2098,27 @@ edumind_miclase/
   medias sea del trimestre que sea, y uno sin empezar solo si es del
   trimestre de la barra, para que un examen viejo sin corregir no se quede
   ahí para siempre.
+- **Con Lámina, Seguimiento y Tutorías son una sola entrada y entran por un
+  hub** (dic 2026, petición de Luis: «al estilo hub de exámenes y pruebas»;
+  sustituye a lo que otras notas dicen de la entrada «Tutorías» del menú).
+  El marco Lámina solo lleva «Seguimiento» (`tambien: ['/tutorias']`);
+  `/tutorias` sigue siendo la dirección de las tutorías. `SeguimientoPage`
+  sin `?vista=` enseña `HubSeguimiento` (`[data-seguimiento-hub]`, casillas
+  `[data-seguimiento-ir]` = criterios · competencias · clave · alumnado ·
+  tutorias · sesiones · modelos): las cuatro primeras ponen `?vista=` (la
+  mirada va en la dirección, así «atrás» vuelve al hub) y solo salen si la
+  clase tiene áreas; las otras llevan a `/tutorias`, `/tutorias?tipo=evaluacion`
+  (el filtro de tipo ya puesto) y `/tutorias?modelos=1` (abre «Modelos» y
+  limpia la dirección). Debajo, las colas `[data-seguimiento-pendientes]`
+  (`acuerdosPendientes`, hasta 8) y `[data-seguimiento-citas]`
+  (`proximasCitas`), con «Abrir la tutoría» (`?abrir=`). No calcula ni
+  guarda nada. Dentro, `VolverASeguimiento` (`[data-seguimiento-dentro]`,
+  `[data-seguimiento-volver]`) vuelve al hub. Con el aspecto de siempre no
+  hay hub: siguen las dos entradas y `/seguimiento` abre las notas. Las
+  pruebas entran con `irASeguimiento(p, destino)` de `pruebas/lib/entorno.mjs`.
+  Pendiente de la unión, acordado con Luis: «Preparar tutoría» desde «Por
+  alumno», los acuerdos pendientes en la ficha del alumno y los documentos
+  de Seguimiento con la identidad del centro.
 - **Con Lámina, la nota se pinta en filete o en relleno, y lo elige el
   docente** (`src/notas.ts`, `miclase.notas`, sin sincronizar; conmutador en
   «Acerca de», `[data-notas-elegir]`). Filete, el valor por defecto: cifra en

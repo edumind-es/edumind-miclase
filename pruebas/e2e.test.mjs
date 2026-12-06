@@ -1,4 +1,4 @@
-import { navegadorChromium, elegirUnidad, irAlAlumnado, menuLateral, botonPlegar, irAlCalificador, areasEnLaBarra } from './lib/entorno.mjs'
+import { navegadorChromium, irASeguimiento, elegirUnidad, irAlAlumnado, menuLateral, botonPlegar, irAlCalificador, areasEnLaBarra } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 import { mkdirSync } from 'node:fs'
@@ -450,7 +450,7 @@ if (await sinInstr.count()) {
 
 // ── 12 · Seguimiento sin grupo_id en la URL ─────────────────────────────
 console.log('\n12. Seguimiento entrando por el menú lateral')
-await p.getByRole('link', { name: 'Seguimiento', exact: true }).click()
+await irASeguimiento(p)
 await p.waitForTimeout(1800)
 ok((await p.getByText(/Selecciona un grupo desde/).count()) === 0, 'ya no exige llegar con ?grupo_id= en la URL')
 ok(await p.getByText('Media del grupo', { exact: true }).isVisible(), 'muestra el resumen del grupo directamente')

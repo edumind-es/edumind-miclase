@@ -13,6 +13,15 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Seguimiento y Tutorías son una sola entrada del menú.** «Seguimiento»
+  abre un hub como el de «Exámenes y pruebas»: las cuatro miradas de las
+  notas del área (por criterio, por competencia específica, competencias
+  clave y por alumno), las tutorías, las sesiones de evaluación y los
+  modelos de acta, y debajo los acuerdos pendientes y las próximas citas,
+  con un botón que abre su tutoría. Dentro de cada sitio, «Seguimiento»
+  vuelve al hub. Con el aspecto de siempre siguen las dos entradas.
+
 ## [2.7.0] — 2026-12-06
 
 ### Añadido

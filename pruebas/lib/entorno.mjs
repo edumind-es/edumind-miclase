@@ -238,6 +238,19 @@ export async function enLamina(p) {
   return await p.locator('[data-marco-lamina]').count() > 0
 }
 
+/**
+ * Entra en Seguimiento por el menú. Con Lámina hay una sola entrada y abre un
+ * hub: `destino` es la casilla que se pulsa (criterios · competencias · clave ·
+ * alumnado · tutorias · sesiones · modelos). Con el marco de siempre siguen
+ * las dos entradas del menú, «Seguimiento» y «Tutorías».
+ */
+export async function irASeguimiento(p, destino = 'criterios') {
+  const lamina = await enLamina(p)
+  const deActas = ['tutorias', 'sesiones', 'modelos'].includes(destino)
+  await p.getByRole('link', { name: deActas && !lamina ? 'Tutorías' : 'Seguimiento', exact: true }).click()
+  if (lamina) await p.locator(`[data-seguimiento-ir="${destino}"] .hub-abre`).click()
+}
+
 /** El menú principal, con el marco que haya. */
 export function menuPrincipal(p) {
   return p.locator('.sidebar nav, .ml-menu nav')

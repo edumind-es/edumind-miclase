@@ -19,6 +19,9 @@ import {
 import type { Alumno } from '@/db/localDb'
 import TutoriaEditor, { type BorradorTutoria } from '@/components/TutoriaEditor'
 import ModelosTutoria from '@/components/ModelosTutoria'
+import { VolverASeguimiento } from '@/pages/Seguimiento/HubSeguimiento'
+import { useAspecto } from '@/useAspecto'
+import { useT } from '@/i18n'
 
 const nombreCorto = (a?: Alumno) => a ? `${a.nombre} ${a.apellidos}` : '¿?'
 
@@ -33,9 +36,17 @@ export default function TutoriasPage() {
   const [eligiendo, setEligiendo] = useState(false)
   const [verModelos, setVerModelos] = useState(false)
   const [msg, setMsg] = useState('')
+  const tr = useT()
 
   const alumnoFiltro = Number(params.get('alumno')) || null
-  const [tipo, setTipo] = useState<TipoTutoria | ''>('')
+  // Desde el hub de Seguimiento se llega con el tipo ya elegido (`?tipo=evaluacion`) o a los modelos (`?modelos=1`)
+  const [tipo, setTipo] = useState<TipoTutoria | ''>(() => TIPOS_TUTORIA.find(x => x.valor === params.get('tipo'))?.valor ?? '')
+  useEffect(() => {
+    if (!params.get('modelos')) return
+    setVerModelos(true)
+    const resto = new URLSearchParams(params); resto.delete('modelos'); setParams(resto, { replace: true })
+  }, [params, setParams])
+  const enLamina = useAspecto() === 'lamina'
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [conPendientes, setConPendientes] = useState(false)
@@ -101,6 +112,7 @@ export default function TutoriasPage() {
 
   return (
     <>
+      {enLamina && <VolverASeguimiento titulo={tr('seguimiento.actas')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <h1 className="page-title" style={{ marginBottom: 0 }}>Tutorías</h1>
         <div style={{ display: 'flex', gap: 10 }}>
