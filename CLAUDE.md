@@ -1506,9 +1506,47 @@ edumind_miclase/
   (`XuntaSans-LICENZA.pdf`), el NOTICE cita a sus autores y el crédito viaja
   en el CSS de cada acta. `incrustarFuentes` solo pide las fuentes que el
   documento usa.
-  Pendiente, decidido con Luis: el acta de la sesión de avaliación (tipo
-  nuevo con un texto por alumno), editar la maqueta dentro de la app y la
+  Pendiente, decidido con Luis: editar la maqueta dentro de la app y la
   traducción del texto libre a galego en el aparato (sin probar).
+- **La sesión de evaluación es una tutoría de la clase, y su borrador sale
+  de las notas del boletín** (dic 2026; `db/actaEvaluacion.ts`, puro;
+  `acta-evaluacion.test.ts` y `sesion-evaluacion-ui.test.mjs`).
+  `TipoTutoria` gana `'evaluacion'` (sin esquema nuevo; `sinAlumnado(tipo)`
+  la trata como la de grupo) con `Tutoria.evaluacion` (inicial · 1 · 2 · 3 ·
+  final; `evaluacionPorFecha` la propone) y `Tutoria.valoraciones`
+  (`{ alumno_id, texto }[]`). **Las valoraciones no van en `alumnos` a
+  propósito**: nombrar a toda la clase metería la sesión en el historial de
+  tutorías de cada alumno (índice `*alumnos`). El editor enseña
+  `[data-sesion-evaluacion]` (`[data-evaluacion-elegir]`) y
+  `[data-valoraciones]` (un `[data-valoracion="<id>"]` por alumno de la
+  clase); «Proponer borrador desde las notas» (`[data-borrador-proponer]`)
+  llama a `borradorDeSesion(areas, alumnos, evaluacion, idioma, { verNeae })`
+  con lo que reúne `informes/sesionEvaluacion.ts` (`reunirDatosGrupo` +
+  `notasDeAlumno`: las notas del boletín; no calcula ninguna). Decisión de
+  Luis: **áreas y criterios**. Cada alumno: áreas no superadas con su nota,
+  en cada una sus `CRITERIOS_POR_AREA` (3) criterios más flojos con la
+  descripción recortada, áreas aprobadas un punto o más bajo la mediana y
+  áreas en las que destaca; lo débil y lo fuerte lo decide `puntosEnPeriodo`
+  (`analisisAlumno.ts`), la regla de Seguimiento. El grupo: media y
+  aprobados por área y cuántos alumnos dejan 0, 1, 2 o 3+ áreas sin superar;
+  va al apartado de clave `APARTADO_GENERAL`. La inicial mira lo anotado en
+  el primer trimestre y lo dice; sin notas no se cuenta ningún cero. Son
+  frases de plantilla en castellano o galego (el idioma del modelo, o el de
+  la app): **ni IA ni traducción**, así que no llevan la marca de la IA. Las
+  medidas (ACI, refuerzo) solo se nombran con `verNeae()`. El borrador no
+  guarda nada y **no pisa lo escrito sin preguntar**: con textos ya
+  escritos, `confirmar` ofrece sustituir o conservar (Esc conserva y solo se
+  rellena lo vacío). El acta lleva una fila por alumno de la clase, con
+  hueco si no hay texto, en la maqueta de centro (`[data-acta-valoraciones]`)
+  y en Lámina. Para ella el formato de centro ganó los orígenes `nivel` y
+  `evaluacion`, `CampoActa.inicial` (valor de partida), `localidad` (línea
+  «Pontevedra, 16 de decembro de 2026» antes de la firma) y las ayudas
+  `asistentes_ayuda`, `valoraciones_ayuda` y `acuerdos_ayuda` en `rotulos`;
+  un fichero con `documento: 'evaluacion'` es un modelo de este tipo. Hay
+  modelo de serie (`serie:evaluacion`). Es un acta del equipo docente, con
+  nombres y notas: no es para familias y no aplica `MINIMO_GRUPO`. **Un
+  aparato sin actualizar no conoce el tipo**: si vuelve a guardar la sesión
+  la deja como tutoría de familia; hay que actualizar todos antes de usarla.
 - **NEAE y evidencias vienen apagados** (`db/datosSensibles.ts`): un aparato
   nuevo no ofrece marcar NEAE ni capturar foto, audio o vídeo hasta que el
   docente los enciende en Alumnado (`AjustesDatosSensibles`,

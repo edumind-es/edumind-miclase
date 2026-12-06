@@ -21,7 +21,23 @@ export const TIPOS_TUTORIA: { valor: TipoTutoria; nombre: string; corto: string 
   { valor: 'alumno', nombre: 'Con el alumno o la alumna', corto: 'Alumno' },
   { valor: 'equipo', nombre: 'Con el equipo docente u orientación', corto: 'Equipo' },
   { valor: 'grupo', nombre: 'De grupo (toda la clase)', corto: 'Grupo' },
+  { valor: 'evaluacion', nombre: 'Sesión de evaluación', corto: 'Evaluación' },
 ]
+
+/** Las que son de la clase entera y no nombran alumnado en `alumnos`. */
+export const sinAlumnado = (t: TipoTutoria) => t === 'grupo' || t === 'evaluacion'
+
+/** La clave del apartado que recibe la valoración general del borrador de una sesión. */
+export const APARTADO_GENERAL = 'general'
+
+/** Qué evaluación toca por la fecha; el docente la cambia si no es esa. */
+export function evaluacionPorFecha(fecha: string): NonNullable<Tutoria['evaluacion']> {
+  const mes = Number(fecha.slice(5, 7))
+  if (mes === 9 || mes === 10) return 'inicial'
+  if (mes === 11 || mes === 12 || mes === 1) return '1'
+  if (mes >= 2 && mes <= 4) return '2'
+  return mes === 5 ? '3' : 'final'
+}
 
 export const MODALIDADES: { valor: ModalidadTutoria; nombre: string }[] = [
   { valor: 'presencial', nombre: 'Presencial' },
@@ -111,6 +127,13 @@ export const MODELOS_DE_SERIE: ModeloElegible[] = [
     ],
     con_seguimiento: true,
   },
+  {
+    clave: 'serie:evaluacion', serie: true,
+    nombre: 'Sesión de evaluación', tipo: 'evaluacion', modalidad: 'presencial',
+    orden_dia: [],
+    apartados: [ap(APARTADO_GENERAL, 'Valoración general del grupo')],
+    con_seguimiento: false,
+  },
 ]
 
 /** Sin modelo: lo mínimo que pide toda tutoría. */
@@ -173,12 +196,16 @@ export function tutoriaDesdeModelo(
 ): Omit<Tutoria, 'id' | 'updated_at' | 'deleted_at' | 'created_at'> {
   const m = normalizarModelo(modelo)
   const tipo = m.tipo
+  const fecha = datos.fecha ?? fechaLocal()
+  const iniciales = Object.fromEntries((modelo.formato?.campos ?? [])
+    .filter(c => !c.origen && c.inicial).map(c => [c.clave, c.inicial!]))
   return {
     grupo_id: datos.grupo_id,
-    fecha: datos.fecha ?? fechaLocal(),
+    fecha,
     tipo,
     modalidad: m.modalidad,
-    alumnos: tipo === 'grupo' ? [] : [...(datos.alumnos ?? [])],
+    alumnos: sinAlumnado(tipo) ? [] : [...(datos.alumnos ?? [])],
+    ...(tipo === 'evaluacion' ? { evaluacion: evaluacionPorFecha(fecha), valoraciones: [] } : {}),
     asistentes: [],
     modelo_clave: modelo.clave,
     modelo_nombre: modelo.nombre,
@@ -191,7 +218,7 @@ export function tutoriaDesdeModelo(
     revisados: [],
     // La maqueta del centro se copia como los apartados; los logos no: se
     // quedan en el modelo y el acta los busca al imprimir.
-    ...(modelo.formato ? { formato: JSON.parse(JSON.stringify(modelo.formato)), campos: {} } : {}),
+    ...(modelo.formato ? { formato: JSON.parse(JSON.stringify(modelo.formato)), campos: iniciales } : {}),
   }
 }
 
@@ -230,6 +257,12 @@ export function normalizarTutoria<T extends Partial<Tutoria>>(t: T): T & Pick<Tu
     ...(t.campos ? {
       campos: Object.fromEntries(Object.entries(t.campos)
         .filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim()])),
+    } : {}),
+    ...(t.valoraciones ? {
+      valoraciones: (Array.isArray(t.valoraciones) ? t.valoraciones : [])
+        .filter((v, i, l) => v && Number.isFinite(v.alumno_id) && (v.texto ?? '').trim()
+          && l.findIndex(o => o?.alumno_id === v.alumno_id) === i)
+        .map(v => ({ alumno_id: v.alumno_id, texto: v.texto.trim() })),
     } : {}),
     revisados: (Array.isArray(t.revisados) ? t.revisados : [])
       .filter((r, i, l) => r && Number.isFinite(r.tutoria_id) && r.clave

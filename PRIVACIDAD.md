@@ -318,6 +318,14 @@ dispositivo y lo recibe ese tercero.
   como un modelo de tutoría más (viaja en la copia de seguridad y, si se
   sincroniza, cifrado); no se envía a ningún servidor ni lleva datos de
   alumnado. La app no trae el modelo de ningún centro.
+- La **sesión de evaluación** (diciembre de 2026) es una tutoría de la clase
+  que guarda, además, un texto de valoración por alumno. El borrador de ese
+  texto se compone en el dispositivo con las notas que ya están en él (áreas
+  no superadas, criterios más flojos, áreas en las que destaca), con frases
+  fijas: no interviene ninguna IA ni sale nada del dispositivo. Las medidas
+  de atención a la diversidad solo se nombran si el docente tiene a la vista
+  los datos de NEAE. El acta resultante lleva nombres y calificaciones: es
+  un documento del equipo docente, no para las familias.
 - La **planificación semanal y el calendario** (noviembre de 2026) viven
   también solo en el aparato, como el resto del cuaderno: sesiones previstas
   por clase y eventos. No llevan datos de alumnado. El fichero .md que se

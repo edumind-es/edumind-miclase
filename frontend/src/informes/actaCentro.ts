@@ -14,13 +14,15 @@
 import { esc } from './lamina'
 import { fechaLegible, type Tutoria, type AcuerdoPendiente } from '../db/tutorias'
 import {
-  normalizarFormato, normalizarIdentidad, rotulo, valoresDeCabecera, cursoEscolarDe, TIPOGRAFIAS_ACTA,
+  normalizarFormato, normalizarIdentidad, rotulo, valoresDeCabecera, cursoEscolarDe, TIPOGRAFIAS_ACTA, ayudaDe, fechaLarga,
   type IdentidadCentro, type CampoActa, type FormatoActa,
 } from '../db/modeloCentro'
 
 export type ContextoActaCentro = {
   grupo: string
   cursoEscolar?: string
+  /** Curso de la clase («6.º»), para el campo «Nivel». */
+  nivel?: string
   nombresAlumnos: Map<number, string>
   revisados?: AcuerdoPendiente[]
   identidad?: IdentidadCentro | null
@@ -90,6 +92,14 @@ table.campos td.rot { width: 46mm; font-weight: 700; background: ${aclarar(color
 .caja ol { margin-left: 5mm; }
 .caja li { margin-bottom: 1.5mm; }
 .menor { font-size: 8.5pt; color: #555; }
+.ayuda { font-size: 8.5pt; color: #555; margin: -0.5mm 0 1.5mm; }
+table.valoraciones { width: 100%; border-collapse: collapse; margin-bottom: 6mm; }
+table.valoraciones th { text-align: left; font-size: 8.5pt; font-weight: 700; padding: 1.5mm 3mm; background: ${aclarar(color, 0.9)}; border: .25mm solid ${aclarar(color, 0.65)}; }
+table.valoraciones td { border: .25mm solid ${aclarar(color, 0.65)}; padding: 2mm 3mm; vertical-align: top; font-size: 9pt; white-space: pre-line; }
+table.valoraciones td.quien { width: 46mm; font-weight: 700; white-space: normal; }
+table.valoraciones tr { break-inside: avoid; }
+table.valoraciones td.hueco { height: 14mm; }
+.fecha-firma { text-align: right; margin: 4mm 0 3mm; break-after: avoid; }
 table.firmas { width: 100%; border-collapse: collapse; break-inside: avoid; table-layout: fixed; }
 table.firmas td { border: .25mm solid ${aclarar(color, 0.65)}; height: 24mm; vertical-align: top; text-align: center; padding: 2mm; font-weight: 700; font-size: 9.5pt; }
 .pie { font-size: 8pt; color: ${color}; border-top: .4mm solid ${color}; padding-top: 1.5mm; display: flex; justify-content: space-between; gap: 6mm; }
@@ -102,8 +112,8 @@ function parrafos(texto: string): string {
   return texto.trim().split(/\n{2,}/).map(p => `<p>${esc(p)}</p>`).join('')
 }
 
-function caja(titulo: string, contenido: string): string {
-  return `<div class="apartado"><h2>${esc(titulo)}</h2><div class="caja${contenido ? '' : ' vacia'}">${contenido}</div></div>`
+function caja(titulo: string, contenido: string, ayuda = ''): string {
+  return `<div class="apartado"><h2>${esc(titulo)}</h2>${ayuda ? `<p class="ayuda">${esc(ayuda)}</p>` : ''}<div class="caja${contenido ? '' : ' vacia'}">${contenido}</div></div>`
 }
 
 /** Un campo dentro de su celda: casillas, o su valor tal cual. */
@@ -138,7 +148,7 @@ export function documentoActaCentro(t: Tutoria, ctx: ContextoActaCentro): string
 
   // Tabla de campos: los marcados como `junto` comparten fila con el anterior
   const filas: { campo: CampoActa; valor: string }[][] = []
-  for (const cv of valoresDeCabecera(t, formato, { alumnos, grupo: ctx.grupo, cursoEscolar: curso })) {
+  for (const cv of valoresDeCabecera(t, formato, { alumnos, grupo: ctx.grupo, cursoEscolar: curso, nivel: ctx.nivel })) {
     if (cv.campo.junto && filas.length) filas[filas.length - 1].push(cv)
     else filas.push([cv])
   }
@@ -154,15 +164,31 @@ export function documentoActaCentro(t: Tutoria, ctx: ContextoActaCentro): string
   const partes: string[] = []
 
   // Sin campo de asistentes en la cabecera, van como apartado: no se pierden
-  if (!formato.campos.some(c => c.origen === 'asistentes') && (t.asistentes ?? []).length) {
-    partes.push(caja(r('asistentes'), `<ol>${t.asistentes.map(a =>
-      `<li>${esc(a.nombre || '—')}${a.rol ? ` <span class="menor">(${esc(a.rol)})</span>` : ''}</li>`).join('')}</ol>`))
+  // (en una sesión de evaluación la caja sale siempre: el profesorado asistente es parte del acta)
+  const esSesion = t.tipo === 'evaluacion'
+  if (!formato.campos.some(c => c.origen === 'asistentes') && ((t.asistentes ?? []).length || esSesion)) {
+    partes.push(caja(r('asistentes'), (t.asistentes ?? []).length ? `<ol>${t.asistentes.map(a =>
+      `<li>${esc(a.nombre || '—')}${a.rol ? ` <span class="menor">(${esc(a.rol)})</span>` : ''}</li>`).join('')}</ol>` : '', ayudaDe(formato, 'asistentes')))
   }
   if ((t.orden_dia ?? []).length) {
     partes.push(caja(r('orden_dia'), `<ol>${t.orden_dia.map(p =>
       `<li>${esc(p.texto)}${p.tratado ? '' : ` <span class="menor">(${esc(r('no_tratado'))})</span>`}</li>`).join('')}</ol>`))
   }
   for (const a of t.apartados ?? []) partes.push(caja(a.titulo, (a.texto ?? '').trim() ? parrafos(a.texto) : ''))
+
+  // Sesión de evaluación: una fila por alumno de la clase, con su valoración
+  // o con hueco para escribirla a mano.
+  if (esSesion) {
+    const textos = new Map((t.valoraciones ?? []).map(v => [v.alumno_id, v.texto]))
+    const clase = [...ctx.nombresAlumnos.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'))
+    const ayuda = ayudaDe(formato, 'valoraciones')
+    partes.push(`<div class="apartado" style="break-inside:auto"><h2>${esc(r('valoraciones'))}</h2>${ayuda ? `<p class="ayuda">${esc(ayuda)}</p>` : ''}
+      <table class="valoraciones" data-acta-valoraciones><thead><tr><th>${esc(r('alumno'))}</th><th>${esc(r('valoracion'))}</th></tr></thead><tbody>${
+        clase.map(([id, nombre]) => {
+          const texto = (textos.get(id) ?? '').trim()
+          return `<tr><td class="quien">${esc(nombre)}</td><td${texto ? '' : ' class="hueco"'}>${esc(texto)}</td></tr>`
+        }).join('')}</tbody></table></div>`)
+  }
 
   if (ctx.revisados?.length) {
     partes.push(caja(r('seguimiento'), `<ol>${ctx.revisados.map(x =>
@@ -180,10 +206,12 @@ export function documentoActaCentro(t: Tutoria, ctx: ContextoActaCentro): string
   partes.push(caja(r('acuerdos'), acuerdos.length || cita
     ? `${acuerdos.length ? `<ol>${acuerdos.map(a =>
         `<li>${esc(a.texto)}${detalle(a) ? ` <span class="menor">(${esc(detalle(a))})</span>` : ''}</li>`).join('')}</ol>` : ''}${cita}`
-    : ''))
+    : '', ayudaDe(formato, 'acuerdos')))
 
   const firmantes = formato.firmantes.length ? formato.firmantes : [r('tutor')]
-  const firmas = `<table class="firmas"><tr>${firmantes.map(f => `<td>${esc(f)}</td>`).join('')}</tr></table>`
+  const fechaFirma = formato.localidad
+    ? `<p class="fecha-firma">${esc(formato.localidad)}, ${esc(fechaLarga(t.fecha, formato.idioma))}</p>` : ''
+  const firmas = `${fechaFirma}<table class="firmas"><tr>${firmantes.map(f => `<td>${esc(f)}</td>`).join('')}</tr></table>`
 
   const titulo = formato.titulo.replace(/\{curso\}/g, curso)
   const pie = `<div class="pie"><span>${esc(formato.pie ?? titulo)}</span><span>${esc(fechaLegible(t.fecha.slice(0, 10)))}</span></div>`

@@ -11,14 +11,17 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Alumno } from '@/db/localDb'
 import {
   TIPOS_TUTORIA, MODALIDADES, ROLES_ASISTENTE, ESTADOS_ACUERDO,
-  acuerdosPendientes, fechaLegible, claveNueva, diaLocal,
+  acuerdosPendientes, fechaLegible, claveNueva, diaLocal, sinAlumnado, APARTADO_GENERAL,
   type Tutoria, type AcuerdoTutoria, type AcuerdoPendiente, type EstadoAcuerdo,
 } from '@/db/tutorias'
 import { guardarTutoria, eliminarTutoria, getTutoriasDeAlumno, revisarAcuerdo, getTutoria, getModeloTutoria } from '@/db/queries'
 import { documentoActaCentro, nombreFicheroActaCentro } from '@/informes/actaCentro'
 import { camposEditables, numeroDeReunion } from '@/db/modeloCentro'
 import Boton from '@/components/comunes/Boton'
-import { useT } from '@/i18n'
+import { useT, idiomaAhora } from '@/i18n'
+import { EVALUACIONES, NOMBRE_EVALUACION, borradorDeSesion, type Evaluacion } from '@/db/actaEvaluacion'
+import { areasDeSesion } from '@/informes/sesionEvaluacion'
+import { verNeae } from '@/db/datosSensibles'
 import { documentoActaTutoria, nombreFicheroActa } from '@/informes/actaTutoria'
 import { imprimir, descargarHTML } from '@/informes/lamina'
 
@@ -40,7 +43,7 @@ const nombreDeActa = (t: Tutoria) => t.formato ? nombreFicheroActaCentro(t) : no
  * revisados. Con maqueta de centro (`t.formato`) sale con ella, y los logos
  * se piden al modelo; sin ella, la Lámina de siempre.
  */
-export async function componerActa(t: Tutoria, grupo: { nombre: string; curso_escolar?: string }, alumnos: Alumno[]): Promise<string> {
+export async function componerActa(t: Tutoria, grupo: { nombre: string; curso_escolar?: string; curso?: string }, alumnos: Alumno[]): Promise<string> {
   const nombres = new Map(alumnos.map(a => [a.id!, nombreAlumno(a)]))
   const revisados: AcuerdoPendiente[] = []
   for (const r of t.revisados ?? []) {
@@ -49,14 +52,15 @@ export async function componerActa(t: Tutoria, grupo: { nombre: string; curso_es
     if (origen && acuerdo) revisados.push({ tutoria_id: origen.id!, fecha_tutoria: origen.fecha, alumnos: origen.alumnos, acuerdo, vencido: false })
   }
   const ctx = { grupo: grupo.nombre, cursoEscolar: grupo.curso_escolar, nombresAlumnos: nombres, revisados }
-  if (t.formato) return documentoActaCentro(t, { ...ctx, identidad: (await modeloDeCentroDe(t))?.identidad })
+  const nivel = grupo.curso ? (/^\d+$/.test(grupo.curso) ? `${grupo.curso}.º` : grupo.curso) : undefined
+  if (t.formato) return documentoActaCentro(t, { ...ctx, nivel, identidad: (await modeloDeCentroDe(t))?.identidad })
   return documentoActaTutoria(t, ctx)
 }
 
 export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGuardado }: {
   inicial: BorradorTutoria
   alumnos: Alumno[]
-  grupo: { nombre: string; curso_escolar?: string }
+  grupo: { nombre: string; curso_escolar?: string; curso?: string }
   onCerrar: () => void
   onGuardado: (id: number | null) => void
 }) {
@@ -79,7 +83,9 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
     return () => { vivo = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const esGrupo = t.tipo === 'grupo'
+  const esGrupo = sinAlumnado(t.tipo)
+  const esSesion = t.tipo === 'evaluacion'
+  const [proponiendo, setProponiendo] = useState(false)
 
   const poner = (c: Partial<BorradorTutoria>) => { setT(v => ({ ...v, ...c })); setCambios(true) }
 
@@ -120,6 +126,50 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
 
   const alumnosOrdenados = useMemo(
     () => [...alumnos].sort((a, b) => nombreAlumno(a).localeCompare(nombreAlumno(b), 'es')), [alumnos])
+
+  const idiomaActa = t.formato?.idioma ?? idiomaAhora()
+  const evaluacion: Evaluacion = t.evaluacion ?? '1'
+  const valoracionDe = (id: number) => t.valoraciones?.find(v => v.alumno_id === id)?.texto ?? ''
+  const ponerValoracion = (id: number, texto: string) =>
+    poner({ valoraciones: [...(t.valoraciones ?? []).filter(v => v.alumno_id !== id), { alumno_id: id, texto }] })
+
+  /**
+   * El borrador de la sesión desde las notas del cuaderno. No guarda nada: lo
+   * deja en el editor. Lo ya escrito solo se sustituye si el docente lo pide;
+   * si no, el borrador rellena lo que está vacío.
+   */
+  const proponer = async () => {
+    setProponiendo(true)
+    setMsg('')
+    try {
+      const b = borradorDeSesion(await areasDeSesion(t.grupo_id), alumnosOrdenados.map(a => a.id!), evaluacion, idiomaActa, { verNeae: verNeae() })
+      const general = t.apartados.find(a => a.clave === APARTADO_GENERAL) ?? t.apartados[0]
+      const escritos = alumnosOrdenados.filter(a => valoracionDe(a.id!).trim()).length + (general?.texto.trim() ? 1 : 0)
+      const sustituir = !escritos || await confirmar({
+        titulo: tr('sesion.sustituirTitulo'), texto: tr('sesion.sustituirTexto', { n: escritos }),
+        aceptar: tr('sesion.sustituir'), cancelar: tr('sesion.conservar'),
+      })
+      let puestos = 0
+      const valoraciones = b.alumnos.map(v => {
+        const antes = valoracionDe(v.alumno_id)
+        if (antes.trim() && !sustituir) return { alumno_id: v.alumno_id, texto: antes }
+        puestos++
+        return { alumno_id: v.alumno_id, texto: v.texto }
+      })
+      const ponerGeneral = !general?.texto.trim() || sustituir
+      if (ponerGeneral && !sustituir) puestos++
+      const apartados = !general
+        ? [{ clave: APARTADO_GENERAL, titulo: idiomaActa === 'gl' ? 'Valoración xeral do grupo' : 'Valoración general del grupo', texto: b.general }, ...t.apartados]
+        : t.apartados.map(a => a === general && ponerGeneral ? { ...a, texto: b.general } : a)
+      poner({ valoraciones, apartados })
+      const nombre = NOMBRE_EVALUACION[idiomaActa][evaluacion]
+      setMsg(!b.conDatos ? tr('sesion.sinNotas', { evaluacion: nombre })
+        : sustituir ? tr('sesion.propuesto', { n: b.conDatos, total: b.alumnos.length, evaluacion: nombre })
+        : tr('sesion.propuestoConservando', { n: puestos }))
+    } catch (e: any) {
+      setMsg(tr('sesion.noSePudo', { motivo: e?.message ?? String(e) }))
+    } finally { setProponiendo(false) }
+  }
 
   const alternarAlumno = (id: number) =>
     poner({ alumnos: t.alumnos.includes(id) ? t.alumnos.filter(x => x !== id) : [...t.alumnos, id] })
@@ -219,6 +269,18 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
             </select>
           </div>
         </div>
+
+        {esSesion && (
+          <div style={bloque} data-sesion-evaluacion>
+            <span id="tut-evaluacion" style={etiqueta}>{tr('sesion.evaluacion')}</span>
+            <div role="group" aria-labelledby="tut-evaluacion" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {EVALUACIONES.map(e => (
+                <Boton key={e} variante={evaluacion === e ? 'primario' : 'secundario'} aria-pressed={evaluacion === e}
+                  data-evaluacion-elegir={e} onClick={() => poner({ evaluacion: e })}>{NOMBRE_EVALUACION[idiomaActa][e]}</Boton>
+              ))}
+            </div>
+          </div>
+        )}
 
         {t.formato && (
           <div style={bloque} data-campos-centro>
@@ -323,6 +385,26 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
               onChange={e => poner({ apartados: t.apartados.map((x, j) => j === i ? { ...x, texto: e.target.value } : x) })} />
           </div>
         ))}
+
+        {esSesion && (
+          <div style={bloque} data-valoraciones>
+            <span style={etiqueta}>{tr('sesion.valoraciones')}</span>
+            <p style={{ fontSize: 12, color: 'var(--gris-600)', margin: '0 0 8px', lineHeight: 1.45 }}>{tr('sesion.valoracionesAyuda')}</p>
+            <Boton variante="primario" data-borrador-proponer disabled={proponiendo || !alumnosOrdenados.length} onClick={proponer}>
+              {proponiendo ? tr('sesion.proponiendo') : tr('sesion.proponer')}
+            </Boton>
+            <div style={{ marginTop: 10 }}>
+              {alumnosOrdenados.map(a => (
+                <div key={a.id} style={{ marginBottom: 8 }}>
+                  <label htmlFor={`tut-val-${a.id}`} style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 2 }}>{nombreAlumno(a)}</label>
+                  <textarea id={`tut-val-${a.id}`} rows={3} value={valoracionDe(a.id!)} data-valoracion={a.id}
+                    aria-label={tr('sesion.valoracionDe', { nombre: nombreAlumno(a) })}
+                    onChange={e => ponerValoracion(a.id!, e.target.value)} style={{ width: '100%' }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {anteriores.length > 0 && (
           <div style={{ ...bloque, background: 'var(--ambar-100, #fef3c7)', borderRadius: 8, padding: '10px 12px' }} data-acuerdos-anteriores>

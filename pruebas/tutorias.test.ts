@@ -33,8 +33,8 @@ const tut = (id: number, extra: Partial<Tutoria> = {}): Tutoria => ({
 
 console.log('1. Del modelo a la tutoría')
 const familia = MODELOS_DE_SERIE.find(m => m.clave === 'serie:familia')!
-ok(MODELOS_DE_SERIE.length === 3, 'hay tres modelos de serie', MODELOS_DE_SERIE.map(m => m.nombre).join(' · '))
-ok(MODELOS_DE_SERIE.every(m => m.apartados.some(a => a.clave === 'temas')), 'todos llevan «Temas tratados»')
+ok(MODELOS_DE_SERIE.length === 4, 'hay cuatro modelos de serie: tres de tutoría y la sesión de evaluación', MODELOS_DE_SERIE.map(m => m.nombre).join(' · '))
+ok(MODELOS_DE_SERIE.filter(m => m.tipo !== 'evaluacion').every(m => m.apartados.some(a => a.clave === 'temas')), 'los de tutoría llevan «Temas tratados»')
 const b = tutoriaDesdeModelo(familia, { grupo_id: 7, alumnos: [10, 11], fecha: '2026-11-05T17:00' })
 ok(b.grupo_id === 7 && b.alumnos.join() === '10,11' && b.fecha === '2026-11-05T17:00', 'lleva clase, alumnado y fecha')
 ok(b.apartados.length === familia.apartados.length && b.apartados[0].titulo === familia.apartados[0].titulo, 'copia los apartados en su orden')
@@ -119,8 +119,8 @@ const propios: ModeloTutoria[] = [
   { id: 52, nombre: 'Borrado', tipo: 'familia', modalidad: 'presencial', apartados: [], orden_dia: [], con_seguimiento: false, deleted_at: '2026-11-01T00:00:00Z' },
 ]
 const eleg = modelosElegibles(propios)
-ok(eleg.slice(0, 3).every(m => m.serie), 'los de serie van delante')
-ok(eleg.slice(3, 5).map(m => m.nombre).join() === 'Alfa,Zeta', 'luego los propios por nombre')
+ok(eleg.slice(0, 4).every(m => m.serie), 'los de serie van delante')
+ok(eleg.slice(4, 6).map(m => m.nombre).join() === 'Alfa,Zeta', 'luego los propios por nombre')
 ok(!eleg.some(m => m.nombre === 'Borrado'), 'un modelo borrado no se ofrece')
 ok(eleg[eleg.length - 1].clave === 'serie:blanco', '«En blanco» al final')
 ok(eleg.find(m => m.id === 51)!.clave === 'propio:51', 'la clave de un propio lleva su id')

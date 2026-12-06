@@ -10,6 +10,7 @@
  * Imprimir y guardar van por `imprimir` y `descargarHTML` de `lamina`.
  */
 import { documento, hoja, cabecera, pie, seccion, esc } from './lamina'
+import { NOMBRE_EVALUACION, esEvaluacion } from '../db/actaEvaluacion'
 import {
   nombreTipo, nombreModalidad, nombreEstado, fechaLegible,
   type Tutoria, type AcuerdoPendiente,
@@ -67,6 +68,18 @@ export function documentoActaTutoria(t: Tutoria, ctx: ContextoActa): string {
     secciones.push(seccion(num(), a.titulo, parrafos(a.texto)))
   }
 
+  // Sesión de evaluación: la valoración de cada alumno de la clase
+  if (t.tipo === 'evaluacion') {
+    const textos = new Map((t.valoraciones ?? []).map(v => [v.alumno_id, v.texto]))
+    const clase = [...ctx.nombresAlumnos.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'))
+    secciones.push(seccion(num(), 'Valoraciones individualizadas del alumnado', clase.length
+      ? `<table><thead><tr><th style="width:42mm">Alumno/a</th><th>Valoración</th></tr></thead><tbody>${
+          clase.map(([id, nombre]) => `<tr style="break-inside:avoid"><td style="width:42mm"><b>${esc(nombre)}</b></td>
+            <td style="white-space:pre-line;font-size:9pt">${esc((textos.get(id) ?? '').trim() || '—')}</td></tr>`).join('')
+        }</tbody></table>`
+      : `<p class="vacio">Esta clase no tiene alumnado.</p>`))
+  }
+
   // Revisión de acuerdos anteriores
   if (ctx.revisados?.length) {
     secciones.push(seccion(num(), 'Seguimiento de acuerdos anteriores',
@@ -114,15 +127,17 @@ export function documentoActaTutoria(t: Tutoria, ctx: ContextoActa): string {
     }</div>`)
   }
 
+  const tituloActa = t.tipo === 'evaluacion' ? 'Acta de la sesión de evaluación' : 'Acta de tutoría'
   const contenido = `
-    ${cabecera('Acta de tutoría')}
+    ${cabecera(tituloActa)}
     <div class="kicker">${esc(nombreTipo(t.tipo))}</div>
-    <div class="display">Acta de tutoría</div>
+    <div class="display">${tituloActa}</div>
     <div class="subtitulo">${esc(alumnos.length ? alumnos.join(' · ') : `Grupo ${ctx.grupo}`)}</div>
     ${metas([
       ['Fecha', fechaLegible(t.fecha)],
       ['Clase', ctx.grupo],
       ['Curso', ctx.cursoEscolar ?? ''],
+      ['Evaluación', esEvaluacion(t.evaluacion) && t.tipo === 'evaluacion' ? NOMBRE_EVALUACION.es[t.evaluacion] : ''],
       ['Modalidad', nombreModalidad(t.modalidad)],
       ['Modelo', t.modelo_nombre ?? ''],
     ])}

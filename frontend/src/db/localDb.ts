@@ -199,7 +199,7 @@ export interface Medida extends Sincronizable {
 }
 
 /** Con quién es la tutoría. 'grupo' es la de toda la clase y puede ir sin alumno. */
-export type TipoTutoria = 'familia' | 'alumno' | 'equipo' | 'grupo'
+export type TipoTutoria = 'familia' | 'alumno' | 'equipo' | 'grupo' | 'evaluacion'
 export type ModalidadTutoria = 'presencial' | 'telefono' | 'videollamada'
 /** Estado de un acuerdo: se revisa en las tutorías siguientes. */
 export type EstadoAcuerdo = 'pendiente' | 'cumplido' | 'no_cumplido'
@@ -242,7 +242,9 @@ export interface CampoActa {
   tipo: 'texto' | 'texto_largo' | 'hora' | 'opciones'
   /** Solo con `tipo: 'opciones'`: se marca una. */
   opciones?: string[]
-  origen?: 'alumnado' | 'fecha' | 'hora' | 'asistentes' | 'curso' | 'clase'
+  origen?: 'alumnado' | 'fecha' | 'hora' | 'asistentes' | 'curso' | 'clase' | 'nivel' | 'evaluacion'
+  /** Valor con el que nace el campo en cada acta («Sesión da avaliación»). */
+  inicial?: string
   /** Va en la misma fila que el campo anterior (Data · Hora inicio · Hora remate). */
   junto?: boolean
   /** El editor propone el valor: qué número de reunión es en el curso. */
@@ -267,6 +269,8 @@ export interface FormatoActa {
   /** Tipografía del acta, de las que trae la app (`TIPOGRAFIAS_ACTA`). Sin ella, Outfit. */
   tipografia?: 'xunta-sans'
   pie?: string
+  /** Localidad de la línea de fecha que precede a la firma («Pontevedra, 9 de decembro de 2026»). */
+  localidad?: string
 }
 
 /** Nombre, código y logos del centro. Los logos son `data:image/…` y no salen del aparato. */
@@ -303,6 +307,14 @@ export interface Tutoria extends Sincronizable {
   formato?: FormatoActa | null
   /** Valores de los campos de cabecera que se escriben a mano, por clave. */
   campos?: Record<string, string>
+  /** Solo en una sesión de evaluación: cuál es (`EVALUACIONES`, `db/actaEvaluacion.ts`). */
+  evaluacion?: 'inicial' | '1' | '2' | '3' | 'final' | null
+  /**
+   * Solo en una sesión de evaluación: la valoración de cada alumno. Va aquí y
+   * no en `alumnos` a propósito: nombrar a toda la clase metería la sesión en
+   * el historial de tutorías de cada uno.
+   */
+  valoraciones?: { alumno_id: number; texto: string }[]
   created_at?: string
 }
 

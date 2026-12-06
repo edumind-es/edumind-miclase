@@ -128,17 +128,28 @@ export function analizarAlumno(
   })
 
   // Puntos débiles y fuertes, con la nota final de cada criterio.
-  const conNota = criterios.filter(c => c.periodos.final.valor != null && !c.adaptado).map(c => ({
-    criterio_id: c.id, valor: c.periodos.final.valor!, mediana: c.periodos.final.grupo?.mediana ?? null, diferencia: c.periodos.final.diferencia,
-  }))
-  const debiles = conNota
-    .filter(c => c.valor < 5 || (c.diferencia != null && c.diferencia <= -1))
-    .sort((a, b) => a.valor - b.valor || (a.diferencia ?? 0) - (b.diferencia ?? 0))
-  const fuertes = conNota
-    .filter(c => c.valor >= 5 && c.diferencia != null && c.diferencia >= 1)
-    .sort((a, b) => (b.diferencia ?? 0) - (a.diferencia ?? 0) || b.valor - a.valor)
+  const { debiles, fuertes } = puntosEnPeriodo(criterios, 'final')
 
   return { alumno_id, area, instrumentos, criterios, debiles, fuertes }
+}
+
+/**
+ * Los puntos débiles y fuertes de un alumno en un periodo, con la regla de
+ * siempre: débil es un suspenso o un punto o más bajo la mediana del grupo;
+ * fuerte, un aprobado un punto o más sobre ella. Un criterio adaptado no entra.
+ */
+export function puntosEnPeriodo(criterios: FilaAnalisis[], periodo: Periodo): { debiles: PuntoDebil[]; fuertes: PuntoDebil[] } {
+  const conNota = criterios.filter(c => c.periodos[periodo].valor != null && !c.adaptado).map(c => ({
+    criterio_id: c.id, valor: c.periodos[periodo].valor!, mediana: c.periodos[periodo].grupo?.mediana ?? null, diferencia: c.periodos[periodo].diferencia,
+  }))
+  return {
+    debiles: conNota
+      .filter(c => c.valor < 5 || (c.diferencia != null && c.diferencia <= -1))
+      .sort((a, b) => a.valor - b.valor || (a.diferencia ?? 0) - (b.diferencia ?? 0)),
+    fuertes: conNota
+      .filter(c => c.valor >= 5 && c.diferencia != null && c.diferencia >= 1)
+      .sort((a, b) => (b.diferencia ?? 0) - (a.diferencia ?? 0) || b.valor - a.valor),
+  }
 }
 
 // ── Exámenes ──────────────────────────────────────────────────────────────
