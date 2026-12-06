@@ -13,7 +13,7 @@ import { useParametrosClase } from '@/contexto/useParametrosClase'
 import { getAlumnosByGrupo, getTutorias, getModelosTutoria, revisarAcuerdo } from '@/db/queries'
 import {
   TIPOS_TUTORIA, filtrarTutorias, acuerdosPendientes, proximasCitas, modelosElegibles,
-  tutoriaDesdeModelo, fechaLegible, nombreTipo, diaLocal,
+  tutoriaDesdeModelo, fechaLegible, nombreTipo, diaLocal, sinAlumnado,
   type Tutoria, type TipoTutoria, type ModeloElegible,
 } from '@/db/tutorias'
 import type { Alumno } from '@/db/localDb'
@@ -95,7 +95,7 @@ export default function TutoriasPage() {
     )
   }
 
-  const nombresAlumnos = (t: Tutoria) => t.tipo === 'grupo' && !t.alumnos.length
+  const nombresAlumnos = (t: Tutoria) => sinAlumnado(t.tipo) && !t.alumnos.length
     ? 'Toda la clase'
     : t.alumnos.map(id => nombreCorto(porId.get(id))).join(', ') || 'Sin alumnado'
 

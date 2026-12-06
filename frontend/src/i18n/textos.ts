@@ -250,6 +250,35 @@ const es = {
   'noEncontrada.titulo': 'Esta página no existe',
   'noEncontrada.texto': 'Puede que el enlace esté mal escrito o que sea de una versión anterior de la aplicación. Tus datos siguen donde estaban, en este dispositivo.',
   'noEncontrada.volver': 'Volver al inicio',
+
+  // ── Modelo de acta de centro (tutorías) ──
+  'modelos.importar': 'Importar modelo de centro',
+  'modelos.importarAyuda': 'El modelo de acta de tu centro es un fichero .miclase-modelo.json. Se queda en este aparato: no se envía a ningún servidor.',
+  'modelos.importado': 'Modelo «{nombre}» importado. Ya puedes elegirlo al crear una tutoría.',
+  'modelos.noImportado': 'No se pudo importar: {motivo}',
+  'modelos.exportar': 'Exportar',
+  'modelos.exportado': 'Modelo «{nombre}» guardado como fichero.',
+  'modelos.deCentro': 'de centro',
+  'tutoria.camposCentro': 'Datos del acta del centro',
+  'tutoria.ponerNumero': 'Poner {n}',
+  'tutoria.actaDeCentro': 'El acta sale con la maqueta de «{modelo}».',
+  'tutoria.actaSinLogos': 'El modelo de centro ya no está en este aparato: el acta sale sin sus logos.',
+
+  // ── Sesión de evaluación ──
+  'sesion.evaluacion': 'Evaluación',
+  'sesion.valoraciones': 'Valoración de cada alumno',
+  'sesion.valoracionesAyuda': 'El borrador sale de las notas del cuaderno: áreas no superadas, sus criterios más flojos y áreas en las que destaca. Es una propuesta para el equipo docente: corrígela antes de imprimir.',
+  'sesion.proponer': 'Proponer borrador desde las notas',
+  'sesion.proponiendo': 'Leyendo las notas…',
+  'sesion.sustituirTitulo': '¿Sustituir lo que ya está escrito?',
+  'sesion.sustituirTexto': 'Hay {n} textos escritos en esta sesión. Si los sustituyes, el borrador ocupa su lugar. Si los conservas, el borrador solo rellena lo que está vacío.',
+  'sesion.sustituir': 'Sustituir por el borrador',
+  'sesion.conservar': 'Conservar lo escrito',
+  'sesion.propuesto': 'Borrador propuesto para {n} de {total} alumnos con notas en «{evaluacion}». Nada se guarda hasta que pulses «Guardar».',
+  'sesion.propuestoConservando': 'Borrador puesto solo en lo que estaba vacío ({n} textos). Nada se guarda hasta que pulses «Guardar».',
+  'sesion.sinNotas': 'No hay notas en «{evaluacion}» todavía: el borrador lo dice en cada alumno.',
+  'sesion.noSePudo': 'No se pudo preparar el borrador: {motivo}',
+  'sesion.valoracionDe': 'Valoración de {nombre}',
 } as const
 
 export type Clave = keyof typeof es
@@ -477,6 +506,33 @@ const gl: Record<Clave, string> = {
   'noEncontrada.titulo': 'Esta páxina non existe',
   'noEncontrada.texto': 'Pode que a ligazón estea mal escrita ou que sexa dunha versión anterior da aplicación. Os teus datos seguen onde estaban, neste dispositivo.',
   'noEncontrada.volver': 'Volver ao inicio',
+
+  'modelos.importar': 'Importar modelo de centro',
+  'modelos.importarAyuda': 'O modelo de acta do teu centro é un ficheiro .miclase-modelo.json. Queda neste aparello: non se envía a ningún servidor.',
+  'modelos.importado': 'Modelo «{nombre}» importado. Xa podes escollelo ao crear unha titoría.',
+  'modelos.noImportado': 'Non se puido importar: {motivo}',
+  'modelos.exportar': 'Exportar',
+  'modelos.exportado': 'Modelo «{nombre}» gardado como ficheiro.',
+  'modelos.deCentro': 'de centro',
+  'tutoria.camposCentro': 'Datos da acta do centro',
+  'tutoria.ponerNumero': 'Poñer {n}',
+  'tutoria.actaDeCentro': 'A acta sae coa maqueta de «{modelo}».',
+  'tutoria.actaSinLogos': 'O modelo de centro xa non está neste aparello: a acta sae sen os seus logos.',
+
+  'sesion.evaluacion': 'Avaliación',
+  'sesion.valoraciones': 'Valoración de cada alumno',
+  'sesion.valoracionesAyuda': 'O borrador sae das notas do caderno: áreas non superadas, os seus criterios máis frouxos e áreas nas que destaca. É unha proposta para o equipo docente: corríxea antes de imprimir.',
+  'sesion.proponer': 'Propoñer borrador desde as notas',
+  'sesion.proponiendo': 'Lendo as notas…',
+  'sesion.sustituirTitulo': 'Substituír o que xa está escrito?',
+  'sesion.sustituirTexto': 'Hai {n} textos escritos nesta sesión. Se os substitúes, o borrador ocupa o seu lugar. Se os conservas, o borrador só enche o que está baleiro.',
+  'sesion.sustituir': 'Substituír polo borrador',
+  'sesion.conservar': 'Conservar o escrito',
+  'sesion.propuesto': 'Borrador proposto para {n} de {total} alumnos con notas en «{evaluacion}». Nada se garda ata que premas «Gardar».',
+  'sesion.propuestoConservando': 'Borrador posto só no que estaba baleiro ({n} textos). Nada se garda ata que premas «Gardar».',
+  'sesion.sinNotas': 'Non hai notas en «{evaluacion}» aínda: o borrador dío en cada alumno.',
+  'sesion.noSePudo': 'Non se puido preparar o borrador: {motivo}',
+  'sesion.valoracionDe': 'Valoración de {nombre}',
 }
 
 export const TEXTOS: Record<Idioma, Record<Clave, string>> = { es, gl }

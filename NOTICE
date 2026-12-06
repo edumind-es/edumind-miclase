@@ -21,6 +21,19 @@ Third-party fonts bundled in frontend/public/fonts/ (used by the printed
 The OFL requires the license notice to travel with the font files; it does
 not affect the license of this application.
 
+Also bundled in frontend/public/fonts/, NOT under the license of this
+application and NOT under the OFL:
+
+  - Xunta Sans      NM type – Xunta de Galicia 2020.
+                    Created by María Ramos and Noel Pretorius (NM type) for
+                    Xunta de Galicia. License: CC BY-ND 4.0
+                    (frontend/public/fonts/XuntaSans-LICENZA.pdf).
+                    https://www.xunta.gal/identidade-corporativa/tipografia
+                    The four .woff2 files are the unmodified ones from the
+                    official package (XuntaSans1.0.zip). They must not be
+                    modified, subsetted or converted. Used only by the
+                    printed record of a school template that asks for it.
+
 Third-party software bundled in frontend/public/aulamap/ (the classroom plan):
 
   - AulaMap         (c) 2026 Juan José de Haro (jjdeharo)

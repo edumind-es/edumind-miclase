@@ -6,13 +6,17 @@
  *
  * Los modelos no son de ninguna clase: sirven para todas.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   TIPOS_TUTORIA, MODALIDADES, modelosElegibles, claveNueva, nombreTipo,
   type ModeloElegible, type ModeloTutoria,
 } from '@/db/tutorias'
 import { getModelosTutoria, guardarModeloTutoria, eliminarModeloTutoria } from '@/db/queries'
 
+import { modeloAFichero, modeloDeFichero, nombreFicheroModelo, EXTENSION_MODELO } from '@/db/modeloCentro'
+import { descargarFichero } from '@/utils/compartir'
+import Boton from '@/components/comunes/Boton'
+import { useT } from '@/i18n'
 import { confirmar } from '@/utils/confirmar'
 type Borrador = Omit<ModeloTutoria, 'updated_at' | 'deleted_at' | 'created_at'>
 
@@ -23,6 +27,10 @@ const borradorDe = (m: ModeloElegible, copia: boolean): Borrador => ({
   apartados: m.apartados.map(a => ({ ...a })),
   orden_dia: [...m.orden_dia],
   con_seguimiento: m.con_seguimiento,
+  // La copia de un modelo de centro se lleva su maqueta y sus logos. Al
+  // editar no se nombran: así el guardado no los toca.
+  ...(copia && m.formato ? { formato: m.formato } : {}),
+  ...(copia && m.identidad ? { identidad: m.identidad } : {}),
 })
 
 const VACIO: Borrador = {
@@ -34,6 +42,28 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
   const [modelos, setModelos] = useState<ModeloElegible[]>([])
   const [editando, setEditando] = useState<Borrador | null>(null)
   const [msg, setMsg] = useState('')
+  const tr = useT()
+  const fichero = useRef<HTMLInputElement>(null)
+
+  /** El modelo de centro entra por un fichero y se guarda como modelo propio. */
+  const importar = async (f: File | undefined) => {
+    if (!f) return
+    try {
+      const { modelo, avisos } = modeloDeFichero(await f.text())
+      await guardarModeloTutoria(modelo)
+      setMsg([tr('modelos.importado', { nombre: modelo.nombre }), ...avisos].join(' '))
+      cargar()
+    } catch (e: any) {
+      setMsg(tr('modelos.noImportado', { motivo: e?.message ?? String(e) }))
+    } finally {
+      if (fichero.current) fichero.current.value = ''
+    }
+  }
+
+  const exportar = async (m: ModeloElegible) => {
+    const r = await descargarFichero(nombreFicheroModelo(m.nombre), modeloAFichero(m), 'application/json', m.nombre)
+    if (r !== 'cancelado') setMsg(tr('modelos.exportado', { nombre: m.nombre }))
+  }
 
   const cargar = async () => setModelos(modelosElegibles(await getModelosTutoria()).filter(m => m.clave !== 'serie:blanco'))
   useEffect(() => { cargar() }, [])
@@ -84,7 +114,8 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
             <div key={m.clave} data-modelo-fila={m.clave}
               style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--gris-200)', flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 240px' }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{m.nombre} {m.serie && <span className="badge" style={{ background: 'var(--gris-100)', color: 'var(--gris-600)', fontSize: 11 }}>de serie</span>}</div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>{m.nombre} {m.serie && <span className="badge" style={{ background: 'var(--gris-100)', color: 'var(--gris-600)', fontSize: 11 }}>de serie</span>}
+                  {m.formato && <span className="badge" data-modelo-de-centro style={{ background: 'var(--gris-100)', color: 'var(--gris-600)', fontSize: 11 }}>{tr('modelos.deCentro')}</span>}</div>
                 <div style={{ fontSize: 12, color: 'var(--gris-600)' }}>
                   {nombreTipo(m.tipo)} · {m.apartados.map(a => a.titulo).join(' · ')}
                 </div>
@@ -96,11 +127,19 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
                   onClick={() => { setMsg(''); setEditando(borradorDe(m, false)) }}>Editar</button>
                 <button className="btn-secondary" style={{ fontSize: 12.5, padding: '4px 10px' }} data-modelo-borrar
                   onClick={() => borrar(m)}>Borrar</button>
+                <button className="btn-secondary" style={{ fontSize: 12.5, padding: '4px 10px' }} data-modelo-exportar
+                  onClick={() => exportar(m)}>{tr('modelos.exportar')}</button>
               </>}
             </div>
           ))}
           <button className="btn-primary" style={{ marginTop: 14 }} data-modelo-nuevo
             onClick={() => { setMsg(''); setEditando({ ...VACIO, apartados: VACIO.apartados.map(a => ({ ...a })) }) }}>+ Modelo nuevo</button>
+          <div data-modelo-importar-bloque style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--gris-200)' }}>
+            <input ref={fichero} type="file" accept={`${EXTENSION_MODELO},.json,application/json`} hidden data-modelo-importar-fichero
+              onChange={e => importar(e.target.files?.[0])} />
+            <Boton data-modelo-importar onClick={() => { setMsg(''); fichero.current?.click() }}>{tr('modelos.importar')}</Boton>
+            <p style={{ fontSize: 12, color: 'var(--gris-600)', margin: '6px 0 0' }}>{tr('modelos.importarAyuda')}</p>
+          </div>
         </>}
 
         {editando && (

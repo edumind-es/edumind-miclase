@@ -1,0 +1,39 @@
+{
+  "miclase_modelo": 1,
+  "documento": "tutoria",
+  "nombre": "Acta de titoría · CEIP de Proba",
+  "tipo": "familia",
+  "modalidad": "presencial",
+  "orden_dia": [],
+  "apartados": [
+    { "clave": "temas", "titulo": "Temas tratados", "texto": "" },
+    { "clave": "resumo", "titulo": "Resumo da reunión", "texto": "" }
+  ],
+  "con_seguimiento": false,
+  "formato": {
+    "titulo": "Acta de rexistro de titoría. Curso {curso}",
+    "idioma": "gl",
+    "color": "#0B6FB3",
+    "tipografia": "xunta-sans",
+    "campos": [
+      { "clave": "familia", "rotulo": "Familia convocada", "tipo": "texto", "origen": "alumnado" },
+      { "clave": "lugar", "rotulo": "Lugar de reunión", "tipo": "texto" },
+      { "clave": "caracter", "rotulo": "Carácter", "tipo": "opciones", "opciones": ["Ordinaria", "Urxente"], "junto": true },
+      { "clave": "numero", "rotulo": "N.º de reunión", "tipo": "texto", "sugerir": "numero_reunion" },
+      { "clave": "data", "rotulo": "Data", "tipo": "texto", "origen": "fecha", "junto": true },
+      { "clave": "inicio", "rotulo": "Hora inicio", "tipo": "hora", "origen": "hora", "junto": true },
+      { "clave": "remate", "rotulo": "Hora remate", "tipo": "hora", "junto": true },
+      { "clave": "titor", "rotulo": "Titor/a", "tipo": "texto" },
+      { "clave": "proposito", "rotulo": "Propósito", "tipo": "texto_largo" },
+      { "clave": "asistentes", "rotulo": "Asistentes/as", "tipo": "texto_largo", "origen": "asistentes" }
+    ],
+    "firmantes": ["O/A titor/a", "O/A mestre/a especialista"],
+    "rotulos": { "acuerdos": "Acordos:" },
+    "pie": "Acta de rexistro de titoría"
+  },
+  "identidad": {
+    "nombre": "Colexio de Educación Primaria de Proba",
+    "codigo": "Código 00000000",
+    "logo_izquierda": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+  }
+}

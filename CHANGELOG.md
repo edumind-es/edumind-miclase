@@ -13,6 +13,31 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.5.0] — 2026-12-06
+
+### Añadido
+- **Modelo de acta de tu centro, importable.** En Tutorías → «Modelos» se
+  importa un fichero `.miclase-modelo.json` con el acta del centro: cabecera
+  con su nombre y sus logos, título, campos propios («Lugar de reunión»,
+  «Hora remate», «Ordinaria / Urxente»), los apartados y quién firma. La
+  tutoría hecha con él pide esos campos y su acta sale con la maqueta del
+  centro, en el idioma del modelo. El fichero se queda en el aparato: no va
+  a ningún servidor. Un modelo propio se exporta para pasarlo a un compañero.
+- **Xunta Sans en las actas de centro.** Un modelo puede pedir la tipografía
+  oficial de la Xunta de Galicia y su acta sale con ella, también en el
+  `.html` guardado. La app trae los cuatro ficheros oficiales sin modificar
+  (Xunta Sans, NM type – Xunta de Galicia 2020; licencia CC BY-ND 4.0).
+- **Acta de la sesión de evaluación.** En Tutorías hay un tipo nuevo,
+  «Sesión de evaluación», de la clase entera: se elige la evaluación
+  (inicial, 1.ª, 2.ª, 3.ª o final) y «Proponer borrador desde las notas»
+  escribe la valoración del grupo (media y aprobados por área, cuántos
+  alumnos dejan áreas sin superar) y la de cada alumno: áreas no superadas,
+  sus criterios más flojos y áreas en las que destaca. Son las notas del
+  boletín, sin IA; el borrador sale en el idioma del modelo y no pisa lo
+  escrito sin preguntar. El acta lleva una fila por alumno, también con el
+  modelo de un centro. **Hay que actualizar todos los aparatos antes de
+  usarla**: uno sin actualizar no conoce este tipo de tutoría.
+
 ## [2.4.2] — 2026-12-04
 
 ### Arreglado

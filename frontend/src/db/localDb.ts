@@ -199,7 +199,7 @@ export interface Medida extends Sincronizable {
 }
 
 /** Con quién es la tutoría. 'grupo' es la de toda la clase y puede ir sin alumno. */
-export type TipoTutoria = 'familia' | 'alumno' | 'equipo' | 'grupo'
+export type TipoTutoria = 'familia' | 'alumno' | 'equipo' | 'grupo' | 'evaluacion'
 export type ModalidadTutoria = 'presencial' | 'telefono' | 'videollamada'
 /** Estado de un acuerdo: se revisa en las tutorías siguientes. */
 export type EstadoAcuerdo = 'pendiente' | 'cumplido' | 'no_cumplido'
@@ -230,6 +230,57 @@ export interface AcuerdoTutoria {
  * COPIA del modelo al crearla: cambiar el modelo después no reescribe actas.
  * Las listas van como arrays de verdad (la fusión los compara como JSON).
  */
+/**
+ * Un campo de la cabecera de un acta de centro («Lugar de reunión», «Hora
+ * remate», «Ordinaria / Urxente»). Con `origen`, el valor no se escribe: sale
+ * de lo que la tutoría ya guarda. Sin él, el docente lo rellena y se guarda en
+ * `Tutoria.campos` por su clave.
+ */
+export interface CampoActa {
+  clave: string
+  rotulo: string
+  tipo: 'texto' | 'texto_largo' | 'hora' | 'opciones'
+  /** Solo con `tipo: 'opciones'`: se marca una. */
+  opciones?: string[]
+  origen?: 'alumnado' | 'fecha' | 'hora' | 'asistentes' | 'curso' | 'clase' | 'nivel' | 'evaluacion'
+  /** Valor con el que nace el campo en cada acta («Sesión da avaliación»). */
+  inicial?: string
+  /** Va en la misma fila que el campo anterior (Data · Hora inicio · Hora remate). */
+  junto?: boolean
+  /** El editor propone el valor: qué número de reunión es en el curso. */
+  sugerir?: 'numero_reunion'
+}
+
+/**
+ * Cómo es el acta de un centro: su título, los campos de la cabecera, quién
+ * firma y cómo se llaman las partes fijas. Viene de un modelo importado
+ * (`db/modeloCentro.ts`) y se COPIA a cada tutoría, como los apartados. No
+ * lleva imágenes: los logos son de `IdentidadCentro` y se quedan en el modelo.
+ */
+export interface FormatoActa {
+  titulo: string
+  idioma: 'es' | 'gl'
+  campos: CampoActa[]
+  firmantes: string[]
+  /** Rótulos de las partes fijas (asistentes, acuerdos…); lo que falte sale del idioma. */
+  rotulos: Record<string, string>
+  /** Color de filetes y títulos, '#rrggbb'. */
+  color?: string
+  /** Tipografía del acta, de las que trae la app (`TIPOGRAFIAS_ACTA`). Sin ella, Outfit. */
+  tipografia?: 'xunta-sans'
+  pie?: string
+  /** Localidad de la línea de fecha que precede a la firma («Pontevedra, 9 de decembro de 2026»). */
+  localidad?: string
+}
+
+/** Nombre, código y logos del centro. Los logos son `data:image/…` y no salen del aparato. */
+export interface IdentidadCentro {
+  nombre: string
+  codigo?: string
+  logo_izquierda?: string
+  logo_derecha?: string
+}
+
 export interface Tutoria extends Sincronizable {
   id?: number
   grupo_id: number
@@ -252,6 +303,18 @@ export interface Tutoria extends Sincronizable {
   con_seguimiento?: boolean
   /** Acuerdos de tutorías anteriores revisados en esta, para el acta. */
   revisados?: { tutoria_id: number; clave: string }[]
+  /** Copiado de un modelo de centro: con él, el acta sale con la maqueta del centro. */
+  formato?: FormatoActa | null
+  /** Valores de los campos de cabecera que se escriben a mano, por clave. */
+  campos?: Record<string, string>
+  /** Solo en una sesión de evaluación: cuál es (`EVALUACIONES`, `db/actaEvaluacion.ts`). */
+  evaluacion?: 'inicial' | '1' | '2' | '3' | 'final' | null
+  /**
+   * Solo en una sesión de evaluación: la valoración de cada alumno. Va aquí y
+   * no en `alumnos` a propósito: nombrar a toda la clase metería la sesión en
+   * el historial de tutorías de cada uno.
+   */
+  valoraciones?: { alumno_id: number; texto: string }[]
   created_at?: string
 }
 
@@ -272,6 +335,10 @@ export interface ModeloTutoria extends Sincronizable {
   orden_dia: string[]
   /** Si el acta trae la revisión de los acuerdos pendientes del alumnado. */
   con_seguimiento: boolean
+  /** Solo en un modelo de centro (importado): la maqueta de su acta. */
+  formato?: FormatoActa | null
+  /** Solo en un modelo de centro: nombre, código y logos. No se copia a las tutorías. */
+  identidad?: IdentidadCentro | null
   created_at?: string
 }
 
