@@ -325,6 +325,11 @@ const FUENTES = [
   '/fonts/Outfit-Variable.woff2',
   '/fonts/IBMPlexMono-Regular.woff2',
   '/fonts/IBMPlexMono-SemiBold.woff2',
+  // Xunta Sans (CC BY-ND 4.0): solo la usa el acta de un modelo de centro que la pida
+  '/fonts/XuntaSans-Regular.woff2',
+  '/fonts/XuntaSans-Italic.woff2',
+  '/fonts/XuntaSans-Bold.woff2',
+  '/fonts/XuntaSans-BoldItalic.woff2',
 ]
 
 const cacheFuentes = new Map<string, string>()
@@ -360,6 +365,7 @@ async function comoDataURL(ruta: string): Promise<string | null> {
 export async function incrustarFuentes(html: string): Promise<string> {
   let salida = html
   for (const ruta of FUENTES) {
+    if (!salida.includes(`url('${ruta}')`)) continue
     const dataUrl = await comoDataURL(ruta)
     if (dataUrl) salida = salida.split(`url('${ruta}')`).join(`url('${dataUrl}')`)
   }

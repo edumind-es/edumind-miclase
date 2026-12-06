@@ -470,6 +470,10 @@ export async function guardarModeloTutoria(datos: Omit<ModeloTutoria, 'id' | 'up
   const campos = {
     nombre: resto.nombre, tipo: resto.tipo, modalidad: resto.modalidad,
     apartados: resto.apartados, orden_dia: resto.orden_dia, con_seguimiento: resto.con_seguimiento,
+    // Maqueta e identidad del centro: solo si vienen. Un guardado que no las
+    // nombra (o un aparato sin actualizar) no las borra de la fila.
+    ...('formato' in datos ? { formato: datos.formato ?? null } : {}),
+    ...('identidad' in datos ? { identidad: datos.identidad ?? null } : {}),
   }
   if (id) {
     await db.modelos_tutoria.update(id, tocado(campos))
@@ -478,6 +482,12 @@ export async function guardarModeloTutoria(datos: Omit<ModeloTutoria, 'id' | 'up
   const reg = nuevo({ ...campos, created_at: sello() })
   await db.modelos_tutoria.add(reg)
   return reg.id
+}
+
+/** Un modelo propio vivo por su id; el acta de centro le pide los logos. */
+export async function getModeloTutoria(id: number): Promise<ModeloTutoria | undefined> {
+  const m = await db.modelos_tutoria.get(id)
+  return m && !m.deleted_at ? m : undefined
 }
 
 /** Borrar un modelo no toca las tutorías hechas con él: llevan su copia. */

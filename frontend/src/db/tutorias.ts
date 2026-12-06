@@ -189,6 +189,9 @@ export function tutoriaDesdeModelo(
     proxima_cita_nota: null,
     con_seguimiento: m.con_seguimiento,
     revisados: [],
+    // La maqueta del centro se copia como los apartados; los logos no: se
+    // quedan en el modelo y el acta los busca al imprimir.
+    ...(modelo.formato ? { formato: JSON.parse(JSON.stringify(modelo.formato)), campos: {} } : {}),
   }
 }
 
@@ -224,6 +227,10 @@ export function normalizarTutoria<T extends Partial<Tutoria>>(t: T): T & Pick<Tu
     apartados: (Array.isArray(t.apartados) ? t.apartados : []).map((a, i) => ({
       clave: a.clave || `ap${i + 1}`, titulo: (a.titulo ?? '').trim() || 'Apartado', texto: a.texto ?? '',
     })),
+    ...(t.campos ? {
+      campos: Object.fromEntries(Object.entries(t.campos)
+        .filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim()])),
+    } : {}),
     revisados: (Array.isArray(t.revisados) ? t.revisados : [])
       .filter((r, i, l) => r && Number.isFinite(r.tutoria_id) && r.clave
         && l.findIndex(o => o.tutoria_id === r.tutoria_id && o.clave === r.clave) === i),

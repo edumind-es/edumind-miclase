@@ -14,7 +14,11 @@ import {
   acuerdosPendientes, fechaLegible, claveNueva, diaLocal,
   type Tutoria, type AcuerdoTutoria, type AcuerdoPendiente, type EstadoAcuerdo,
 } from '@/db/tutorias'
-import { guardarTutoria, eliminarTutoria, getTutoriasDeAlumno, revisarAcuerdo, getTutoria } from '@/db/queries'
+import { guardarTutoria, eliminarTutoria, getTutoriasDeAlumno, revisarAcuerdo, getTutoria, getModeloTutoria } from '@/db/queries'
+import { documentoActaCentro, nombreFicheroActaCentro } from '@/informes/actaCentro'
+import { camposEditables, numeroDeReunion } from '@/db/modeloCentro'
+import Boton from '@/components/comunes/Boton'
+import { useT } from '@/i18n'
 import { documentoActaTutoria, nombreFicheroActa } from '@/informes/actaTutoria'
 import { imprimir, descargarHTML } from '@/informes/lamina'
 
@@ -23,7 +27,19 @@ export type BorradorTutoria = Omit<Tutoria, 'updated_at' | 'deleted_at' | 'creat
 
 const nombreAlumno = (a: Alumno) => `${a.apellidos}, ${a.nombre}`
 
-/** Lo que el acta necesita y no está en la tutoría: nombres y acuerdos revisados. */
+/** El modelo propio del que nació la tutoría, si sigue en el aparato: de él salen los logos. */
+async function modeloDeCentroDe(t: Pick<Tutoria, 'modelo_clave'>) {
+  const id = Number(/^propio:(\d+)$/.exec(t.modelo_clave ?? '')?.[1])
+  return id ? getModeloTutoria(id) : undefined
+}
+
+const nombreDeActa = (t: Tutoria) => t.formato ? nombreFicheroActaCentro(t) : nombreFicheroActa(t)
+
+/**
+ * Lo que el acta necesita y no está en la tutoría: nombres y acuerdos
+ * revisados. Con maqueta de centro (`t.formato`) sale con ella, y los logos
+ * se piden al modelo; sin ella, la Lámina de siempre.
+ */
 export async function componerActa(t: Tutoria, grupo: { nombre: string; curso_escolar?: string }, alumnos: Alumno[]): Promise<string> {
   const nombres = new Map(alumnos.map(a => [a.id!, nombreAlumno(a)]))
   const revisados: AcuerdoPendiente[] = []
@@ -32,7 +48,9 @@ export async function componerActa(t: Tutoria, grupo: { nombre: string; curso_es
     const acuerdo = origen?.acuerdos.find(a => a.clave === r.clave)
     if (origen && acuerdo) revisados.push({ tutoria_id: origen.id!, fecha_tutoria: origen.fecha, alumnos: origen.alumnos, acuerdo, vencido: false })
   }
-  return documentoActaTutoria(t, { grupo: grupo.nombre, cursoEscolar: grupo.curso_escolar, nombresAlumnos: nombres, revisados })
+  const ctx = { grupo: grupo.nombre, cursoEscolar: grupo.curso_escolar, nombresAlumnos: nombres, revisados }
+  if (t.formato) return documentoActaCentro(t, { ...ctx, identidad: (await modeloDeCentroDe(t))?.identidad })
+  return documentoActaTutoria(t, ctx)
 }
 
 export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGuardado }: {
@@ -48,6 +66,19 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
   const [cambios, setCambios] = useState(false)
   const [anteriores, setAnteriores] = useState<AcuerdoPendiente[]>([])
   const [verAnteriores, setVerAnteriores] = useState(!!inicial.con_seguimiento)
+  const [numeroSugerido, setNumeroSugerido] = useState<number | null>(null)
+  const [sinModelo, setSinModelo] = useState(false)
+  const tr = useT()
+  const editables = camposEditables(t.formato)
+  const ponerCampo = (clave: string, valor: string) => poner({ campos: { ...(t.campos ?? {}), [clave]: valor } })
+
+  // Los logos viven en el modelo: si se borró, el acta sale sin ellos y se dice
+  useEffect(() => {
+    let vivo = true
+    if (inicial.formato) modeloDeCentroDe(inicial).then(m => { if (vivo) setSinModelo(!m) })
+    return () => { vivo = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const esGrupo = t.tipo === 'grupo'
 
   const poner = (c: Partial<BorradorTutoria>) => { setT(v => ({ ...v, ...c })); setCambios(true) }
@@ -57,9 +88,10 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
   useEffect(() => {
     let vivo = true
     ;(async () => {
-      if (!t.alumnos.length) { setAnteriores([]); return }
+      if (!t.alumnos.length) { setAnteriores([]); setNumeroSugerido(null); return }
       const todas = new Map<number, Tutoria>()
       for (const id of t.alumnos) for (const x of await getTutoriasDeAlumno(id)) todas.set(x.id!, x)
+      if (vivo) setNumeroSugerido(numeroDeReunion([...todas.values()], t))
       const otras = [...todas.values()].filter(x => x.id !== t.id && x.fecha <= t.fecha)
       const pendientes = acuerdosPendientes(otras, t.fecha.slice(0, 10))
       // Los que ya se revisaron en esta tutoría siguen a la vista con su estado
@@ -131,10 +163,10 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
     const html = await componerActa(guardada, grupo, alumnos)
     try {
       if (modo === 'imprimir') {
-        const hecho = await imprimir(html, nombreFicheroActa(guardada))
+        const hecho = await imprimir(html, nombreDeActa(guardada))
         setMsg(hecho ? 'Acta enviada a imprimir.' : 'No se ha imprimido nada: la vista previa se cerró sin imprimir ni compartir.')
       } else {
-        await descargarHTML(html, nombreFicheroActa(guardada) + '.html')
+        await descargarHTML(html, nombreDeActa(guardada) + '.html')
         setMsg('Acta guardada como .html (se abre en cualquier navegador).')
       }
     } catch { setMsg('No se pudo preparar el acta.') }
@@ -187,6 +219,50 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
             </select>
           </div>
         </div>
+
+        {t.formato && (
+          <div style={bloque} data-campos-centro>
+            <span style={etiqueta}>{tr('tutoria.camposCentro')}</span>
+            <p style={{ fontSize: 12, color: 'var(--gris-600)', margin: '0 0 8px' }} data-acta-de-centro>
+              {tr('tutoria.actaDeCentro', { modelo: t.modelo_nombre ?? t.formato.titulo })}
+              {sinModelo && <> <span data-acta-sin-logos>{tr('tutoria.actaSinLogos')}</span></>}
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+              {editables.map(c => {
+                const valor = t.campos?.[c.clave] ?? ''
+                const id = `tut-campo-${c.clave}`
+                return (
+                  <div key={c.clave} data-campo-centro={c.clave} style={c.tipo === 'texto_largo' ? { gridColumn: '1 / -1' } : undefined}>
+                    {c.tipo === 'opciones'
+                      ? <>
+                          <span id={id} style={etiqueta}>{c.rotulo}</span>
+                          <div role="group" aria-labelledby={id} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {(c.opciones ?? []).map(o => (
+                              <Boton key={o} variante={valor === o ? 'primario' : 'secundario'} aria-pressed={valor === o}
+                                data-campo-opcion={o} onClick={() => ponerCampo(c.clave, valor === o ? '' : o)}>{o}</Boton>
+                            ))}
+                          </div>
+                        </>
+                      : <>
+                          <label htmlFor={id} style={etiqueta}>{c.rotulo}</label>
+                          {c.tipo === 'texto_largo'
+                            ? <textarea id={id} rows={2} value={valor} onChange={e => ponerCampo(c.clave, e.target.value)} style={{ width: '100%' }} />
+                            : <div style={{ display: 'flex', gap: 6 }}>
+                                <input id={id} type={c.tipo === 'hora' ? 'time' : 'text'} value={valor}
+                                  onChange={e => ponerCampo(c.clave, e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+                                {c.sugerir === 'numero_reunion' && numeroSugerido != null && !valor && (
+                                  <Boton data-campo-sugerir onClick={() => ponerCampo(c.clave, String(numeroSugerido))}>
+                                    {tr('tutoria.ponerNumero', { n: numeroSugerido })}
+                                  </Boton>
+                                )}
+                              </div>}
+                        </>}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         {!esGrupo && (
           <fieldset style={{ ...bloque, border: '1px solid var(--gris-200)', borderRadius: 8, padding: '8px 12px' }} data-tutoria-alumnos>

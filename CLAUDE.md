@@ -1467,6 +1467,48 @@ edumind_miclase/
   sensibles (decisión razonada en PRIVACIDAD.md): el formulario pide
   minimización (`[data-aviso-tutoria]`). Tras desplegar, reiniciar el
   backend: las dos tablas están en su lista blanca.
+- **El acta de un centro entra por un fichero y no vive en el código** (dic
+  2026; `db/modeloCentro.ts`, puro; `modelo-centro.test.ts` y
+  `modelo-centro-ui.test.mjs`). Un modelo de centro es un `ModeloTutoria`
+  con dos añadidos opcionales, sin índice ni esquema: `formato` (título con
+  `{curso}`, idioma es·gl, color, campos de cabecera, firmantes fijos y
+  rótulos de las partes fijas) e `identidad` (nombre, código y logos como
+  `data:image/png|jpeg|webp`, hasta `LIMITE_LOGO`). Se importa y se exporta
+  en Tutorías → «Modelos» (`[data-modelo-importar]`,
+  `[data-modelo-importar-fichero]`, `[data-modelo-exportar]`,
+  `[data-modelo-de-centro]`) como `.miclase-modelo.json`, que es SOLO datos:
+  `modeloDeFichero` descarta tipos de campo, colores y logos que no reconoce
+  (nada de HTML ni SVG) y todo se escapa al pintar. **El modelo de un centro
+  real no entra en el repositorio** —es público y los logos son identidad
+  institucional—: el fixture es un centro inventado y el de Luis está en
+  `/home/nuevoadmin/miclase-modelos/`. La tutoría COPIA `formato`
+  (`tutoriaDesdeModelo`) y guarda en `Tutoria.campos` los campos que se
+  escriben a mano (`camposEditables`; el editor los enseña en
+  `[data-campos-centro]`, `[data-campo-centro]`); los que llevan `origen`
+  (alumnado, fecha, hora, asistentes, curso, clase) salen de la tutoría
+  (`valoresDeCabecera`) y `sugerir: 'numero_reunion'` propone el número
+  (`numeroDeReunion`, `[data-campo-sugerir]`). Los logos NO se copian: el
+  acta los pide al modelo por `modelo_clave`, y si se borró sale sin ellos y
+  el editor lo dice (`[data-acta-sin-logos]`). Con `formato`, `componerActa`
+  usa `informes/actaCentro.ts` (maqueta de formulario, `[data-acta-centro]`,
+  una caja vacía deja hueco para escribir a mano); sin él, la Lámina de
+  siempre. `guardarModeloTutoria` solo toca `formato` e `identidad` si se
+  nombran: editar un modelo no los borra, tampoco desde un aparato sin
+  actualizar. Los textos nuevos de pantalla están en `i18n/textos.ts`
+  (`modelos.*`, `tutoria.*`); el resto de esas dos pantallas sigue a mano.
+  **La tipografía del acta se elige de una lista** (`TIPOGRAFIAS_ACTA`,
+  `FormatoActa.tipografia`): hoy solo `xunta-sans`, la oficial de los
+  modelos de Galicia; sin ella, Outfit. Un fichero no puede traer una fuente
+  ni apuntar a una de fuera. Xunta Sans (`frontend/public/fonts/XuntaSans-*`)
+  es **CC BY-ND 4.0, no OFL ni la licencia de la app**: los cuatro `.woff2`
+  son los del paquete oficial y no se modifican, recortan ni convierten
+  (la prueba pura compara su huella), su licencia va al lado
+  (`XuntaSans-LICENZA.pdf`), el NOTICE cita a sus autores y el crédito viaja
+  en el CSS de cada acta. `incrustarFuentes` solo pide las fuentes que el
+  documento usa.
+  Pendiente, decidido con Luis: el acta de la sesión de avaliación (tipo
+  nuevo con un texto por alumno), editar la maqueta dentro de la app y la
+  traducción del texto libre a galego en el aparato (sin probar).
 - **NEAE y evidencias vienen apagados** (`db/datosSensibles.ts`): un aparato
   nuevo no ofrece marcar NEAE ni capturar foto, audio o vídeo hasta que el
   docente los enciende en Alumnado (`AjustesDatosSensibles`,

@@ -250,6 +250,19 @@ const es = {
   'noEncontrada.titulo': 'Esta página no existe',
   'noEncontrada.texto': 'Puede que el enlace esté mal escrito o que sea de una versión anterior de la aplicación. Tus datos siguen donde estaban, en este dispositivo.',
   'noEncontrada.volver': 'Volver al inicio',
+
+  // ── Modelo de acta de centro (tutorías) ──
+  'modelos.importar': 'Importar modelo de centro',
+  'modelos.importarAyuda': 'El modelo de acta de tu centro es un fichero .miclase-modelo.json. Se queda en este aparato: no se envía a ningún servidor.',
+  'modelos.importado': 'Modelo «{nombre}» importado. Ya puedes elegirlo al crear una tutoría.',
+  'modelos.noImportado': 'No se pudo importar: {motivo}',
+  'modelos.exportar': 'Exportar',
+  'modelos.exportado': 'Modelo «{nombre}» guardado como fichero.',
+  'modelos.deCentro': 'de centro',
+  'tutoria.camposCentro': 'Datos del acta del centro',
+  'tutoria.ponerNumero': 'Poner {n}',
+  'tutoria.actaDeCentro': 'El acta sale con la maqueta de «{modelo}».',
+  'tutoria.actaSinLogos': 'El modelo de centro ya no está en este aparato: el acta sale sin sus logos.',
 } as const
 
 export type Clave = keyof typeof es
@@ -477,6 +490,18 @@ const gl: Record<Clave, string> = {
   'noEncontrada.titulo': 'Esta páxina non existe',
   'noEncontrada.texto': 'Pode que a ligazón estea mal escrita ou que sexa dunha versión anterior da aplicación. Os teus datos seguen onde estaban, neste dispositivo.',
   'noEncontrada.volver': 'Volver ao inicio',
+
+  'modelos.importar': 'Importar modelo de centro',
+  'modelos.importarAyuda': 'O modelo de acta do teu centro é un ficheiro .miclase-modelo.json. Queda neste aparello: non se envía a ningún servidor.',
+  'modelos.importado': 'Modelo «{nombre}» importado. Xa podes escollelo ao crear unha titoría.',
+  'modelos.noImportado': 'Non se puido importar: {motivo}',
+  'modelos.exportar': 'Exportar',
+  'modelos.exportado': 'Modelo «{nombre}» gardado como ficheiro.',
+  'modelos.deCentro': 'de centro',
+  'tutoria.camposCentro': 'Datos da acta do centro',
+  'tutoria.ponerNumero': 'Poñer {n}',
+  'tutoria.actaDeCentro': 'A acta sae coa maqueta de «{modelo}».',
+  'tutoria.actaSinLogos': 'O modelo de centro xa non está neste aparello: a acta sae sen os seus logos.',
 }
 
 export const TEXTOS: Record<Idioma, Record<Clave, string>> = { es, gl }

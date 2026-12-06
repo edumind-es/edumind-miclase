@@ -13,6 +13,19 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Modelo de acta de tu centro, importable.** En Tutorías → «Modelos» se
+  importa un fichero `.miclase-modelo.json` con el acta del centro: cabecera
+  con su nombre y sus logos, título, campos propios («Lugar de reunión»,
+  «Hora remate», «Ordinaria / Urxente»), los apartados y quién firma. La
+  tutoría hecha con él pide esos campos y su acta sale con la maqueta del
+  centro, en el idioma del modelo. El fichero se queda en el aparato: no va
+  a ningún servidor. Un modelo propio se exporta para pasarlo a un compañero.
+- **Xunta Sans en las actas de centro.** Un modelo puede pedir la tipografía
+  oficial de la Xunta de Galicia y su acta sale con ella, también en el
+  `.html` guardado. La app trae los cuatro ficheros oficiales sin modificar
+  (Xunta Sans, NM type – Xunta de Galicia 2020; licencia CC BY-ND 4.0).
+
 ## [2.4.2] — 2026-12-04
 
 ### Arreglado
