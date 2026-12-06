@@ -8,7 +8,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, irASeguimiento, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -279,7 +279,7 @@ try {
   ok((await celda2.textContent()).startsWith('6.3'), 'la casilla funde los dos hijos: 6,3', await celda2.textContent())
 
   console.log('\n6. Seguimiento usa la misma fusión')
-  await p.getByRole('link', { name: 'Seguimiento', exact: true }).click()
+  await irASeguimiento(p)
   await p.waitForTimeout(1800)
   // Seguimiento resume el área: media de los cinco criterios con nota, CE1.1
   // fundida a 6,25 y los otros cuatro a 7,5 → 7,25 (7,3 a un decimal). Si la

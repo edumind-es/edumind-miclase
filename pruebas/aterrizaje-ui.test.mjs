@@ -7,7 +7,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, irASeguimiento, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -175,7 +175,7 @@ try {
   console.log('\n6. Análisis de un alumno frente al grupo, desde Seguimiento')
   await panel.getByRole('button', { name: /Cerrar/ }).first().click().catch(() => {})
   await p.keyboard.press('Escape').catch(() => {})
-  await p.getByRole('link', { name: 'Seguimiento', exact: true }).click()
+  await irASeguimiento(p)
   await p.waitForTimeout(1200)
   await p.getByRole('tab', { name: /Por alumno/ }).click()
   const abrirAnalisis = p.locator('[data-analisis-abrir]')
@@ -206,6 +206,8 @@ try {
   // Las pestañas se recorren con las flechas.
   await p.getByRole('tab', { name: /Por alumno/ }).focus()
   await p.keyboard.press('ArrowLeft')
+  // La mirada va en la dirección (`?vista=`): el cambio entra en una transición
+  await p.locator('[role="tab"][aria-selected="true"]', { hasText: /Competencias clave/ }).waitFor({ timeout: 4000 }).catch(() => {})
   ok(await p.getByRole('tab', { name: /Competencias clave/ }).getAttribute('aria-selected') === 'true', 'la flecha izquierda pasa a la pestaña anterior')
 
   ok(erroresConsola.length === 0, 'sin errores de página', erroresConsola.join(' | '))

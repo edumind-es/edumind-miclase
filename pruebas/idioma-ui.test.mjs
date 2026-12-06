@@ -50,7 +50,7 @@ try {
   ok(await p.evaluate(() => localStorage.getItem('miclase.idioma')) === 'gl', 'queda guardado en miclase.idioma')
   ok(await p.evaluate(() => document.documentElement.lang) === 'gl', '<html lang="gl">')
   const menu = await menuPrincipal(p).innerText()
-  ok(/Cualificador/.test(menu) && /Titorías/.test(menu) && /As miñas clases/.test(menu), 'el menú sale en galego', menu.replace(/\s+/g, ' ').slice(0, 120))
+  ok(/Cualificador/.test(menu) && /Seguimento/.test(menu) && /As miñas clases/.test(menu), 'el menú sale en galego', menu.replace(/\s+/g, ' ').slice(0, 120))
   ok(await p.getByText('Benvida/o a EDUmind MiClase').count() === 1, 'la bienvenida sale en galego')
 
   await p.reload({ waitUntil: 'networkidle' })

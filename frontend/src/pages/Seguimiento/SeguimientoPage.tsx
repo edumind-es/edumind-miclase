@@ -6,7 +6,7 @@
  * es seguir al mismo grupo.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine,
 } from 'recharts'
@@ -19,6 +19,9 @@ import AnalisisAlumno from '@/components/AnalisisAlumno'
 import { verNeae } from '@/db/datosSensibles'
 import CompetenciasClaveGrupo from '@/components/CompetenciasClaveGrupo'
 import Pestanas from '@/components/comunes/Pestanas'
+import HubSeguimiento, { VolverASeguimiento, type VistaSeguimiento } from './HubSeguimiento'
+import { useAspecto } from '@/useAspecto'
+import { useT } from '@/i18n'
 
 type FilaAlumno = {
   alumno: Alumno
@@ -36,7 +39,14 @@ export default function SeguimientoPage() {
   /** El alumno cuyo análisis frente al grupo está abierto. */
   const [analisisDe, setAnalisisDe] = useState<Alumno | null>(null)
   const [cargando, setCargando] = useState(false)
-  const [vista, setVista] = useState<'criterios' | 'competencias' | 'clave' | 'alumnado'>('criterios')
+  // La mirada va en la dirección (`?vista=`): con Lámina, sin ella se está en el hub
+  const [params, setParams] = useSearchParams()
+  const pedida = params.get('vista')
+  const vista: VistaSeguimiento = pedida === 'competencias' || pedida === 'clave' || pedida === 'alumnado' ? pedida : 'criterios'
+  const setVista = (v: VistaSeguimiento) => { const p = new URLSearchParams(params); p.set('vista', v); setParams(p, { replace: !!pedida }) }
+  const conLamina = useAspecto() === 'lamina'
+  const enHub = conLamina && !pedida
+  const tr = useT()
 
   useEffect(() => {
     if (!asignaturaId || !grupoId) { setDatosCriterios([]); setFilas([]); return }
@@ -135,7 +145,11 @@ export default function SeguimientoPage() {
         <h1 className="page-title" style={{ marginBottom: 0 }}>Seguimiento</h1>
       </div>
 
-      {asignaturas.length === 0 ? (
+      {!enHub && conLamina && <VolverASeguimiento titulo={tr('seguimiento.notasDe', { area: asignaturas.find(a => a.id === asignaturaId)?.nombre_display ?? '' })} />}
+
+      {enHub && grupoId ? (
+        <HubSeguimiento grupoId={grupoId} area={asignaturas.find(a => a.id === asignaturaId)?.nombre_display ?? asignaturas[0]?.nombre_display ?? null} alAbrir={setVista} />
+      ) : asignaturas.length === 0 ? (
         <div className="card" style={{ padding: 32, color: 'var(--gris-600)' }}>
           Esta clase no tiene áreas todavía.{' '}
           <Link to={`/grupos/${grupoId}?pestana=areas`} style={{ color: 'var(--azul-500)', fontWeight: 600 }}>Elegir áreas →</Link>
@@ -238,6 +252,7 @@ export default function SeguimientoPage() {
                     <th style={{ padding: '10px', textAlign: 'right', fontWeight: 600, width: 78 }}>3er tr.</th>
                     <th style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, width: 96 }}>Final</th>
                     <th style={{ padding: '10px', textAlign: 'right', fontWeight: 600, width: 90 }}>Criterios</th>
+                    <th style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 600 }}>{tr('seguimiento.tutoria')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -270,6 +285,12 @@ export default function SeguimientoPage() {
                         </td>
                         <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--gris-500)', fontSize: 12 }}>
                           {f.evaluados}
+                        </td>
+                        <td style={{ padding: '4px 14px', textAlign: 'right' }}>
+                          <Link className="btn-secondary" to={`/tutorias?alumno=${f.alumno.id}&preparar=1`} data-preparar-tutoria={f.alumno.id}
+                            style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 12px', textDecoration: 'none', whiteSpace: 'nowrap', fontSize: 13 }}>
+                            {tr('seguimiento.preparar')}
+                          </Link>
                         </td>
                       </tr>
                     )

@@ -8,7 +8,7 @@
  * por alumno. Ver frontend/src/db/actaEvaluacion.ts.
  */
 import { readFileSync, mkdirSync } from 'node:fs'
-import { navegadorChromium, aceptarConfirmaciones, rechazarSiguienteConfirmacion } from './lib/entorno.mjs'
+import { navegadorChromium, elegirTrimestre, aceptarConfirmaciones, rechazarSiguienteConfirmacion } from './lib/entorno.mjs'
 import { sembrarClaseConNotas } from './lib/sembrar.mjs'
 
 const chromium = await navegadorChromium()
@@ -118,6 +118,24 @@ try {
   ok(acta.includes('Texto de la tutora sobre Ana.') && acta.includes('No supera: Ciencias Sociales (3,0).') && acta.includes('aprueban 2 de 3'), 'con sus valoraciones y la del grupo')
   await editor.getByRole('button', { name: 'Cerrar' }).click()
   ok((await p.locator(`[data-tutoria-fila="${guardada.t.id}"]`).innerText()).includes('Toda la clase'), 'en la lista sale como de toda la clase')
+
+  console.log('\n6. «Preparar tutoría» desde Seguimiento → Por alumno')
+  await p.goto(BASE + '/seguimiento?vista=alumnado', { waitUntil: 'networkidle' })
+  await elegirTrimestre(p, base.trimestre)
+  const preparar = p.locator(`[data-preparar-tutoria="${clase.Carla}"]`)
+  await preparar.waitFor({ timeout: 10000 })
+  await preparar.click()
+  await p.locator('[data-elegir-modelo]').waitFor({ timeout: 5000 })
+  ok(p.url().includes(`alumno=${clase.Carla}`) && !p.url().includes('preparar'), 'lleva a las tutorías de ese alumno y pide el modelo')
+  await p.locator('[data-modelo="serie:familia"]').click()
+  await editor.waitFor({ timeout: 8000 })
+  ok(await editor.locator(`[data-tutoria-alumno="${clase.Carla}"]`).isChecked(), 'la tutoría nace con el alumno elegido')
+  const partida = await editor.locator('#tut-ap-temas').inputValue()
+  ok(partida.includes('No supera: Ciencias Sociales (3,0).'), 'con el borrador de sus notas en «Temas tratados»', partida.slice(0, 120))
+  ok(await editor.locator('#tut-ap-motivo').inputValue() === '', 'y el resto de apartados, en blanco')
+  const cuantas = await p.evaluate(async () => (await (await import('/src/db/localDb.ts')).db.tutorias.toArray()).filter(x => !x.deleted_at).length)
+  ok(cuantas === 1, 'sin guardar nada hasta pedirlo', String(cuantas))
+  await editor.getByRole('button', { name: 'Cerrar' }).click()
   ok(escrituras.length === 0, 'y nada ha escrito en el servidor', escrituras.join(' '))
 } catch (e) {
   console.error(e)

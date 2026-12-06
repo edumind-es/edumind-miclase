@@ -13,7 +13,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, irASeguimiento, elegirUnidad, aceptarConfirmaciones, gestorEnPesosDelArea, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -62,7 +62,7 @@ const inyectar = (tabla, filas) => p.evaluate(async ({ tabla, filas }) => {
 }, { tabla, filas })
 /** Notas del área en Seguimiento, como texto, para comparar antes y después. */
 const notasSeguimiento = async () => {
-  await p.getByRole('link', { name: 'Seguimiento', exact: true }).click()
+  await irASeguimiento(p)
   await p.waitForTimeout(1800)
   const texto = await p.locator('body').textContent()
   return (texto.match(/\d+[.,]\d+/g) ?? []).join(' ')

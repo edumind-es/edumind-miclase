@@ -8,7 +8,7 @@
  * ficha del alumno y el borrado lógico. Ver frontend/src/db/tutorias.ts.
  */
 import { readFileSync, mkdirSync } from 'node:fs'
-import { navegadorChromium, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, irASeguimiento, enLamina, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 const BASE = process.env.BASE || 'http://127.0.0.1:5173'
@@ -59,9 +59,11 @@ try {
   await p.reload({ waitUntil: 'networkidle' })
 
   console.log('\n1. La entrada del menú')
-  const enlace = p.getByRole('link', { name: 'Tutorías', exact: true })
-  ok(await enlace.count() === 1, 'el menú lleva «Tutorías» en el bloque Aula')
-  await enlace.click()
+  if (await enLamina(p)) {
+    ok(await p.getByRole('link', { name: 'Tutorías', exact: true }).count() === 0 && await p.getByRole('link', { name: 'Seguimiento', exact: true }).count() === 1,
+       'con Lámina el menú lleva una sola entrada, «Seguimiento»')
+  } else ok(await p.getByRole('link', { name: 'Tutorías', exact: true }).count() === 1, 'el menú lleva «Tutorías» en el bloque Aula')
+  await irASeguimiento(p, 'tutorias')
   await p.locator('[data-tutoria-nueva]').waitFor({ timeout: 8000 })
   ok(await p.getByText('Todavía no hay tutorías en esta clase').count() === 1, 'sin tutorías, lo dice')
 
@@ -196,6 +198,36 @@ try {
   ok(!!borrada && !!borrada.deleted_at, 'la fila sigue, con deleted_at (el borrado tiene que viajar)')
   await p.locator('[data-filtro-alumno]').selectOption('')
   ok(await p.locator(`[data-tutoria-fila="${primera.id}"]`).count() === 0, 'y desaparece de la lista')
+
+  if (await enLamina(p)) {
+    console.log('\n10. El hub de Seguimiento')
+    ok(await p.locator('.ml-menu a[aria-current="page"]').getAttribute('data-entrada') === 'seguimiento', 'en Tutorías, el menú marca «Seguimiento»')
+    await p.locator('[data-seguimiento-volver]').click()
+    const hub = p.locator('[data-seguimiento-hub]')
+    await hub.waitFor({ timeout: 5000 })
+    await hub.getByText('2 tutorías').waitFor({ timeout: 5000 }).catch(() => {})
+    ok((await hub.locator('[data-seguimiento-ir="tutorias"]').innerText()).toLowerCase().includes('2 tutorías'), 'la casilla de tutorías cuenta las de la clase', await hub.locator('[data-seguimiento-ir="tutorias"]').innerText())
+    ok(await hub.locator('[data-seguimiento-pendientes]').count() === 0, 'sin acuerdos pendientes, no hay cola')
+    await p.screenshot({ path: `${process.env.SCRATCH ?? '.'}/seguimiento-hub.png`, fullPage: true }).catch(() => {})
+    await hub.locator('[data-seguimiento-ir="sesiones"] .hub-abre').click()
+    await p.locator('[data-filtro-tipo]').waitFor({ timeout: 5000 })
+    ok(await p.locator('[data-filtro-tipo]').inputValue() === 'evaluacion', '«Sesiones de evaluación» abre las tutorías ya filtradas')
+    await p.locator('[data-seguimiento-volver]').click()
+    await hub.locator('[data-seguimiento-ir="modelos"] .hub-abre').click()
+    await p.locator('[data-modelo-importar]').waitFor({ timeout: 5000 })
+    ok(await p.locator('[data-modelo-importar]').count() === 1 && !p.url().includes('modelos='), '«Modelos de acta» abre los modelos')
+    await p.locator('[data-modelos-tutoria]').getByRole('button', { name: 'Cerrar' }).click()
+    await p.locator('[data-seguimiento-volver]').click()
+    await hub.waitFor({ timeout: 5000 })
+    if (await hub.locator('[data-seguimiento-ir="alumnado"]').count()) {
+      await hub.locator('[data-seguimiento-ir="alumnado"] .hub-abre').click()
+      await p.locator('[data-seguimiento-dentro]').waitFor({ timeout: 5000 })
+      ok(p.url().includes('vista=alumnado') && await p.getByRole('tab', { name: /Por alumno/ }).getAttribute('aria-selected') === 'true', 'una mirada de las notas se abre con su pestaña elegida')
+      await p.goBack()
+      await hub.waitFor({ timeout: 5000 })
+      ok(true, 'y «atrás» vuelve al hub')
+    } else ok(await hub.locator('[data-seguimiento-ir="criterios"]').count() === 0, 'sin áreas en la clase, el hub solo ofrece tutorías y actas')
+  }
 } catch (e) {
   console.error(e)
   fallos++

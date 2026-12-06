@@ -8,7 +8,7 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, irASeguimiento, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -156,7 +156,7 @@ try {
   await p.waitForTimeout(500)
 
   console.log('\n5. Desde Seguimiento → Por alumno')
-  await p.getByRole('link', { name: 'Seguimiento', exact: true }).click()
+  await irASeguimiento(p)
   await p.waitForTimeout(1200)
   await p.getByRole('tab', { name: /Por alumno/ }).click()
   await p.locator('[data-analisis-abrir]').first().click()

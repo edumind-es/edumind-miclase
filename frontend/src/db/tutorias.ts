@@ -276,6 +276,20 @@ export function pasarAModelo<T extends Pick<Tutoria, 'apartados'> & Partial<Pick
   }
 }
 
+/**
+ * Deja un texto de partida en una tutoría recién creada (el borrador que
+ * sale de las notas): en «Temas tratados» si el modelo lo tiene, si no en su
+ * primer apartado, y si no tiene ninguno, en uno nuevo con `titulo`. Nunca
+ * escribe encima de un apartado que ya tenga texto: entonces añade uno.
+ */
+export function conTextoDePartida<T extends Pick<Tutoria, 'apartados'>>(t: T, texto: string, titulo: string): T {
+  if (!texto.trim()) return t
+  const i = Math.max(0, t.apartados.findIndex(a => a.clave === 'temas'))
+  const sitio = t.apartados[i]
+  if (sitio && !sitio.texto.trim()) return { ...t, apartados: t.apartados.map((a, j) => j === i ? { ...a, texto } : a) }
+  return { ...t, apartados: [...t.apartados, { clave: claveNueva(t.apartados.map(a => a.clave), 'p'), titulo, texto }] }
+}
+
 /** Convierte una tutoría ya escrita en modelo (sin alumnado ni textos propios del caso). */
 export function modeloDesdeTutoria(t: Pick<Tutoria, 'tipo' | 'modalidad' | 'apartados' | 'orden_dia'>, nombre: string): Omit<ModeloTutoria, 'id'> {
   return {
