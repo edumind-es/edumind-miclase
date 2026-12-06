@@ -2116,9 +2116,15 @@ edumind_miclase/
   `[data-seguimiento-volver]`) vuelve al hub. Con el aspecto de siempre no
   hay hub: siguen las dos entradas y `/seguimiento` abre las notas. Las
   pruebas entran con `irASeguimiento(p, destino)` de `pruebas/lib/entorno.mjs`.
-  Pendiente de la unión, acordado con Luis: «Preparar tutoría» desde «Por
-  alumno», los acuerdos pendientes en la ficha del alumno y los documentos
-  de Seguimiento con la identidad del centro.
+  **«Preparar tutoría»** (`[data-preparar-tutoria]`, una por fila de «Por
+  alumno») lleva a `/tutorias?alumno=<id>&preparar=1`: se elige el modelo y
+  `empezar` deja en la tutoría el texto de ese alumno de `borradorDeSesion`
+  (toda la clase como grupo, el trimestre de la barra, idioma del modelo)
+  con `conTextoDePartida` (`db/tutorias.ts`, puro): en «Temas tratados», si
+  no en el primer apartado, y nunca encima de algo escrito. Sin notas, la
+  tutoría empieza en blanco y se dice. No guarda nada. Pendiente de la
+  unión, acordado con Luis: los acuerdos pendientes en la ficha del alumno
+  y los documentos de Seguimiento con la identidad del centro.
 - **Con Lámina, la nota se pinta en filete o en relleno, y lo elige el
   docente** (`src/notas.ts`, `miclase.notas`, sin sincronizar; conmutador en
   «Acerca de», `[data-notas-elegir]`). Filete, el valor por defecto: cifra en

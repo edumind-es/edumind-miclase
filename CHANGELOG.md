@@ -22,6 +22,13 @@ sitios y sella esa sección con la versión y la fecha.
   con un botón que abre su tutoría. Dentro de cada sitio, «Seguimiento»
   vuelve al hub. Con el aspecto de siempre siguen las dos entradas.
 
+### Añadido
+- **«Preparar tutoría» desde las notas.** En Seguimiento → «Por alumno», cada
+  fila lleva «Preparar tutoría»: eliges el modelo (el de tu centro, si lo
+  tienes) y la tutoría nace con ese alumno y un borrador de sus puntos
+  fuertes y débiles del trimestre, el mismo que propone la sesión de
+  evaluación. Nada se guarda hasta que lo repases y pulses «Guardar».
+
 ## [2.7.0] — 2026-12-06
 
 ### Añadido

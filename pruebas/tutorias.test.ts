@@ -14,7 +14,7 @@
 import {
   MODELOS_DE_SERIE, MODELO_EN_BLANCO, tutoriaDesdeModelo, normalizarTutoria, normalizarModelo,
   acuerdosPendientes, filtrarTutorias, conAcuerdoCambiado, modelosElegibles, proximasCitas,
-  fechaLegible, claveNueva, modeloDesdeTutoria,
+  fechaLegible, claveNueva, modeloDesdeTutoria, conTextoDePartida,
 } from '../frontend/src/db/tutorias'
 import { documentoActaTutoria } from '../frontend/src/informes/actaTutoria'
 import type { Tutoria, ModeloTutoria } from '../frontend/src/db/localDb'
@@ -167,6 +167,19 @@ const firmas = (html.match(/<div class="firma">/g) ?? []).length
 ok(firmas >= 1 && html.includes('Ana Pérez · Madre') && html.includes('Tutor/a'), 'hueco de firma por asistente y para el tutor', `${firmas} fila(s)`)
 const grupo = documentoActaTutoria(tut(10, { tipo: 'grupo', alumnos: [] }), { grupo: '6.º A', nombresAlumnos: new Map() })
 ok(grupo.includes('Grupo 6.º A') && grupo.includes('No se tomaron acuerdos'), 'una de grupo sin acuerdos también sale')
+
+console.log('\nUn texto de partida en una tutoría nueva')
+{
+  const nueva = tutoriaDesdeModelo(familia, { grupo_id: 7, alumnos: [10] })
+  const con = conTextoDePartida(nueva, 'No supera: Lengua (4,0).', 'Evolución académica')
+  ok(con.apartados.find(a => a.clave === 'temas')?.texto === 'No supera: Lengua (4,0).' && con.apartados.length === nueva.apartados.length, 'va a «Temas tratados» si el modelo lo tiene')
+  const otra = conTextoDePartida(con, 'Más.', 'Evolución académica')
+  ok(otra.apartados.length === con.apartados.length + 1 && otra.apartados.at(-1)?.titulo === 'Evolución académica' && otra.apartados.find(a => a.clave === 'temas')?.texto === 'No supera: Lengua (4,0).',
+     'no escribe encima de lo ya escrito: añade un apartado')
+  const vacia = conTextoDePartida({ apartados: [] }, 'Texto.', 'Evolución académica')
+  ok(vacia.apartados.length === 1 && vacia.apartados[0].texto === 'Texto.', 'sin apartados, crea uno')
+  ok(conTextoDePartida(nueva, '  ', 'x') === nueva, 'y sin texto no toca nada')
+}
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\nTodo correcto')
 process.exit(fallos ? 1 : 0)

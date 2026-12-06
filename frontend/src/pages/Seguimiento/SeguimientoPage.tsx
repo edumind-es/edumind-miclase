@@ -252,6 +252,7 @@ export default function SeguimientoPage() {
                     <th style={{ padding: '10px', textAlign: 'right', fontWeight: 600, width: 78 }}>3er tr.</th>
                     <th style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, width: 96 }}>Final</th>
                     <th style={{ padding: '10px', textAlign: 'right', fontWeight: 600, width: 90 }}>Criterios</th>
+                    <th style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 600 }}>{tr('seguimiento.tutoria')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -284,6 +285,12 @@ export default function SeguimientoPage() {
                         </td>
                         <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--gris-500)', fontSize: 12 }}>
                           {f.evaluados}
+                        </td>
+                        <td style={{ padding: '4px 14px', textAlign: 'right' }}>
+                          <Link className="btn-secondary" to={`/tutorias?alumno=${f.alumno.id}&preparar=1`} data-preparar-tutoria={f.alumno.id}
+                            style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 12px', textDecoration: 'none', whiteSpace: 'nowrap', fontSize: 13 }}>
+                            {tr('seguimiento.preparar')}
+                          </Link>
                         </td>
                       </tr>
                     )

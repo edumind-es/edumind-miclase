@@ -13,7 +13,7 @@ import { useParametrosClase } from '@/contexto/useParametrosClase'
 import { getAlumnosByGrupo, getTutorias, getModelosTutoria, revisarAcuerdo } from '@/db/queries'
 import {
   TIPOS_TUTORIA, filtrarTutorias, acuerdosPendientes, proximasCitas, modelosElegibles,
-  tutoriaDesdeModelo, fechaLegible, nombreTipo, diaLocal, sinAlumnado,
+  tutoriaDesdeModelo, conTextoDePartida, fechaLegible, nombreTipo, diaLocal, sinAlumnado,
   type Tutoria, type TipoTutoria, type ModeloElegible,
 } from '@/db/tutorias'
 import type { Alumno } from '@/db/localDb'
@@ -21,13 +21,16 @@ import TutoriaEditor, { type BorradorTutoria } from '@/components/TutoriaEditor'
 import ModelosTutoria from '@/components/ModelosTutoria'
 import { VolverASeguimiento } from '@/pages/Seguimiento/HubSeguimiento'
 import { useAspecto } from '@/useAspecto'
-import { useT } from '@/i18n'
+import { useT, idiomaAhora } from '@/i18n'
+import { borradorDeSesion, type Evaluacion } from '@/db/actaEvaluacion'
+import { areasDeSesion } from '@/informes/sesionEvaluacion'
+import { verNeae } from '@/db/datosSensibles'
 
 const nombreCorto = (a?: Alumno) => a ? `${a.nombre} ${a.apellidos}` : '¿?'
 
 export default function TutoriasPage() {
   useParametrosClase()
-  const { grupo, grupoId, grupos } = useClaseActiva()
+  const { grupo, grupoId, grupos, trimestre } = useClaseActiva()
   const [params, setParams] = useSearchParams()
   const [alumnos, setAlumnos] = useState<Alumno[]>([])
   const [tutorias, setTutorias] = useState<Tutoria[]>([])
@@ -47,6 +50,13 @@ export default function TutoriasPage() {
     const resto = new URLSearchParams(params); resto.delete('modelos'); setParams(resto, { replace: true })
   }, [params, setParams])
   const enLamina = useAspecto() === 'lamina'
+  // `?preparar=1`: elegir modelo para una tutoría que nace con el borrador de las notas
+  const [preparando, setPreparando] = useState(false)
+  useEffect(() => {
+    if (!params.get('preparar')) return
+    setPreparando(true); setEligiendo(true)
+    const resto = new URLSearchParams(params); resto.delete('preparar'); setParams(resto, { replace: true })
+  }, [params, setParams])
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [conPendientes, setConPendientes] = useState(false)
@@ -81,10 +91,27 @@ export default function TutoriasPage() {
     setParams(p, { replace: true })
   }
 
-  const empezar = (m: ModeloElegible) => {
+  /**
+   * Con «Preparar tutoría» (desde Seguimiento → Por alumno) la tutoría nace
+   * con un borrador de los puntos fuertes y débiles del alumno, el mismo que
+   * propone la sesión de evaluación, del trimestre de la barra. No guarda
+   * nada: queda en el editor para repasarlo.
+   */
+  const empezar = async (m: ModeloElegible) => {
     if (!grupoId) return
     setEligiendo(false)
-    setEditando(tutoriaDesdeModelo(m, { grupo_id: grupoId, alumnos: alumnoFiltro ? [alumnoFiltro] : [] }))
+    let nueva = tutoriaDesdeModelo(m, { grupo_id: grupoId, alumnos: alumnoFiltro ? [alumnoFiltro] : [] })
+    if (preparando && alumnoFiltro && !sinAlumnado(nueva.tipo)) {
+      setPreparando(false)
+      try {
+        const idioma = m.formato?.idioma ?? idiomaAhora()
+        const b = borradorDeSesion(await areasDeSesion(grupoId), alumnos.map(a => a.id!), String(trimestre) as Evaluacion, idioma, { verNeae: verNeae() })
+        const suyo = b.alumnos.find(v => v.alumno_id === alumnoFiltro)
+        if (suyo?.conNota) nueva = conTextoDePartida(nueva, suyo.texto, tr('seguimiento.prepararTitulo'))
+        setMsg(suyo?.conNota ? tr('seguimiento.preparada', { n: trimestre }) : tr('seguimiento.prepararSinNotas', { n: trimestre }))
+      } catch (e: any) { setMsg(tr('sesion.noSePudo', { motivo: e?.message ?? String(e) })) }
+    }
+    setEditando(nueva)
   }
 
   const marcar = async (tutoria_id: number, clave: string, estado: 'cumplido' | 'no_cumplido') => {
@@ -216,7 +243,7 @@ export default function TutoriasPage() {
       </div>
 
       {eligiendo && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setEligiendo(false) }}>
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setEligiendo(false); setPreparando(false) } }}>
           <div className="card" role="dialog" aria-modal="true" aria-label="Elegir modelo" data-elegir-modelo
             style={{ width: 'min(520px, 94vw)', maxHeight: '90vh', overflowY: 'auto', padding: 22 }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>¿Con qué modelo?</h2>
@@ -230,7 +257,7 @@ export default function TutoriasPage() {
                 <div style={{ fontSize: 12, color: 'var(--gris-600)' }}>{nombreTipo(m.tipo)} · {m.apartados.map(a => a.titulo).join(' · ')}</div>
               </button>
             ))}
-            <button className="btn-secondary" onClick={() => setEligiendo(false)}>Cancelar</button>
+            <button className="btn-secondary" onClick={() => { setEligiendo(false); setPreparando(false) }}>Cancelar</button>
           </div>
         </div>
       )}
