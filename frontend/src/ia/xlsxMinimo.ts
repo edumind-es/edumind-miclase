@@ -50,20 +50,47 @@ function entradasDelZip(datos: ArrayBuffer): Entrada[] {
   return entradas
 }
 
-async function contenido(datos: ArrayBuffer, e: Entrada): Promise<string> {
+async function bytesDe(datos: ArrayBuffer, e: Entrada): Promise<ArrayBuffer> {
   const v = new DataView(datos)
   if (v.getUint32(e.posLocal, true) !== FIRMA_LOCAL) throw new Error('La hoja de cálculo está dañada.')
   // La cabecera local repite nombre y extra, con largos que pueden no coincidir
   // con los del directorio: hay que leerlos de aquí.
   const inicio = e.posLocal + 30 + v.getUint16(e.posLocal + 26, true) + v.getUint16(e.posLocal + 28, true)
   const trozo = datos.slice(inicio, inicio + e.tamComprimido)
-  if (e.metodo === 0) return new TextDecoder().decode(trozo)
+  if (e.metodo === 0) return trozo
   if (e.metodo !== 8) throw new Error('La hoja de cálculo usa una compresión que no se puede leer.')
   if (typeof DecompressionStream === 'undefined') {
     throw new Error('Este navegador no puede abrir ficheros .xlsx. Actualízalo, o guarda la rúbrica como Markdown (.md).')
   }
   const flujo = new Blob([trozo]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-  return new TextDecoder().decode(await new Response(flujo).arrayBuffer())
+  return new Response(flujo).arrayBuffer()
+}
+
+async function contenido(datos: ArrayBuffer, e: Entrada): Promise<string> {
+  return new TextDecoder().decode(await bytesDe(datos, e))
+}
+
+/** Un ZIP abierto: qué trae y cómo leer cada fichero, como texto o en bruto. */
+export type ZipAbierto = {
+  nombres: string[]
+  /** El fichero como texto, o null si no está. */
+  texto(nombre: string): Promise<string | null>
+  /** El fichero en bruto (una imagen), o null si no está. */
+  bytes(nombre: string): Promise<Uint8Array | null>
+}
+
+/**
+ * Abre cualquier ZIP con el mismo lector: un `.docx` y un `.odt` también lo
+ * son (`modelos/docx.ts`, `modelos/odt.ts`). Falla si el fichero no es un ZIP.
+ */
+export function abrirZip(datos: ArrayBuffer): ZipAbierto {
+  const entradas = entradasDelZip(datos)
+  const buscar = (nombre: string) => entradas.find(e => e.nombre === nombre)
+  return {
+    nombres: entradas.map(e => e.nombre),
+    texto: async nombre => { const e = buscar(nombre); return e ? contenido(datos, e) : null },
+    bytes: async nombre => { const e = buscar(nombre); return e ? new Uint8Array(await bytesDe(datos, e)) : null },
+  }
 }
 
 function desescapar(s: string): string {
@@ -180,11 +207,11 @@ function crc32(bytes: Uint8Array): number {
 }
 
 /** ZIP sin comprimir: una rúbrica son unos pocos KB y así no hace falta compresor. */
-function zip(ficheros: { nombre: string; texto: string }[]): Uint8Array<ArrayBuffer> {
+export function zip(ficheros: { nombre: string; texto?: string; bytes?: Uint8Array }[]): Uint8Array<ArrayBuffer> {
   const cod = new TextEncoder()
   const partes = ficheros.map(f => {
     const nombre = cod.encode(f.nombre)
-    const cuerpo = cod.encode(f.texto)
+    const cuerpo = f.bytes ?? cod.encode(f.texto ?? '')
     return { nombre, cuerpo, crc: crc32(cuerpo) }
   })
   const tamLocal = partes.reduce((t, p) => t + 30 + p.nombre.length + p.cuerpo.length, 0)

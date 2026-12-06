@@ -5,11 +5,15 @@
  * es, exportarlo, editarlo sin perder la maqueta, crear una tutoría con él
  * (campos del centro, casillas, número de reunión propuesto), su acta con la
  * cabecera y los firmantes del centro, y lo que pasa al borrar el modelo: la
- * tutoría conserva su maqueta y el acta sale sin logos, diciéndolo.
+ * tutoría conserva su maqueta y el acta sale sin logos, diciéndolo. Y el
+ * camino del documento: subir el `.docx` o el `.odt` del centro, revisar lo
+ * que la app ha entendido, corregirlo y guardarlo; un `.pdf` o un `.doc` se
+ * rechazan diciendo qué hacer.
  * Ver frontend/src/db/modeloCentro.ts.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { navegadorChromium, aceptarConfirmaciones } from './lib/entorno.mjs'
+import { ficherosDocx, ficherosOdt } from './lib/documentoInventado.mjs'
 
 const chromium = await navegadorChromium()
 const BASE = process.env.BASE || 'http://127.0.0.1:5173'
@@ -160,6 +164,66 @@ try {
   const sinLogos = await bajarActa('acta-centro-sin-logos.html')
   ok(sinLogos.html.includes('data-acta-centro') && !sinLogos.html.includes('<img') && sinLogos.html.includes('Aula de 6.º'),
      'y el acta sale con la maqueta, sin logos')
+
+  console.log('\n7. Subir el documento del centro (.docx)')
+  /** Empaqueta los ficheros de un documento inventado con el ZIP de la app. */
+  const documento = async (ficheros) => Buffer.from(await p.evaluate(async (ficheros) => {
+    const { zip } = await import('/src/ia/xlsxMinimo.ts')
+    const deBase64 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0))
+    return Array.from(zip(ficheros.map(f => ({ nombre: f.nombre, ...(f.base64 ? { bytes: deBase64(f.base64) } : { texto: f.texto }) }))))
+  }, ficheros))
+  const revisar = p.locator('[data-revisar-modelo]')
+  await editor.getByRole('button', { name: 'Cerrar' }).click()
+  await p.locator('[data-modelos-abrir]').click()
+  await dialogo.locator('[data-modelo-importar-fichero]').setInputFiles({ name: 'Modelo_acta_titoria.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await documento(ficherosDocx()) })
+  await revisar.waitFor({ timeout: 8000 })
+  ok(await revisar.locator('[data-maqueta-nombre]').inputValue() === 'Acta de rexistro de titoría', 'se abre la revisión con el nombre leído del documento')
+  ok(await revisar.locator('[data-maqueta-titulo]').inputValue() === 'ACTA DE REXISTRO DE TITORÍA. CURSO {curso}', 'el título, con el curso como {curso}')
+  ok(await revisar.locator('[data-maqueta-campo]').count() === 10 && await revisar.locator('[data-maqueta-cabecera] img').count() === 1, 'los diez campos y la imagen de cabecera')
+  ok(await revisar.locator('[data-maqueta-campo="familia_convocada"] [data-maqueta-campo-fuente]').getAttribute('data-maqueta-campo-fuente') === 'alumnado'
+     && await revisar.locator('[data-maqueta-campo="titor_a"] [data-maqueta-campo-fuente]').getAttribute('data-maqueta-campo-fuente') === 'texto',
+     'cada campo dice si sale de la tutoría o se escribe')
+  ok(await revisar.locator('[data-maqueta-idioma-elegir="gl"]').getAttribute('aria-pressed') === 'true' && await revisar.locator('[data-maqueta-tipografia]').isChecked(), 'en galego y con Xunta Sans')
+  ok((await revisar.locator('[data-maqueta-firmantes]').inputValue()) === 'O/A titor/a\nO/A mestre/a especialista', 'con sus firmantes')
+  ok((await vivos('modelos_tutoria')).length === 0, 'nada se ha guardado todavía')
+  // Corregir un campo: «Titor/a» pasa a salir de la lista (el docente lo cambia a mano)
+  await revisar.locator('[data-maqueta-campo="lugar_de_reunion"] [data-maqueta-campo-rotulo]').fill('Lugar')
+  await revisar.locator('[data-maqueta-campo="titor_a"] [data-maqueta-campo-fuente]').click()
+  await p.locator('[data-lista-abierta]').getByRole('option', { name: 'Lo escribo: varias líneas' }).click()
+  await revisar.locator('[data-maqueta-guardar]').click()
+  await msg.getByText(/importado/).waitFor({ timeout: 5000 })
+  let deDoc = (await vivos('modelos_tutoria'))[0]
+  ok(deDoc?.nombre === 'Acta de rexistro de titoría' && deDoc?.formato?.campos?.length === 10 && deDoc?.id > 1000000, 'al guardar queda como modelo propio')
+  ok(deDoc?.formato?.campos?.find(c => c.clave === 'lugar_de_reunion')?.rotulo === 'Lugar' && deDoc?.formato?.campos?.find(c => c.clave === 'titor_a')?.tipo === 'texto_largo',
+     'con lo corregido en la revisión')
+  ok(deDoc?.identidad?.cabecera?.startsWith('data:image/png') && deDoc?.formato?.tipografia === 'xunta-sans', 'con la cabecera del documento y su tipografía')
+
+  console.log('\n8. Cambiar la maqueta de un modelo guardado')
+  await dialogo.locator(`[data-modelo-fila="propio:${deDoc.id}"] [data-modelo-maqueta]`).click()
+  await revisar.waitFor({ timeout: 5000 })
+  await revisar.locator('[data-maqueta-localidad]').fill('Vilaproba')
+  await revisar.locator('[data-maqueta-guardar]').click()
+  await revisar.waitFor({ state: 'detached', timeout: 5000 })
+  const mods2 = await vivos('modelos_tutoria')
+  ok(mods2.length === 1 && mods2[0].id === deDoc.id && mods2[0].formato?.localidad === 'Vilaproba' && !!mods2[0].identidad?.cabecera, 'se guarda en el mismo modelo, sin perder la cabecera')
+
+  console.log('\n9. Un .odt de evaluación, y lo que no se puede leer')
+  await dialogo.locator('[data-modelo-importar-fichero]').setInputFiles({ name: 'Acta_avaliacion.odt', mimeType: 'application/vnd.oasis.opendocument.text', buffer: await documento(ficherosOdt()) })
+  await revisar.waitFor({ timeout: 8000 })
+  ok(await revisar.locator('[data-maqueta-tipo-elegir="evaluacion"]').getAttribute('aria-pressed') === 'true' && await revisar.locator('[data-maqueta-localidad]').inputValue() === 'Vilaproba',
+     'el .odt se propone como sesión de evaluación, con su localidad')
+  ok(await revisar.locator('[data-maqueta-apartado="general"]').count() === 1 && await revisar.locator('#maq-valoraciones').inputValue() === '2 VALORACIÓNS INDIVIDUALIZADAS DO ALUMNADO',
+     'con el apartado del grupo y el de valoraciones por alumno')
+  await revisar.getByRole('button', { name: 'Cancelar' }).click()
+  ok((await vivos('modelos_tutoria')).length === 1, 'cancelar la revisión no guarda nada')
+  await dialogo.locator('[data-modelo-importar-fichero]').setInputFiles({ name: 'acta.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') })
+  await msg.getByText(/Un PDF no guarda la estructura/).waitFor({ timeout: 5000 })
+  await dialogo.locator('[data-modelo-importar-fichero]').setInputFiles({ name: 'acta.doc', mimeType: 'application/msword', buffer: Buffer.from('antiguo') })
+  await msg.getByText(/guárdalo como \.docx o \.odt/).waitFor({ timeout: 5000 })
+  ok(await revisar.count() === 0 && (await vivos('modelos_tutoria')).length === 1, 'un .pdf y un .doc se rechazan diciendo qué hacer')
+  await dialogo.locator('[data-modelo-importar-fichero]').setInputFiles({ name: 'roto.docx', mimeType: 'application/zip', buffer: Buffer.from('esto no es un zip') })
+  await msg.getByText(/No se pudo importar/).waitFor({ timeout: 5000 })
+  ok((await msg.innerText()).includes('no se puede abrir'), 'y un .docx dañado, también', await msg.innerText())
   ok(escrituras.length === 0, 'nada de todo esto ha escrito en el servidor', escrituras.join(' '))
 } catch (e) {
   console.error(e)

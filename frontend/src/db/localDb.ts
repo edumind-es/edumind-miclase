@@ -279,6 +279,12 @@ export interface IdentidadCentro {
   codigo?: string
   logo_izquierda?: string
   logo_derecha?: string
+  /**
+   * La cabecera entera como una sola imagen, tal como la trae el documento
+   * del centro (logos y nombre ya compuestos). Con ella, el acta la pinta a
+   * todo el ancho y no usa nombre ni logos sueltos.
+   */
+  cabecera?: string
 }
 
 export interface Tutoria extends Sincronizable {
