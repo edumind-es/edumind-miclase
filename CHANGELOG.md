@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.7.0] — 2026-12-06
+
 ### Añadido
 - **Una tutoría ya hecha puede pasar a otro modelo.** En el editor de la
   tutoría, «Cambiar modelo» la pasa al acta de tu centro (o a cualquier otro
