@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.5.0] — 2026-12-06
+
 ### Añadido
 - **Modelo de acta de tu centro, importable.** En Tutorías → «Modelos» se
   importa un fichero `.miclase-modelo.json` con el acta del centro: cabecera
