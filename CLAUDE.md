@@ -1480,8 +1480,9 @@ edumind_miclase/
   `modeloDeFichero` descarta tipos de campo, colores y logos que no reconoce
   (nada de HTML ni SVG) y todo se escapa al pintar. **El modelo de un centro
   real no entra en el repositorio** —es público y los logos son identidad
-  institucional—: el fixture es un centro inventado y el de Luis está en
-  `/home/nuevoadmin/miclase-modelos/`. La tutoría COPIA `formato`
+  institucional—: el fixture es un centro inventado y el de Luis se guarda
+  fuera del repositorio. **Tampoco entran rutas, usuarios ni nombres de
+  máquina del servidor**: este fichero es público. La tutoría COPIA `formato`
   (`tutoriaDesdeModelo`) y guarda en `Tutoria.campos` los campos que se
   escriben a mano (`camposEditables`; el editor los enseña en
   `[data-campos-centro]`, `[data-campo-centro]`); los que llevan `origen`
