@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.6.0] — 2026-12-06
+
 ### Añadido
 - **El acta de tu centro se sube tal cual, en .docx u .odt.** En Tutorías →
   «Modelos» → «Subir el acta de tu centro», la app lee el documento en el
