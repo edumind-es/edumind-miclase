@@ -222,6 +222,60 @@ export function tutoriaDesdeModelo(
   }
 }
 
+const sinAdornos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/** Los modelos a los que puede pasar una tutoría ya hecha: una sesión de evaluación, solo a otra de evaluación. */
+export function modelosParaPasar(t: Pick<Tutoria, 'tipo' | 'modelo_clave'>, modelos: ModeloElegible[]): ModeloElegible[] {
+  const esSesion = t.tipo === 'evaluacion'
+  return modelos.filter(m => m.clave !== t.modelo_clave && (normalizarModelo(m).tipo === 'evaluacion') === esSesion)
+}
+
+/**
+ * Pasa una tutoría YA ESCRITA a otro modelo: toma su maqueta (o la quita, si
+ * el modelo no trae) y sus apartados, y no pierde nada de lo escrito. Un
+ * apartado del modelo recibe el texto del que la tutoría tenía con la misma
+ * clave o el mismo título; los que no casan y tienen texto se quedan detrás,
+ * con su título, y se devuelven en `conservados` para decirlo. Tipo,
+ * alumnado, asistentes, orden del día, acuerdos y valoraciones no se tocan.
+ * No guarda: devuelve la tutoría para que el editor la enseñe.
+ */
+export function pasarAModelo<T extends Pick<Tutoria, 'apartados'> & Partial<Pick<Tutoria, 'formato' | 'campos' | 'modelo_clave' | 'modelo_nombre'>>>(
+  t: T, modelo: ModeloElegible,
+): { tutoria: T; conservados: string[] } {
+  const m = normalizarModelo(modelo)
+  const libres = [...t.apartados]
+  const tomar = (casa: (a: ApartadoTutoria) => boolean) => {
+    const i = libres.findIndex(casa)
+    return i < 0 ? undefined : libres.splice(i, 1)[0]
+  }
+  const apartados = m.apartados.map(a => {
+    const suyo = tomar(x => x.clave === a.clave) ?? tomar(x => sinAdornos(x.titulo) === sinAdornos(a.titulo))
+    return { ...a, texto: suyo?.texto?.trim() ? suyo.texto : a.texto }
+  })
+  const claves = new Set(apartados.map(a => a.clave))
+  const detras = libres.filter(a => (a.texto ?? '').trim()).map(a => {
+    const clave = claves.has(a.clave) ? claveNueva([...claves], 'p') : a.clave
+    claves.add(clave)
+    return { ...a, clave }
+  })
+  const editables = (modelo.formato?.campos ?? []).filter(c => !c.origen)
+  const campos = Object.fromEntries(editables.flatMap(c => {
+    const valor = t.campos?.[c.clave] ?? c.inicial
+    return valor ? [[c.clave, valor]] : []
+  }))
+  return {
+    tutoria: {
+      ...t,
+      modelo_clave: modelo.clave,
+      modelo_nombre: modelo.nombre,
+      apartados: [...apartados, ...detras],
+      formato: modelo.formato ? JSON.parse(JSON.stringify(modelo.formato)) : undefined,
+      campos: modelo.formato ? campos : undefined,
+    },
+    conservados: detras.map(a => a.titulo),
+  }
+}
+
 /** Convierte una tutoría ya escrita en modelo (sin alumnado ni textos propios del caso). */
 export function modeloDesdeTutoria(t: Pick<Tutoria, 'tipo' | 'modalidad' | 'apartados' | 'orden_dia'>, nombre: string): Omit<ModeloTutoria, 'id'> {
   return {

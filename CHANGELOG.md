@@ -13,6 +13,16 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.7.0] — 2026-12-06
+
+### Añadido
+- **Una tutoría ya hecha puede pasar a otro modelo.** En el editor de la
+  tutoría, «Cambiar modelo» la pasa al acta de tu centro (o a cualquier otro
+  modelo): toma su maqueta y sus apartados y conserva todo lo escrito. Lo
+  que no tiene apartado en el modelo nuevo se queda al final con su título,
+  y se dice. Hasta ahora las tutorías anteriores al modelo del centro
+  seguían saliendo con el acta de siempre.
+
 ## [2.6.0] — 2026-12-06
 
 ### Añadido
