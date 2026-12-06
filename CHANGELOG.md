@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.8.0] — 2026-12-06
+
 ### Cambiado
 - **Seguimiento y Tutorías son una sola entrada del menú.** «Seguimiento»
   abre un hub como el de «Exámenes y pruebas»: las cuatro miradas de las
