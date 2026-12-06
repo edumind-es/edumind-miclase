@@ -12,9 +12,11 @@ import type { Alumno } from '@/db/localDb'
 import {
   TIPOS_TUTORIA, MODALIDADES, ROLES_ASISTENTE, ESTADOS_ACUERDO,
   acuerdosPendientes, fechaLegible, claveNueva, diaLocal, sinAlumnado, APARTADO_GENERAL,
-  type Tutoria, type AcuerdoTutoria, type AcuerdoPendiente, type EstadoAcuerdo,
+  modelosElegibles, modelosParaPasar, pasarAModelo,
+  type Tutoria, type AcuerdoTutoria, type AcuerdoPendiente, type EstadoAcuerdo, type ModeloElegible,
 } from '@/db/tutorias'
-import { guardarTutoria, eliminarTutoria, getTutoriasDeAlumno, revisarAcuerdo, getTutoria, getModeloTutoria } from '@/db/queries'
+import { guardarTutoria, eliminarTutoria, getTutoriasDeAlumno, revisarAcuerdo, getTutoria, getModeloTutoria, getModelosTutoria } from '@/db/queries'
+import Lista from '@/components/comunes/Lista'
 import { documentoActaCentro, nombreFicheroActaCentro } from '@/informes/actaCentro'
 import { camposEditables, numeroDeReunion } from '@/db/modeloCentro'
 import Boton from '@/components/comunes/Boton'
@@ -85,6 +87,28 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
   }, [])
   const esGrupo = sinAlumnado(t.tipo)
   const esSesion = t.tipo === 'evaluacion'
+
+  // A qué otros modelos puede pasar esta tutoría (los del docente y los de serie)
+  const [modelos, setModelos] = useState<ModeloElegible[]>([])
+  useEffect(() => {
+    let vivo = true
+    getModelosTutoria().then(m => { if (vivo) setModelos(modelosElegibles(m)) }).catch(() => {})
+    return () => { vivo = false }
+  }, [])
+  const otrosModelos = modelosParaPasar(t, modelos)
+
+  /**
+   * Pasa la tutoría a otro modelo: su maqueta y sus apartados, con lo escrito
+   * dentro. No guarda: queda en el editor hasta «Guardar» o hasta sacar el acta.
+   */
+  const cambiarModelo = (m: ModeloElegible) => {
+    const { tutoria, conservados } = pasarAModelo(t, m)
+    setT(tutoria)
+    setCambios(true)
+    setSinModelo(false)
+    setMsg(tr(conservados.length ? 'tutoria.modeloCambiadoConservando' : 'tutoria.modeloCambiado',
+      { modelo: m.nombre, apartados: conservados.map(x => `«${x}»`).join(', ') }))
+  }
   const [proponiendo, setProponiendo] = useState(false)
 
   const poner = (c: Partial<BorradorTutoria>) => { setT(v => ({ ...v, ...c })); setCambios(true) }
@@ -239,7 +263,14 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
         style={{ width: 'min(760px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: 22 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
           <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{t.id ? 'Tutoría' : 'Nueva tutoría'}</h2>
-          {t.modelo_nombre && <span style={{ fontSize: 12, color: 'var(--gris-600)' }}>Modelo: {t.modelo_nombre}</span>}
+          {t.modelo_nombre && <span style={{ fontSize: 12, color: 'var(--gris-600)' }} data-tutoria-modelo>Modelo: {t.modelo_nombre}</span>}
+          {otrosModelos.length > 0 && (
+            <Lista etiqueta={tr('tutoria.cambiarModeloA')} data-tutoria-cambiar-modelo="" className="btn-secondary"
+              opciones={otrosModelos.map(m => ({ valor: m.clave, texto: m.nombre, meta: m.formato ? tr('tutoria.modeloDeCentro') : undefined }))}
+              alElegir={clave => { const m = otrosModelos.find(x => x.clave === clave); if (m) cambiarModelo(m) }}>
+              {tr('tutoria.cambiarModelo')}
+            </Lista>
+          )}
           <button onClick={cerrar} aria-label="Cerrar" style={{ marginLeft: 'auto', background: 'none', border: 'none', fontSize: 20, cursor: 'pointer' }}>×</button>
         </div>
 

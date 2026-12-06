@@ -1507,6 +1507,17 @@ edumind_miclase/
   (`XuntaSans-LICENZA.pdf`), el NOTICE cita a sus autores y el crédito viaja
   en el CSS de cada acta. `incrustarFuentes` solo pide las fuentes que el
   documento usa.
+  **Una tutoría ya hecha no cambia sola de acta, pero se puede pasar**:
+  como copia la maqueta al nacer, las anteriores al modelo del centro salían
+  en Lámina y Luis no podía sacarlas por el nuevo (dic 2026). «Cambiar
+  modelo» en el editor (`[data-tutoria-cambiar-modelo]`, una `Lista`;
+  `[data-tutoria-modelo]` dice el actual) llama a `pasarAModelo`
+  (`db/tutorias.ts`, puro): maqueta y apartados del modelo, cada texto en el
+  apartado de la misma clave o el mismo título, y lo escrito que no casa se
+  queda detrás con su título (`conservados`, y se dice). No toca tipo,
+  alumnado, asistentes, acuerdos ni valoraciones, y no guarda hasta
+  «Guardar» o sacar el acta. Una sesión de evaluación solo pasa a otro
+  modelo de evaluación (`modelosParaPasar`).
   Pendiente, decidido con Luis: la traducción del texto libre a galego en
   el aparato (sin probar).
 - **El acta de un centro se sube como documento, y la app PROPONE su

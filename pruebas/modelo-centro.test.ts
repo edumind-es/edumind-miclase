@@ -18,7 +18,7 @@ import {
   modeloDeFichero, modeloAFichero, normalizarFormato, normalizarIdentidad, camposEditables,
   valoresDeCabecera, numeroDeReunion, cursoEscolarDe, rotulo, nombreFicheroModelo, LIMITE_LOGO,
 } from '../frontend/src/db/modeloCentro'
-import { tutoriaDesdeModelo, normalizarTutoria, modelosElegibles } from '../frontend/src/db/tutorias'
+import { tutoriaDesdeModelo, normalizarTutoria, modelosElegibles, pasarAModelo, modelosParaPasar, MODELOS_DE_SERIE } from '../frontend/src/db/tutorias'
 import { documentoActaCentro } from '../frontend/src/informes/actaCentro'
 import type { Tutoria, ModeloTutoria } from '../frontend/src/db/localDb'
 
@@ -140,6 +140,34 @@ for (const [fichero, huella] of Object.entries(OFICIALES)) {
   ok(suya === huella, `${fichero} es el fichero oficial, sin tocar`)
 }
 ok(readFileSync('NOTICE', 'utf8').includes('Xunta Sans      NM type – Xunta de Galicia 2020.'), 'y el NOTICE cita a sus autores y su licencia')
+
+console.log('\n8. Una tutoría ya escrita pasa a otro modelo')
+{
+  const serie = MODELOS_DE_SERIE.find(m => m.clave === 'serie:familia')!
+  const hecha = {
+    ...tutoriaDesdeModelo(serie, { grupo_id: 1, alumnos: [10], fecha: '2026-10-06T17:00' }),
+    asistentes: [{ nombre: 'Ana', rol: 'Nai' }],
+    acuerdos: [{ clave: 'a1', texto: 'Ler', responsable: '', fecha_prevista: null, estado: 'pendiente' as const }],
+  }
+  hecha.apartados = hecha.apartados.map(a => a.clave === 'temas' ? { ...a, texto: 'Convivencia.' } : a.clave === 'familia' ? { ...a, texto: 'Piden lectura.' } : a)
+  const r = pasarAModelo(hecha, elegible)
+  ok(r.tutoria.modelo_clave === 'propio:7' && !!r.tutoria.formato && r.tutoria.formato !== elegible.formato, 'toma la maqueta del modelo, en copia')
+  ok(r.tutoria.apartados.map(a => a.clave).join() === 'temas,resumo,familia', 'los apartados del modelo y, detrás, lo escrito que no casa', r.tutoria.apartados.map(a => a.clave).join())
+  ok(r.tutoria.apartados[0].texto === 'Convivencia.' && r.tutoria.apartados[2].texto === 'Piden lectura.', 'sin perder ningún texto')
+  ok(r.conservados.join() === 'Aportaciones de la familia', 'y dice cuáles se quedan detrás', r.conservados.join())
+  ok(r.tutoria.asistentes.length === 1 && r.tutoria.acuerdos.length === 1 && r.tutoria.alumnos.join() === '10' && r.tutoria.fecha === hecha.fecha, 'asistentes, acuerdos, alumnado y fecha no se tocan')
+  const porTitulo = pasarAModelo({ apartados: [{ clave: 'x9', titulo: 'RESUMO da reunión:', texto: 'Ben.' }] }, elegible)
+  ok(porTitulo.tutoria.apartados.find(a => a.clave === 'resumo')?.texto === 'Ben.' && !porTitulo.conservados.length, 'un apartado casa también por su título')
+  const vuelta = pasarAModelo({ ...r.tutoria, campos: { lugar: 'Aula' } }, serie)
+  ok(vuelta.tutoria.formato === undefined && vuelta.tutoria.campos === undefined, 'a un modelo sin maqueta, la maqueta se quita')
+  ok(vuelta.tutoria.apartados.find(a => a.clave === 'familia')?.texto === 'Piden lectura.' && vuelta.tutoria.apartados.length === 4, 'y los textos vuelven a su apartado')
+  const otraVez = pasarAModelo({ ...r.tutoria, campos: { lugar: 'Aula', sobra: 'x' } }, elegible)
+  ok(JSON.stringify(otraVez.tutoria.campos) === '{"lugar":"Aula"}', 'los campos escritos se conservan si el modelo los tiene')
+  const sesion = modelosParaPasar({ tipo: 'evaluacion', modelo_clave: 'serie:evaluacion' }, [...MODELOS_DE_SERIE, elegible])
+  const familia = modelosParaPasar({ tipo: 'familia', modelo_clave: 'serie:familia' }, [...MODELOS_DE_SERIE, elegible])
+  ok(sesion.length === 0 && familia.some(m => m.clave === 'propio:7') && !familia.some(m => m.clave === 'serie:familia' || m.tipo === 'evaluacion'),
+     'una sesión de evaluación solo pasa a otra de evaluación, y nadie a su propio modelo')
+}
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\nTodo correcto')
 process.exit(fallos ? 1 : 0)

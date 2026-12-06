@@ -319,6 +319,11 @@ const es = {
   'tutoria.ponerNumero': 'Poner {n}',
   'tutoria.actaDeCentro': 'El acta sale con la maqueta de «{modelo}».',
   'tutoria.actaSinLogos': 'El modelo de centro ya no está en este aparato: el acta sale sin sus logos.',
+  'tutoria.cambiarModelo': 'Cambiar modelo',
+  'tutoria.cambiarModeloA': 'Pasar esta tutoría a otro modelo',
+  'tutoria.modeloDeCentro': 'de centro',
+  'tutoria.modeloCambiado': 'La tutoría pasa al modelo «{modelo}», con todo lo escrito. Repásala y guarda: el acta saldrá con él.',
+  'tutoria.modeloCambiadoConservando': 'La tutoría pasa al modelo «{modelo}». Lo escrito en {apartados} no tiene apartado en él y se queda al final, con su título. Repásala y guarda.',
 
   // ── Sesión de evaluación ──
   'sesion.evaluacion': 'Evaluación',
@@ -630,6 +635,11 @@ const gl: Record<Clave, string> = {
   'tutoria.ponerNumero': 'Poñer {n}',
   'tutoria.actaDeCentro': 'A acta sae coa maqueta de «{modelo}».',
   'tutoria.actaSinLogos': 'O modelo de centro xa non está neste aparello: a acta sae sen os seus logos.',
+  'tutoria.cambiarModelo': 'Cambiar modelo',
+  'tutoria.cambiarModeloA': 'Pasar esta titoría a outro modelo',
+  'tutoria.modeloDeCentro': 'de centro',
+  'tutoria.modeloCambiado': 'A titoría pasa ao modelo «{modelo}», con todo o escrito. Repásaa e garda: a acta sairá con el.',
+  'tutoria.modeloCambiadoConservando': 'A titoría pasa ao modelo «{modelo}». O escrito en {apartados} non ten apartado nel e queda ao final, co seu título. Repásaa e garda.',
 
   'sesion.evaluacion': 'Avaliación',
   'sesion.valoraciones': 'Valoración de cada alumno',
