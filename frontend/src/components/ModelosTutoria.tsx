@@ -16,6 +16,8 @@ import { getModelosTutoria, guardarModeloTutoria, eliminarModeloTutoria } from '
 import { modeloAFichero, modeloDeFichero, nombreFicheroModelo, EXTENSION_MODELO } from '@/db/modeloCentro'
 import { descargarFichero } from '@/utils/compartir'
 import Boton from '@/components/comunes/Boton'
+import RevisarModeloCentro, { type BorradorModelo } from '@/components/RevisarModeloCentro'
+import { tipoDeFichero, propuestaDeDocumento } from '@/modelos/leerFichero'
 import { useT } from '@/i18n'
 import { confirmar } from '@/utils/confirmar'
 type Borrador = Omit<ModeloTutoria, 'updated_at' | 'deleted_at' | 'created_at'>
@@ -45,10 +47,28 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
   const tr = useT()
   const fichero = useRef<HTMLInputElement>(null)
 
-  /** El modelo de centro entra por un fichero y se guarda como modelo propio. */
+  const [revisando, setRevisando] = useState<{ modelo: BorradorModelo; avisos: string[] } | null>(null)
+
+  /**
+   * El acta del centro entra por un fichero. Un `.docx` o un `.odt` se leen
+   * aquí y se proponen para revisar; un `.miclase-modelo.json` ya es un
+   * modelo y se guarda tal cual. Lo que no se puede leer se dice.
+   */
   const importar = async (f: File | undefined) => {
     if (!f) return
+    const tipo = tipoDeFichero(f.name)
     try {
+      if (tipo === 'docx' || tipo === 'odt') {
+        setMsg(tr('modelos.leyendo'))
+        const propuesta = await propuestaDeDocumento(f)
+        setMsg('')
+        setRevisando(propuesta)
+        return
+      }
+      if (tipo !== 'modelo') {
+        setMsg(tr(tipo === 'doc' ? 'modelos.noDoc' : tipo === 'pdf' ? 'modelos.noPdf' : 'modelos.noOtro'))
+        return
+      }
       const { modelo, avisos } = modeloDeFichero(await f.text())
       await guardarModeloTutoria(modelo)
       setMsg([tr('modelos.importado', { nombre: modelo.nombre }), ...avisos].join(' '))
@@ -127,6 +147,8 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
                   onClick={() => { setMsg(''); setEditando(borradorDe(m, false)) }}>Editar</button>
                 <button className="btn-secondary" style={{ fontSize: 12.5, padding: '4px 10px' }} data-modelo-borrar
                   onClick={() => borrar(m)}>Borrar</button>
+                {m.formato && <button className="btn-secondary" style={{ fontSize: 12.5, padding: '4px 10px' }} data-modelo-maqueta
+                  onClick={() => { setMsg(''); setRevisando({ modelo: { id: m.id, nombre: m.nombre, tipo: m.tipo, modalidad: m.modalidad, apartados: m.apartados.map(a => ({ ...a })), orden_dia: [...m.orden_dia], con_seguimiento: m.con_seguimiento, formato: m.formato, identidad: m.identidad ?? null }, avisos: [] }) }}>{tr('modelos.maqueta')}</button>}
                 <button className="btn-secondary" style={{ fontSize: 12.5, padding: '4px 10px' }} data-modelo-exportar
                   onClick={() => exportar(m)}>{tr('modelos.exportar')}</button>
               </>}
@@ -135,7 +157,8 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
           <button className="btn-primary" style={{ marginTop: 14 }} data-modelo-nuevo
             onClick={() => { setMsg(''); setEditando({ ...VACIO, apartados: VACIO.apartados.map(a => ({ ...a })) }) }}>+ Modelo nuevo</button>
           <div data-modelo-importar-bloque style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--gris-200)' }}>
-            <input ref={fichero} type="file" accept={`${EXTENSION_MODELO},.json,application/json`} hidden data-modelo-importar-fichero
+            <input ref={fichero} type="file" hidden data-modelo-importar-fichero
+              accept={`.docx,.odt,${EXTENSION_MODELO},.json,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,.doc,.pdf`}
               onChange={e => importar(e.target.files?.[0])} />
             <Boton data-modelo-importar onClick={() => { setMsg(''); fichero.current?.click() }}>{tr('modelos.importar')}</Boton>
             <p style={{ fontSize: 12, color: 'var(--gris-600)', margin: '6px 0 0' }}>{tr('modelos.importarAyuda')}</p>
@@ -202,6 +225,12 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
               <button className="btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
             </div>
           </div>
+        )}
+
+        {revisando && (
+          <RevisarModeloCentro inicial={revisando.modelo} avisos={revisando.avisos}
+            onCerrar={() => setRevisando(null)}
+            onGuardado={nombre => { setRevisando(null); setMsg(tr('modelos.importado', { nombre })); cargar() }} />
         )}
 
         {msg && <div role="status" data-modelos-msg style={{ fontSize: 13, color: 'var(--azul-700)', marginTop: 10 }}>{msg}</div>}

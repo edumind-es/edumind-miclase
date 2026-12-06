@@ -1507,8 +1507,41 @@ edumind_miclase/
   (`XuntaSans-LICENZA.pdf`), el NOTICE cita a sus autores y el crédito viaja
   en el CSS de cada acta. `incrustarFuentes` solo pide las fuentes que el
   documento usa.
-  Pendiente, decidido con Luis: editar la maqueta dentro de la app y la
-  traducción del texto libre a galego en el aparato (sin probar).
+  Pendiente, decidido con Luis: la traducción del texto libre a galego en
+  el aparato (sin probar).
+- **El acta de un centro se sube como documento, y la app PROPONE su
+  modelo** (dic 2026; `frontend/src/modelos/`; `modelo-documento.test.ts` y
+  los pasos 7 a 9 de `modelo-centro-ui.test.mjs`). Luis subió el PDF de su
+  centro a «Importar modelo de centro» y no pasó nada: solo se aceptaba el
+  `.miclase-modelo.json`. Ahora `[data-modelo-importar-fichero]` acepta
+  `.docx` y `.odt`: `docx.ts` y `odt.ts` (sin dependencias: son ZIP con XML
+  y se abren con `abrirZip` de `ia/xlsxMinimo.ts`) los dejan en una forma
+  común (`DocumentoLeido`: párrafos y tablas en orden, pie, imagen de la
+  cabecera de página, tipos de letra, colores) y `documento.ts` (puro,
+  `proponerModelo`) decide qué es cada cosa: el primer párrafo es el título
+  (el curso pasa a `{curso}`); una tabla con el rótulo a la izquierda, o
+  celdas «Rótulo: valor», son campos (`origenPorRotulo` adivina cuáles salen
+  de la tutoría, en castellano y galego; «☐» son casillas; trozos separados
+  por espacios comparten fila); un párrafo corto seguido de una caja, o una
+  caja que empieza por su título, es un apartado —o acuerdos, asistentes o
+  valoraciones, con su línea de ayuda—; las celdas cortas del final firman
+  («Titor/a | hueco» en la tabla de campos es un campo, no una firma). Es
+  una propuesta y **nunca se guarda sin revisar**: `RevisarModeloCentro`
+  (`[data-revisar-modelo]`, con `[data-maqueta-campo]`,
+  `[data-maqueta-campo-fuente]`, `[data-maqueta-guardar]`) la enseña con sus
+  avisos, deja corregirla y guarda por `guardarModeloTutoria`; es también la
+  pantalla de «Maqueta» (`[data-modelo-maqueta]`) de un modelo de centro ya
+  guardado. La cabecera del documento (logos y nombre ya compuestos) va
+  entera como una imagen en `IdentidadCentro.cabecera` (hasta
+  `LIMITE_CABECERA`; `leerFichero.ts` la reduce en un lienzo si pesa más) y
+  el acta la pinta a todo el ancho. **Un `.doc` antiguo y un `.pdf` no se
+  leen** y se dice qué hacer (`modelos.noDoc`, `modelos.noPdf`): el primero
+  no es un ZIP y el segundo no guarda tablas ni apartados. Las pruebas usan
+  documentos inventados (`pruebas/lib/documentoInventado.mjs`); con los dos
+  modelos reales de Luis (titoría en .docx; avaliación en .doc, convertida a
+  .docx y .odt) la propuesta sale completa y sin avisos, igual desde los
+  dos formatos. Con modelos de otros centros no se ha probado: los avisos y
+  la revisión están para eso.
 - **La sesión de evaluación es una tutoría de la clase, y su borrador sale
   de las notas del boletín** (dic 2026; `db/actaEvaluacion.ts`, puro;
   `acta-evaluacion.test.ts` y `sesion-evaluacion-ui.test.mjs`).

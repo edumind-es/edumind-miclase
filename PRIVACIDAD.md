@@ -317,7 +317,9 @@ dispositivo y lo recibe ese tercero.
   y el código del centro y sus logos. Se lee y se guarda en el dispositivo,
   como un modelo de tutoría más (viaja en la copia de seguridad y, si se
   sincroniza, cifrado); no se envía a ningún servidor ni lleva datos de
-  alumnado. La app no trae el modelo de ningún centro.
+  alumnado. La app no trae el modelo de ningún centro. Desde diciembre
+  de 2026 también se puede subir el documento del centro (`.docx` u `.odt`):
+  se abre y se interpreta en el dispositivo, sin enviarlo a ningún sitio.
 - La **sesión de evaluación** (diciembre de 2026) es una tutoría de la clase
   que guarda, además, un texto de valoración por alumno. El borrador de ese
   texto se compone en el dispositivo con las notas que ya están en él (áreas

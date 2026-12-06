@@ -26,6 +26,8 @@ export const EXTENSION_MODELO = '.miclase-modelo.json'
 export const VERSION_FICHERO_MODELO = 1
 /** Tope de cada logo, en caracteres de su `data:` (unos 150 KB de imagen). */
 export const LIMITE_LOGO = 200_000
+/** Tope de la cabecera entera como imagen (unos 450 KB). */
+export const LIMITE_CABECERA = 600_000
 
 /** Rótulos de las partes fijas del acta, por idioma. Un modelo puede cambiar cualquiera. */
 export const ROTULOS_ACTA: Record<'es' | 'gl', Record<string, string>> = {
@@ -151,21 +153,24 @@ const LOGO_VALIDO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/
 export function normalizarIdentidad(i: unknown): { identidad: IdentidadCentro | null; avisos: string[] } {
   if (!esObjeto(i)) return { identidad: null, avisos: [] }
   const avisos: string[] = []
-  const logo = (v: unknown, cual: string): string | undefined => {
+  const imagen = (v: unknown, cual: string, tope: number, kb: number): string | undefined => {
     if (typeof v !== 'string' || !v) return undefined
-    if (v.length > LIMITE_LOGO) { avisos.push(`El logo ${cual} pesa demasiado y no se ha importado (máximo, unos 150 KB).`); return undefined }
-    if (!LOGO_VALIDO.test(v)) { avisos.push(`El logo ${cual} no es una imagen PNG, JPEG o WebP incrustada y no se ha importado.`); return undefined }
+    if (v.length > tope) { avisos.push(`${cual} pesa demasiado y no se ha importado (máximo, unos ${kb} KB).`); return undefined }
+    if (!LOGO_VALIDO.test(v)) { avisos.push(`${cual} no es una imagen PNG, JPEG o WebP incrustada y no se ha importado.`); return undefined }
     return v
   }
+  const logo = (v: unknown, cual: string) => imagen(v, `El logo ${cual}`, LIMITE_LOGO, 150)
+  const cabecera = imagen(i.cabecera, 'La imagen de cabecera', LIMITE_CABECERA, 450)
   const nombre = texto(i.nombre, 160)
   const codigo = texto(i.codigo, 40)
   const izq = logo(i.logo_izquierda, 'de la izquierda')
   const der = logo(i.logo_derecha, 'de la derecha')
-  if (!nombre && !codigo && !izq && !der) return { identidad: null, avisos }
+  if (!nombre && !codigo && !izq && !der && !cabecera) return { identidad: null, avisos }
   return {
     identidad: {
       nombre, ...(codigo ? { codigo } : {}),
       ...(izq ? { logo_izquierda: izq } : {}), ...(der ? { logo_derecha: der } : {}),
+      ...(cabecera ? { cabecera } : {}),
     },
     avisos,
   }

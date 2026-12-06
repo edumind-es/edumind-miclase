@@ -13,6 +13,21 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **El acta de tu centro se sube tal cual, en .docx u .odt.** En Tutorías →
+  «Modelos» → «Subir el acta de tu centro», la app lee el documento en el
+  aparato y propone su modelo: título, campos de la cabecera (cuáles salen
+  solos de la tutoría y cuáles se escriben), casillas, apartados, quién
+  firma, la cabecera con los logos, el color y la tipografía. Se revisa y se
+  corrige antes de guardar, y la misma pantalla sirve después para cambiar la
+  maqueta de un modelo («Maqueta»). El documento no sale del aparato.
+
+### Arreglado
+- **«Importar modelo de centro» solo aceptaba el fichero de MiClase**
+  (`.miclase-modelo.json`) y rechazaba el documento del centro sin explicar
+  por qué. Ahora un `.pdf` o un `.doc` antiguo dicen qué hacer: guardarlo
+  como `.docx` u `.odt`.
+
 ## [2.5.0] — 2026-12-06
 
 ### Añadido

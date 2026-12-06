@@ -71,6 +71,7 @@ table.marco > thead > tr > td { padding-bottom: 8mm; }
 table.marco > tfoot > tr > td { padding-top: 6mm; }
 .centro { display: flex; align-items: center; gap: 5mm; }
 .centro img { max-height: 16mm; max-width: 60mm; display: block; }
+img.banner { display: block; width: 100%; height: auto; }
 .centro .nombre { flex: 1; font-size: 8.5pt; line-height: 1.25; text-transform: uppercase; letter-spacing: .04em; color: ${color}; }
 .centro .nombre.con-logo { border-left: .4mm solid ${color}; padding-left: 4mm; }
 h1 { font-size: 15pt; font-weight: 700; color: ${color}; text-align: center; text-transform: uppercase;
@@ -139,7 +140,8 @@ export function documentoActaCentro(t: Tutoria, ctx: ContextoActaCentro): string
   const alumnos = (t.alumnos ?? []).map(id => ctx.nombresAlumnos.get(id) ?? `Alumno ${id}`)
 
   // Cabecera del centro: logo · nombre y código · logo
-  const centro = identidad ? `<div class="centro">
+  const centro = identidad?.cabecera ? `<img class="banner" src="${esc(identidad.cabecera)}" alt="${esc(identidad.nombre)}">`
+    : identidad ? `<div class="centro">
     ${identidad.logo_izquierda ? `<img src="${esc(identidad.logo_izquierda)}" alt="">` : ''}
     <div class="nombre${identidad.logo_izquierda ? ' con-logo' : ''}">${esc(identidad.nombre)}${
       identidad.codigo ? `<br>${esc(identidad.codigo)}` : ''}</div>
