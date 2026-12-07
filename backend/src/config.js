@@ -39,6 +39,15 @@ export const DB_PATH = process.env.DB_PATH || resolve(BACKEND_ROOT, 'data/miclas
  */
 export const BUZON_ABIERTO = (process.env.MICLASE_BUZON || '').trim().toLowerCase() !== 'cerrado'
 
+/**
+ * Carpeta con el modelo del traductor castellano → galego (Proxecto Nós):
+ * unos 143 MB de pesos públicos que no caben en el repositorio. La prepara
+ * `scripts/preparar_traductor.mjs`. Sin ella, `/api/traductor/disponible`
+ * dice que no hay traductor y la app no lo ofrece. El servidor solo reparte
+ * los ficheros: la traducción ocurre en el aparato.
+ */
+export const TRADUCTOR_DIR = process.env.MICLASE_TRADUCTOR_DIR || resolve(BACKEND_ROOT, 'data/traductor')
+
 // Valor que estuvo como fallback en el repositorio hasta 2026-08-24.
 // Se rechaza de forma explícita: la longitud por sí sola no basta.
 const SECRETO_PUBLICADO = 'cambiar_en_produccion_min32chars!!'

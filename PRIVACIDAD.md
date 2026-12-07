@@ -116,6 +116,8 @@ y solo se usan si el docente pulsa expresamente el botón de descargarlo.
 - **Tabla de docentes**: lo descrito en el punto 2.2.
 - **Buzón de sincronización**: sobres cifrados, solo si el docente activa la
   sincronización. Ver el punto 4.
+- **El modelo del traductor a galego** (diciembre de 2026): ficheros públicos
+  que el servidor solo reparte. Ver el punto 5.1.
 
 ### 3.3 La programación en PDF: se lee en el dispositivo
 
@@ -251,6 +253,34 @@ docente pega el texto en la herramienta de IA que ya use, bajo su criterio. En
 ese caso **nunca debe adjuntar ficheros con alumnado** (listas, hojas de notas
 o la plantilla de iDoceo): todo lo que se pega en una IA externa sale del
 dispositivo y lo recibe ese tercero.
+
+### 5.1 El traductor a galego: en el dispositivo y sin terceros
+
+Desde diciembre de 2026 el editor de una tutoría puede pasar a galego lo que
+el docente escribió en castellano. Lo hace un modelo de traducción automática
+(Nos_MT-OpenNMT-es-gl, del Proxecto Nós, Universidade de Santiago de
+Compostela, licencia MIT) que se ejecuta **dentro del navegador**. Es una
+ayuda que **viene apagada**: no aparece ni descarga nada hasta que el docente
+la activa en la configuración de ese dispositivo.
+
+- Lo que se traduce —el contenido de una tutoría, que puede nombrar a
+  alumnado y familias— **no sale del dispositivo**: no hay servidor de
+  traducción. Es la razón de hacerlo así.
+- El modelo se descarga una vez, cuando el docente lo pide y tras una
+  pregunta que dice lo que pesa (unos 159 MB), **del mismo servidor de la
+  aplicación**: no interviene ningún tercero y la política de seguridad no
+  abre ningún origen nuevo. El servidor ve que ese dispositivo descargó unos
+  ficheros, como con cualquier otro fichero de la app; no ve ningún texto.
+- Queda guardado en el dispositivo (caché del navegador) y funciona sin
+  conexión.
+- Los nombres de asistentes y alumnado que van en sus propios campos no pasan
+  por el traductor; los que el docente haya escrito dentro de un texto, sí,
+  como parte de ese texto, siempre en el dispositivo.
+- Lo traducido es un **borrador**: la tutoría queda marcada como traducción
+  automática (`traduccion`, con el motor y la fecha), avisa hasta que la
+  persona tutora la da por revisada, y sacar el acta antes lo pregunta. La
+  marca se conserva después de revisar. El texto original en castellano se
+  guarda en la misma tutoría, con las mismas garantías que el resto.
 
 ---
 

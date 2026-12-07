@@ -18,6 +18,7 @@ edumind_miclase/
 │   ├── src/routes/auth.js
 │   ├── src/routes/sync.js   ← buzón E2E: solo ve tabla, id, fecha y ciphertext
 │   ├── src/db/conexiones.js ← competencia específica → descriptores operativos (puro; lo usa seed.js)
+│   ├── src/routes/traductor.js ← reparte el modelo del traductor a galego (ficheros; no traduce nada)
 │   └── src/routes/programacion.js ← RESERVA: PDF de PROENS → texto con columnas (pdftotext); solo si el docente lo acepta
 ├── frontend/         ← React + Vite + TypeScript
 │   ├── src/db/       ← localDb.ts (esquema Dexie v11) · queries.ts (única fuente de verdad)
@@ -34,6 +35,7 @@ edumind_miclase/
 │   │                   pdfTexto.ts (puro) + pdfNavegador.ts: el PDF → texto con columnas en el aparato (pdf.js)
 │   ├── src/planificacion/ ← semanal.ts: lector del .md de la programación semanal (puro) ·
 │   │                   casar.ts: área, unidad y criterios de la clase (puro) · exportar.ts: .md y lámina
+│   ├── src/traductor/ ← castellano → galego en el aparato (Proxecto Nós): nos.ts (puro) · tutoria.ts (puro) · motor.ts · worker.ts
 │   ├── src/api.ts    ← resuelve la URL del API (relativa en web, absoluta en nativo)
 │   ├── src/informes/ ← lamina.ts (canon EDUmind) · datos.ts · documentos.ts · actaTutoria.ts
 │   ├── public/fonts/ ← Outfit e IBM Plex Mono (OFL-1.1) para los informes
@@ -1518,8 +1520,7 @@ edumind_miclase/
   alumnado, asistentes, acuerdos ni valoraciones, y no guarda hasta
   «Guardar» o sacar el acta. Una sesión de evaluación solo pasa a otro
   modelo de evaluación (`modelosParaPasar`).
-  Pendiente, decidido con Luis: la traducción del texto libre a galego en
-  el aparato (sin probar).
+  La traducción del texto libre a galego es la nota del traductor, más abajo.
 - **El acta de un centro se sube como documento, y la app PROPONE su
   modelo** (dic 2026; `frontend/src/modelos/`; `modelo-documento.test.ts` y
   los pasos 7 a 9 de `modelo-centro-ui.test.mjs`). Luis subió el PDF de su
@@ -2149,10 +2150,70 @@ edumind_miclase/
   se nombra, no se incrusta; las imágenes solo entran en PNG o JPEG
   (`imagenDeDataURL` lee sus medidas). Comprobado abriéndolo con LibreOffice;
   con Word, no. No hay .odt propio (LibreOffice abre el .docx) ni PDF
-  directo: el PDF es «Imprimir» → «Guardar como PDF». La traducción del
-  texto libre a galego sigue sin hacer: evaluada el 7/12/2026 (lo único
-  viable en el aparato, también en iPad, es OPUS-MT es→gl en ONNX con
-  transformers.js, unos 85 MB y una dependencia nueva), a la espera de Luis.
+  directo: el PDF es «Imprimir» → «Guardar como PDF».
+- **Una tutoría se traduce a galego en el aparato, con el modelo de Nós, y
+  lo traducido es un borrador** (dic 2026; `frontend/src/traductor/`;
+  `traductor.test.ts`, `traductor-api.test.mjs`, `traductor-ui.test.mjs`).
+  El modelo es `proxectonos/Nos_MT-OpenNMT-es-gl` (Proxecto Nós, USC, MIT)
+  exportado a ONNX y reducido a int8 con `reduce_range` (143 MB), con
+  onnxruntime-web en WASM, beam 2, un hilo y en un Web Worker
+  (`worker.ts`). Se eligió tras medirlo en un proyecto aparte: da el mismo
+  galego que Nós completo en 25 actas inventadas, y **OPUS-MT se descartó
+  porque cambia el sentido**. `nos.ts` (puro salvo `TraductorNos`) es el
+  port del tokenizador de Perl, el BPE de subword-nmt y la búsqueda en haz:
+  **tiene que dar las mismas piezas que la tubería de Python**
+  (`fixtures/traductor/esperado.json` sale del motor original), porque con
+  una pieza distinta el modelo traduce otra cosa. Dos cosas que el motor
+  original no hacía: una palabra con una pieza fuera del vocabulario (un
+  emoji, «★») NO pasa por el modelo —no escribe `<unk>`, se inventa una
+  palabra— y vuelve tal cual a su sitio (`tramos`); y un párrafo de más de
+  `LIMITE_PIEZAS` (150, las del entrenamiento) se parte por frases
+  (`trocear`, `partirEnFrases`, sin `(?<=…)`: iOS 15 no lo entiende).
+  **El modelo no está en el repositorio**: el backend lo reparte desde
+  `MICLASE_TRADUCTOR_DIR` (`routes/traductor.js`: `/disponible`, público, y
+  `/fichero/<versión>/<nombre>`, que solo sirve lo que nombra
+  `manifiesto.json`), y lo coloca `scripts/preparar_traductor.mjs`.
+  Decisión de Luis: desde su servidor, no desde Hugging Face; por eso la
+  versión descargable no tiene traductor. Sin carpeta, la app no lo ofrece.
+  El WASM del runtime sí viaja con la app (15 MB, sin precachear). La CSP ya
+  lo permitía: no se toca nginx. `motor.ts` es lo que ve la pantalla:
+  nada se descarga hasta pedirlo (unos 159 MB, con `confirmar` que lo dice),
+  cada fichero se comprueba con su huella, queda en una caché propia
+  (`miclase-traductor-<versión>`, fuera del service worker) y el hilo se
+  suelta al acabar, porque ocupa más de 500 MB. La pantalla es
+  `TraducirTutoria` (`[data-traducir]` con `data-traduccion` = sin ·
+  borrador · revisada; `[data-traducir-acta]`, `[data-traduccion-borrador]`,
+  `[data-traduccion-revisada]`, `[data-traduccion-volver]`), dentro de
+  `TutoriaEditor` y solo si el acta sale en galego (`idiomaActa`) **y la
+  ayuda está encendida en el aparato**: viene APAGADA
+  (`traductor/preferencia.ts`, `miclase.traductor`, sin sincronizar;
+  `AjusteTraductor`, `[data-ajuste-traductor]`, `[data-traductor-interruptor]`,
+  en «Configuración» y en Tutorías → «Modelos», que existe con los dos
+  aspectos). Decisión de Luis (7/12/2026): en la administración gallega lo
+  natural es escribir en galego, y un botón de traducir a la vista sugiere lo
+  contrario; el traductor es un apoyo que activa quien lo quiere, y un texto
+  nuevo sobre él lo llama «ayuda de traducción», nunca la vía normal. Apagar
+  solo esconde el botón: una tutoría ya traducida conserva aviso, «Revisada»
+  y «Volver». Lo que la app hace por defecto es ayudar a escribir en galego:
+  los cuadros de texto del acta llevan `lang={idiomaActa}` y `spellCheck`
+  (`escritura` en `TutoriaEditor`), para que el corrector del navegador
+  subraye en esa lengua. Qué se
+  traduce lo decide `traductor/tutoria.ts` (puro): apartados, acuerdos
+  (texto, responsable, nota), valoraciones, orden del día, relación del
+  asistente, «para qué» de la próxima cita y campos de texto del centro;
+  **nunca nombres, fechas ni casillas**. `Tutoria.traduccion` (sin índice ni
+  esquema) guarda motor, fecha, `revisada` y el castellano de cada texto por
+  su ruta (`original`): «Volver al castellano» lo repone, y traducir otra
+  vez solo toca lo que no tiene original (pasar galego por el traductor lo
+  estropea). No se guarda solo. Sin revisar, sacar el acta pregunta. La
+  marca no se quita al revisar (AI Act, art. 50.2). Las rutas `orden:<i>` y
+  `rol:<i>` van por posición: quitar un punto o un asistente después de
+  traducir descoloca su original. Las pruebas de pantalla usan un motor de
+  mentira (`window.MiClaseMotorTraductor`); con el modelo en el servidor de
+  la prueba, la pura y la de pantalla traducen además de verdad. **Sin
+  probar en Safari ni en iPad** (memoria: 550–670 MB). El modelo se
+  equivoca: con frases cortas ha dado «Lémbrase» por «Se acuerda». Tras
+  desplegar, colocar el modelo y reiniciar el backend (DESPLIEGUE.md).
 - **Con Lámina, la nota se pinta en filete o en relleno, y lo elige el
   docente** (`src/notas.ts`, `miclase.notas`, sin sincronizar; conmutador en
   «Acerca de», `[data-notas-elegir]`). Filete, el valor por defecto: cifra en

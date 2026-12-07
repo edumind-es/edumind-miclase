@@ -136,7 +136,8 @@ export default defineConfig({
     alias: { '@': resolve(import.meta.dirname, 'src') },
   },
   optimizeDeps: {
-    exclude: ['@mlc-ai/web-llm'],
+    // onnxruntime-web localiza su WebAssembly por la dirección de su propio fichero: preempaquetado la pierde
+    exclude: ['@mlc-ai/web-llm', 'onnxruntime-web'],
   },
   build: {
     rollupOptions: {

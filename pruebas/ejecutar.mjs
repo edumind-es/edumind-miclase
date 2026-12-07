@@ -199,6 +199,9 @@ async function principal() {
     const modeloDocumento = join(scratch, 'modelo-documento.mjs')
     await paquete('pruebas/modelo-documento.test.ts', modeloDocumento, ['--platform=node', '--format=esm'])
     await suite('modelo de acta de centro: del .docx y el .odt al modelo', 'node', [modeloDocumento])
+    const traductor = join(scratch, 'traductor.mjs')
+    await paquete('pruebas/traductor.test.ts', traductor, ['--platform=node', '--format=esm'])
+    await suite('traductor a galego: piezas, frases y tutoría', 'node', [traductor])
     const actaEvaluacion = join(scratch, 'acta-evaluacion.mjs')
     await paquete('pruebas/acta-evaluacion.test.ts', actaEvaluacion, ['--platform=node', '--format=esm'])
     await suite('sesión de evaluación: borrador desde las notas y acta', 'node', [actaEvaluacion])
@@ -348,13 +351,17 @@ async function principal() {
     const bdCerrado = join(scratch, 'prueba-cerrado.db')
     cpSync(BD_PRODUCCION, bdCerrado)
     const puertoCerrado = await puertoLibre()
+    const dirTraductor = join(scratch, 'traductor-de-mentira')
     const apiCerrado = `http://127.0.0.1:${puertoCerrado}`
     const cerrado = arrancar('backend con el buzón cerrado', 'node', ['backend/src/index.js'], {
-      env: { PORT: String(puertoCerrado), DB_PATH: bdCerrado, NODE_ENV: 'development', JWT_SECRET: SECRETO, MICLASE_BUZON: 'cerrado' },
+      // De paso, con una carpeta del traductor propia y vacía: la llena su prueba
+      env: { PORT: String(puertoCerrado), DB_PATH: bdCerrado, NODE_ENV: 'development', JWT_SECRET: SECRETO, MICLASE_BUZON: 'cerrado', MICLASE_TRADUCTOR_DIR: dirTraductor },
     })
     await esperarA(`${apiCerrado}/api/health`, { proceso: cerrado })
     await suite('buzón cerrado por configuración', 'node', ['pruebas/buzon-cerrado.test.mjs'],
       { ...entorno, API_CERRADO: apiCerrado, JWT_SECRET: SECRETO })
+    await suite('modelo del traductor a galego en el servidor', 'node', ['pruebas/traductor-api.test.mjs'],
+      { ...entorno, API_TRADUCTOR: apiCerrado, DIR_TRADUCTOR: dirTraductor })
     await suite('texto de un PDF de PROENS', 'node', ['pruebas/proens-api.test.mjs'], entorno)
     await suite('importar PROENS desde la interfaz', 'node', ['pruebas/proens-ui.test.mjs'], entorno)
     await suite('importar rúbrica desde la interfaz', 'node', ['pruebas/rubrica-importar-ui.test.mjs'], entorno)
@@ -388,6 +395,7 @@ async function principal() {
     await suite('seguimiento de tutorías desde la interfaz', 'node', ['pruebas/tutorias-ui.test.mjs'], entorno)
     await suite('modelo de acta de centro desde la interfaz', 'node', ['pruebas/modelo-centro-ui.test.mjs'], entorno)
     await suite('sesión de evaluación desde la interfaz', 'node', ['pruebas/sesion-evaluacion-ui.test.mjs'], entorno)
+    await suite('traducir una tutoría a galego desde la interfaz', 'node', ['pruebas/traductor-ui.test.mjs'], entorno)
     await suite('equipos de la clase desde la interfaz', 'node', ['pruebas/equipos-ui.test.mjs'], entorno)
     await suite('recuperar notas de una copia sin importarla', 'node', ['pruebas/recuperar-copia-ui.test.mjs'], entorno)
     await suite('equipos: la nota de un alumno a su equipo', 'node', ['pruebas/equipos-nota-ui.test.mjs'], entorno)
