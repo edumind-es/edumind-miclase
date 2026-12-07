@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.9.0] — 2026-12-07
+
 ### Añadido
 - **El acta del centro, también en Word.** En una tutoría con el modelo de
   tu centro, «Acta en Word (.docx)» la guarda como documento editable, con
