@@ -31,6 +31,7 @@ import { imprimir, descargarHTML } from '@/informes/lamina'
 
 import { confirmar } from '@/utils/confirmar'
 import TraducirTutoria from './TraducirTutoria'
+import { useTraductorEncendido } from '@/traductor/preferencia'
 export type BorradorTutoria = Omit<Tutoria, 'updated_at' | 'deleted_at' | 'created_at'>
 
 const nombreAlumno = (a: Alumno) => `${a.apellidos}, ${a.nombre}`
@@ -160,6 +161,9 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
     () => [...alumnos].sort((a, b) => nombreAlumno(a).localeCompare(nombreAlumno(b), 'es')), [alumnos])
 
   const idiomaActa = t.formato?.idioma ?? idiomaAhora()
+  // Lo que se escribe para el acta lleva su idioma: el corrector del navegador subraya en esa lengua
+  const escritura = { lang: idiomaActa, spellCheck: true } as const
+  const conTraductor = useTraductorEncendido()
   const evaluacion: Evaluacion = t.evaluacion ?? '1'
   const valoracionDe = (id: number) => t.valoraciones?.find(v => v.alumno_id === id)?.texto ?? ''
   const ponerValoracion = (id: number, texto: string) =>
@@ -367,7 +371,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
                       : <>
                           <label htmlFor={id} style={etiqueta}>{c.rotulo}</label>
                           {c.tipo === 'texto_largo'
-                            ? <textarea id={id} rows={2} value={valor} onChange={e => ponerCampo(c.clave, e.target.value)} style={{ width: '100%' }} />
+                            ? <textarea id={id} rows={2} value={valor} onChange={e => ponerCampo(c.clave, e.target.value)} style={{ width: '100%' }} {...escritura} />
                             : <div style={{ display: 'flex', gap: 6 }}>
                                 <input id={id} type={c.tipo === 'hora' ? 'time' : 'text'} value={valor}
                                   onChange={e => ponerCampo(c.clave, e.target.value)} style={{ flex: 1, minWidth: 0 }} />
@@ -427,7 +431,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
             <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6, alignItems: 'center' }}>
               <input type="checkbox" checked={p.tratado} title="Tratado" aria-label={`Punto ${i + 1} tratado`}
                 onChange={e => poner({ orden_dia: t.orden_dia.map((x, j) => j === i ? { ...x, tratado: e.target.checked } : x) })} />
-              <input value={p.texto} aria-label={`Punto ${i + 1} del orden del día`} style={{ flex: 1, minWidth: 0 }}
+              <input value={p.texto} aria-label={`Punto ${i + 1} del orden del día`} style={{ flex: 1, minWidth: 0 }} {...escritura}
                 onChange={e => poner({ orden_dia: t.orden_dia.map((x, j) => j === i ? { ...x, texto: e.target.value } : x) })} />
               <button className="btn-secondary" aria-label={`Quitar punto ${i + 1}`} style={{ padding: '2px 10px' }}
                 onClick={() => poner({ orden_dia: t.orden_dia.filter((_, j) => j !== i) })}>×</button>
@@ -440,7 +444,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
         {t.apartados.map((a, i) => (
           <div key={a.clave} style={bloque} data-apartado={a.clave}>
             <label htmlFor={`tut-ap-${a.clave}`} style={etiqueta}>{a.titulo}</label>
-            <textarea id={`tut-ap-${a.clave}`} value={a.texto} rows={3} style={{ width: '100%' }}
+            <textarea id={`tut-ap-${a.clave}`} value={a.texto} rows={3} style={{ width: '100%' }} {...escritura}
               onChange={e => poner({ apartados: t.apartados.map((x, j) => j === i ? { ...x, texto: e.target.value } : x) })} />
           </div>
         ))}
@@ -456,7 +460,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
               {alumnosOrdenados.map(a => (
                 <div key={a.id} style={{ marginBottom: 8 }}>
                   <label htmlFor={`tut-val-${a.id}`} style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 2 }}>{nombreAlumno(a)}</label>
-                  <textarea id={`tut-val-${a.id}`} rows={3} value={valoracionDe(a.id!)} data-valoracion={a.id}
+                  <textarea id={`tut-val-${a.id}`} rows={3} value={valoracionDe(a.id!)} data-valoracion={a.id} {...escritura}
                     aria-label={tr('sesion.valoracionDe', { nombre: nombreAlumno(a) })}
                     onChange={e => ponerValoracion(a.id!, e.target.value)} style={{ width: '100%' }} />
                 </div>
@@ -497,7 +501,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
           {t.acuerdos.map((a, i) => (
             <div key={a.clave} data-acuerdo style={{ border: '1px solid var(--gris-200)', borderRadius: 8, padding: 8, marginBottom: 8 }}>
               <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-                <input value={a.texto} placeholder="Qué se acuerda" aria-label={`Acuerdo ${i + 1}`} data-acuerdo-texto
+                <input value={a.texto} placeholder="Qué se acuerda" aria-label={`Acuerdo ${i + 1}`} data-acuerdo-texto {...escritura}
                   onChange={e => ponerAcuerdo(i, { texto: e.target.value })} style={{ flex: 1, minWidth: 0 }} />
                 <button className="btn-secondary" aria-label={`Quitar acuerdo ${i + 1}`} style={{ padding: '2px 10px' }}
                   onClick={() => poner({ acuerdos: t.acuerdos.filter((_, j) => j !== i) })}>×</button>
@@ -538,7 +542,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
           </div>
         </div>
 
-        {(idiomaActa === 'gl' || t.traduccion) && (
+        {((conTraductor && idiomaActa === 'gl') || t.traduccion) && (
           <TraducirTutoria tutoria={t} alDecir={setMsg}
             alCambiar={cambio => { setT(v => cambio(v)); setCambios(true) }} />
         )}

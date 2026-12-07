@@ -27,6 +27,7 @@ import Sigla from '@/components/comunes/Sigla'
 import { IDIOMAS, NOMBRE_IDIOMA, fijarIdioma, useIdioma, useT, type Clave } from '@/i18n'
 import { fijarAspecto } from '@/aspecto'
 import PermisosAparato from '@/components/PermisosAparato'
+import AjusteTraductor from '@/components/AjusteTraductor'
 import { fijarModoNotas } from '@/notas'
 import { useModoNotas } from '@/useAspecto'
 import { VERSION } from '@/version'
@@ -304,6 +305,7 @@ function Acerca({ onCerrar }: { onCerrar: () => void }) {
             <p className="ml-nota">{t('acerca.aspectoNota')}</p>
           </>
         ), 'aspecto')}
+        {fila(t('ajusteTraductor.rotulo'), <AjusteTraductor />, 'traductor')}
         {fila(t('acerca.permisos'), <PermisosAparato />, 'permisos')}
         {fila(t('acerca.cuenta'), (
           modo === 'authentik'

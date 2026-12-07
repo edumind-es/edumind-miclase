@@ -88,8 +88,22 @@ try {
   ok(await editor.locator('[data-traducir]').count() === 0, 'una tutoría que saldrá en castellano no lleva el traductor a galego')
   await editor.locator('[data-tutoria-borrar]').click()
 
-  console.log('\n2. Traducir: pregunta antes de descargar y deja un borrador')
+  console.log('\n2. Viene apagado: se enciende en Modelos, como ayuda')
   await ponerIdioma(p, 'gl')
+  editor = await nuevaTutoria(p, ids)
+  ok(await editor.locator('[data-traducir]').count() === 0, 'con el acta en galego pero sin encenderlo, tampoco se ofrece')
+  ok(await editor.locator('#tut-ap-temas').getAttribute('lang') === 'gl' && await editor.locator('#tut-ap-temas').getAttribute('spellcheck') === 'true',
+    'lo que sí hace por defecto: el corrector del navegador mira el apartado en galego')
+  await editor.locator('[data-tutoria-borrar]').click()
+  await p.goto(BASE + '/tutorias?modelos=1', { waitUntil: 'networkidle' })
+  const ajuste = p.locator('[data-modelos-tutoria] [data-ajuste-traductor]')
+  ok(await ajuste.getAttribute('data-encendido') === 'no' && /apoio/.test(await ajuste.innerText()) && /directamente en galego/.test(await ajuste.innerText()),
+    'Modelos lleva el interruptor, apagado, y lo presenta como un apoyo', (await ajuste.innerText()).slice(0, 90))
+  await ajuste.locator('[data-traductor-interruptor]').click()
+  ok(await ajuste.getAttribute('data-encendido') === 'si' && await p.evaluate(() => localStorage.getItem('miclase.traductor')) === '1', 'encenderlo se recuerda en el aparato')
+  await p.locator('[data-modelos-tutoria] button[aria-label="Cerrar"]').click()
+
+  console.log('\n2b. Traducir: pregunta antes de descargar y deja un borrador')
   editor = await nuevaTutoria(p, ids)
   const bloque = editor.locator('[data-traducir]')
   await bloque.waitFor({ timeout: 5000 })
@@ -163,6 +177,8 @@ try {
   await editor.getByText('Tutoría guardada en este dispositivo.').waitFor({ timeout: 5000 })
   fila = (await filas(p))[0]
   ok(fila?.traduccion === null && fila.acuerdos[0].texto === 'Revisar la agenda cada viernes', 'y la fila queda sin marca de traducción')
+  await p.evaluate(() => { localStorage.removeItem('miclase.traductor'); window.dispatchEvent(new Event('miclase:traductor')) })
+  ok(await editor.locator('[data-traducir]').count() === 0, 'apagar la ayuda quita el botón de una tutoría sin traducir')
   ok(errores.length === 0, 'sin errores de página', errores.join(' | '))
   await ctx.close()
 
@@ -180,6 +196,7 @@ try {
     await aceptarConfirmaciones(q, t => preguntas2.push(t))
     await q.goto(BASE + '/', { waitUntil: 'networkidle' })
     const ids2 = await sembrar(q)
+    await q.evaluate(() => localStorage.setItem('miclase.traductor', '1'))
     await ponerIdioma(q, 'gl')
     const ed = await nuevaTutoria(q, ids2)
     await ed.locator('[data-traducir]').waitFor({ timeout: 8000 })

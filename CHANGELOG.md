@@ -16,8 +16,15 @@ sitios y sella esa sección con la versión y la fecha.
 ## [2.10.0] — 2026-12-07
 
 ### Añadido
-- **Traducir una tutoría a galego, en el propio dispositivo.** Con el acta
-  en galego (el modelo de tu centro, o la app en galego), el editor de la
+- **El corrector del navegador, en el idioma del acta.** Lo que escribes en
+  una tutoría (apartados, acuerdos, valoraciones, orden del día) se marca con
+  el idioma en que saldrá el acta: con el acta en galego, el navegador
+  subraya las faltas en galego aunque tengas la app en castellano.
+- **Ayuda de traducción a galego, en el propio dispositivo. Viene apagada.**
+  Lo normal es escribir el acta directamente en galego; esto es un apoyo para
+  notas antiguas en castellano o para quien aún está cogiendo soltura. Se
+  activa en «Configuración» (o en Tutorías → «Modelos»), aparato a aparato.
+  Activada, y con el acta en galego, el editor de la
   tutoría ofrece «Traducir a galego»: pasa lo que escribiste —apartados,
   acuerdos, valoraciones, orden del día— con el traductor del Proxecto Nós
   (Universidade de Santiago de Compostela). Se traduce en el aparato: el

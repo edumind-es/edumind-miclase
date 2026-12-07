@@ -2184,7 +2184,20 @@ edumind_miclase/
   `TraducirTutoria` (`[data-traducir]` con `data-traduccion` = sin ·
   borrador · revisada; `[data-traducir-acta]`, `[data-traduccion-borrador]`,
   `[data-traduccion-revisada]`, `[data-traduccion-volver]`), dentro de
-  `TutoriaEditor` y solo si el acta sale en galego (`idiomaActa`). Qué se
+  `TutoriaEditor` y solo si el acta sale en galego (`idiomaActa`) **y la
+  ayuda está encendida en el aparato**: viene APAGADA
+  (`traductor/preferencia.ts`, `miclase.traductor`, sin sincronizar;
+  `AjusteTraductor`, `[data-ajuste-traductor]`, `[data-traductor-interruptor]`,
+  en «Configuración» y en Tutorías → «Modelos», que existe con los dos
+  aspectos). Decisión de Luis (7/12/2026): en la administración gallega lo
+  natural es escribir en galego, y un botón de traducir a la vista sugiere lo
+  contrario; el traductor es un apoyo que activa quien lo quiere, y un texto
+  nuevo sobre él lo llama «ayuda de traducción», nunca la vía normal. Apagar
+  solo esconde el botón: una tutoría ya traducida conserva aviso, «Revisada»
+  y «Volver». Lo que la app hace por defecto es ayudar a escribir en galego:
+  los cuadros de texto del acta llevan `lang={idiomaActa}` y `spellCheck`
+  (`escritura` en `TutoriaEditor`), para que el corrector del navegador
+  subraye en esa lengua. Qué se
   traduce lo decide `traductor/tutoria.ts` (puro): apartados, acuerdos
   (texto, responsable, nota), valoraciones, orden del día, relación del
   asistente, «para qué» de la próxima cita y campos de texto del centro;

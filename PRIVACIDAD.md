@@ -259,7 +259,9 @@ dispositivo y lo recibe ese tercero.
 Desde diciembre de 2026 el editor de una tutoría puede pasar a galego lo que
 el docente escribió en castellano. Lo hace un modelo de traducción automática
 (Nos_MT-OpenNMT-es-gl, del Proxecto Nós, Universidade de Santiago de
-Compostela, licencia MIT) que se ejecuta **dentro del navegador**.
+Compostela, licencia MIT) que se ejecuta **dentro del navegador**. Es una
+ayuda que **viene apagada**: no aparece ni descarga nada hasta que el docente
+la activa en la configuración de ese dispositivo.
 
 - Lo que se traduce —el contenido de una tutoría, que puede nombrar a
   alumnado y familias— **no sale del dispositivo**: no hay servidor de

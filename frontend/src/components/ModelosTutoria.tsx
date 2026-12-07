@@ -6,6 +6,7 @@
  *
  * Los modelos no son de ninguna clase: sirven para todas.
  */
+import AjusteTraductor from './AjusteTraductor'
 import { modeloDeMembrete, fijarModeloDeMembrete } from '@/informes/membrete'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -162,6 +163,10 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
           ))}
           <button className="btn-primary" style={{ marginTop: 14 }} data-modelo-nuevo
             onClick={() => { setMsg(''); setEditando({ ...VACIO, apartados: VACIO.apartados.map(a => ({ ...a })) }) }}>+ Modelo nuevo</button>
+          <div style={{ marginTop: 18, paddingTop: 12, borderTop: '1px solid var(--borde-suave)' }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{tr('ajusteTraductor.rotulo')}</div>
+            <AjusteTraductor />
+          </div>
           <div data-modelo-importar-bloque style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--gris-200)' }}>
             <input ref={fichero} type="file" hidden data-modelo-importar-fichero
               accept={`.docx,.odt,${EXTENSION_MODELO},.json,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,.doc,.pdf`}
