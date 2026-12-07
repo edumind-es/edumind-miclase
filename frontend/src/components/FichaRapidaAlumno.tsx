@@ -11,6 +11,7 @@
  * (`MedidasAlumno`, `AnalisisAlumno`, `EditarAlumno`). Esos diálogos se
  * enseñan EN LUGAR de la ficha, no encima: así Esc cierra uno solo.
  */
+import HistorialTutorias from '@/components/HistorialTutorias'
 import { useEffect, useState } from 'react'
 import { getAsignaturas, getResumenCurso } from '@/db/queries'
 import type { NotaArea } from '@/db/calculo'
@@ -185,6 +186,7 @@ export default function FichaRapidaAlumno({ alumno, grupo, asignaturaId, onCerra
               ? <span data-ficha-rapida-observaciones style={{ whiteSpace: 'pre-wrap' }}>{alumno.observaciones}</span>
               : <span style={{ color: 'var(--gris-600)' }}>ninguna.</span>}
           </div>
+          <HistorialTutorias alumnoId={alumno.id!} grupoId={grupo.id!} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className="btn-secondary" style={boton} data-ficha-rapida-editar onClick={() => setAbierto('ficha')}>
               Editar la ficha…

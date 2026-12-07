@@ -2122,9 +2122,37 @@ edumind_miclase/
   (toda la clase como grupo, el trimestre de la barra, idioma del modelo)
   con `conTextoDePartida` (`db/tutorias.ts`, puro): en «Temas tratados», si
   no en el primer apartado, y nunca encima de algo escrito. Sin notas, la
-  tutoría empieza en blanco y se dice. No guarda nada. Pendiente de la
-  unión, acordado con Luis: los acuerdos pendientes en la ficha del alumno
-  y los documentos de Seguimiento con la identidad del centro.
+  tutoría empieza en blanco y se dice. No guarda nada.
+  **Los acuerdos pendientes van con el historial** (`HistorialTutorias`,
+  `[data-historial-pendientes]`, `[data-historial-acuerdo]`: cada uno abre
+  su tutoría), que además de en la ficha (`EditarAlumno`) sale en la ficha
+  rápida («Todas las áreas») y en `AnalisisAlumno`.
+- **La cabecera del centro se presta a los informes de Lámina, y lo elige el
+  aparato** (dic 2026; `informes/membrete.ts`). En Tutorías → «Modelos», un
+  modelo con `identidad` lleva «Cabecera en los informes»
+  (`[data-modelo-membrete]`, `aria-pressed`): guarda su id en
+  `miclase.membrete` (preferencia del aparato, sin sincronizar; apagado de
+  serie). `imprimir` y `descargarHTML` de `lamina.ts` pasan el documento por
+  `conMembreteDelCentro`, que pide el modelo (import dinámico de `queries`,
+  para que las pruebas puras de la lámina no carguen la base) y llama a
+  `conMembrete` (puro): mete `[data-membrete]` al principio de cada
+  `.wrap` y, si el modelo pide Xunta Sans, cambia `--lm-display` y
+  `--lm-body` con su crédito. **Solo toca documentos de Lámina** (los que
+  llevan `lm-plate-top`): el acta de centro ya trae su cabecera y las hojas
+  de respuestas no deben llevar nada. Si el modelo se borró, sale como siempre.
+- **El acta de un modelo de centro sale también en .docx**
+  (`informes/actaDocx.ts`, puro, sin dependencias: WordprocessingML escrito a
+  mano y `zip` de `ia/xlsxMinimo.ts`; `[data-tutoria-acta-docx]`, solo con
+  `t.formato`). Lleva lo mismo que `documentoActaCentro` y en el mismo
+  orden, pero **es otro montaje: lo que se cambie en uno hay que cambiarlo
+  en el otro** (`contextoDeActa` en `TutoriaEditor` es común). La tipografía
+  se nombra, no se incrusta; las imágenes solo entran en PNG o JPEG
+  (`imagenDeDataURL` lee sus medidas). Comprobado abriéndolo con LibreOffice;
+  con Word, no. No hay .odt propio (LibreOffice abre el .docx) ni PDF
+  directo: el PDF es «Imprimir» → «Guardar como PDF». La traducción del
+  texto libre a galego sigue sin hacer: evaluada el 7/12/2026 (lo único
+  viable en el aparato, también en iPad, es OPUS-MT es→gl en ONNX con
+  transformers.js, unos 85 MB y una dependencia nueva), a la espera de Luis.
 - **Con Lámina, la nota se pinta en filete o en relleno, y lo elige el
   docente** (`src/notas.ts`, `miclase.notas`, sin sincronizar; conmutador en
   «Acerca de», `[data-notas-elegir]`). Filete, el valor por defecto: cifra en

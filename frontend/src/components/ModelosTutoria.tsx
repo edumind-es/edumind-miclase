@@ -6,6 +6,7 @@
  *
  * Los modelos no son de ninguna clase: sirven para todas.
  */
+import { modeloDeMembrete, fijarModeloDeMembrete } from '@/informes/membrete'
 import { useEffect, useRef, useState } from 'react'
 import {
   TIPOS_TUTORIA, MODALIDADES, modelosElegibles, claveNueva, nombreTipo,
@@ -80,6 +81,8 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
     }
   }
 
+  const [membrete, setMembrete] = useState<number | null>(modeloDeMembrete)
+
   const exportar = async (m: ModeloElegible) => {
     const r = await descargarFichero(nombreFicheroModelo(m.nombre), modeloAFichero(m), 'application/json', m.nombre)
     if (r !== 'cancelado') setMsg(tr('modelos.exportado', { nombre: m.nombre }))
@@ -149,6 +152,9 @@ export default function ModelosTutoria({ onCerrar }: { onCerrar: () => void }) {
                   onClick={() => borrar(m)}>Borrar</button>
                 {m.formato && <button className="btn-secondary" style={{ fontSize: 12.5, padding: '4px 10px' }} data-modelo-maqueta
                   onClick={() => { setMsg(''); setRevisando({ modelo: { id: m.id, nombre: m.nombre, tipo: m.tipo, modalidad: m.modalidad, apartados: m.apartados.map(a => ({ ...a })), orden_dia: [...m.orden_dia], con_seguimiento: m.con_seguimiento, formato: m.formato, identidad: m.identidad ?? null }, avisos: [] }) }}>{tr('modelos.maqueta')}</button>}
+                {m.identidad && <button className={membrete === m.id ? 'btn-primary' : 'btn-secondary'} style={{ fontSize: 12.5, padding: '4px 10px' }}
+                  data-modelo-membrete aria-pressed={membrete === m.id} title={tr('modelos.membreteAyuda')}
+                  onClick={() => { const nuevo = membrete === m.id ? null : m.id!; fijarModeloDeMembrete(nuevo); setMembrete(nuevo); setMsg(tr(nuevo ? 'modelos.membretePuesto' : 'modelos.membreteQuitado', { nombre: m.nombre })) }}>{tr('modelos.membrete')}</button>}
                 <button className="btn-secondary" style={{ fontSize: 12.5, padding: '4px 10px' }} data-modelo-exportar
                   onClick={() => exportar(m)}>{tr('modelos.exportar')}</button>
               </>}
