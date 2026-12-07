@@ -21,6 +21,7 @@ import { textoDeModa } from '@/db/estadistica'
 import { calificativo } from '@/db/calculo'
 import { documentoAnalisisAlumno } from '@/informes/analisisAlumno'
 import { imprimir } from '@/informes/lamina'
+import HistorialTutorias from '@/components/HistorialTutorias'
 import * as curriculo from '@/curriculo'
 import Dialogo from '@/components/comunes/Dialogo'
 import InformePrueba from '@/components/InformePrueba'
@@ -167,6 +168,8 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
           </button>
         </div>
         {aviso && <div role="alert" style={{ padding: '8px 12px', borderRadius: 8, fontSize: 12.5, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)' }}>{aviso}</div>}
+
+        <div style={{ marginTop: 10 }}><HistorialTutorias alumnoId={alumno.id!} grupoId={grupoId} /></div>
 
         {cargando && <p style={{ color: 'var(--gris-600)' }}>Calculando…</p>}
         {!cargando && !areas.length && <p style={{ color: 'var(--gris-600)' }}>La clase todavía no tiene áreas.</p>}

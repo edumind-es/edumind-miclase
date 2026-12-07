@@ -17,6 +17,7 @@ import { marcaSVG } from '@/marca'
 import { esWebKit } from '@/nativo/webkit'
 import { Impresora } from '@/nativo/impresora'
 import { descargarFichero } from '@/utils/compartir'
+import { conMembrete, modeloDeMembrete } from './membrete'
 
 // ─── Utilidades ──────────────────────────────────────────────────────────
 
@@ -311,12 +312,27 @@ export function barraNota(v: number | null | undefined): string {
  * se envía. Allí las fuentes van incrustadas, porque el documento se
  * renderiza fuera del origen de la app y `/fonts/...` no resolvería a nada.
  */
-export async function imprimir(html: string, nombre = 'documento'): Promise<boolean> {
+export async function imprimir(htmlCrudo: string, nombre = 'documento'): Promise<boolean> {
+  const html = await conMembreteDelCentro(htmlCrudo)
   // Con fuentes dentro cuando el documento puede salir de la pestaña: en
   // nativo siempre; en Safari y el iPad porque «Compartir» entrega el fichero.
   const contenido = esNativo() || esWebKit() ? await incrustarFuentes(html) : html
   const { completado } = await Impresora.imprimirHTML({ html: contenido, nombre })
   return completado
+}
+
+/**
+ * El informe con la cabecera del centro, si el docente eligió un modelo que
+ * la preste (Tutorías → «Modelos»). Si el modelo ya no está, sale como siempre.
+ */
+export async function conMembreteDelCentro(html: string): Promise<string> {
+  const id = modeloDeMembrete()
+  if (!id) return html
+  try {
+    const { getModeloTutoria } = await import('@/db/queries')
+    const m = await getModeloTutoria(id)
+    return m?.identidad ? conMembrete(html, m.identidad, m.formato?.tipografia) : html
+  } catch { return html }
 }
 
 // ─── Fuentes incrustadas ─────────────────────────────────────────────────
@@ -374,6 +390,6 @@ export async function incrustarFuentes(html: string): Promise<string> {
 
 /** Descarga el informe como fichero .html autocontenido (archivo o correo). */
 export async function descargarHTML(html: string, nombre: string): Promise<void> {
-  const autocontenido = await incrustarFuentes(html)
+  const autocontenido = await incrustarFuentes(await conMembreteDelCentro(html))
   await descargarFichero(nombre, autocontenido, 'text/html;charset=utf-8')
 }

@@ -148,7 +148,23 @@ try {
   ok(acta.html.includes('Ler 20 minutos cada día') && acta.html.includes('O/A mestre/a especialista'), 'los acuerdos y los firmantes del centro')
   ok(acta.html.includes('data:font/woff2') && !acta.html.includes("url('/fonts/"), 'y las fuentes dentro, sin depender de la app')
   ok(acta.html.includes("font-family: 'Xunta Sans'") && acta.html.includes('NM type – Xunta de Galicia 2020'), 'en Xunta Sans, con el crédito de sus autores')
+  const bajaWord = p.waitForEvent('download')
+  await editor.locator('[data-tutoria-acta-docx]').click()
+  const word = await bajaWord
+  await word.saveAs(process.env.SCRATCH + '/acta-centro.docx')
+  const enWord = readFileSync(process.env.SCRATCH + '/acta-centro.docx')
+  ok(word.suggestedFilename() === acta.nombre.replace(/\.html$/, '') + '.docx' || word.suggestedFilename().endsWith('.docx'), 'el acta se baja también como .docx', word.suggestedFilename())
+  ok(enWord.subarray(0, 2).toString() === 'PK' && enWord.includes('word/document.xml') && enWord.includes('Aula de 6.º') && enWord.includes('Ler 20 minutos cada día'),
+     'es un documento de Word con lo escrito dentro')
   await editor.getByRole('button', { name: 'Cerrar' }).click()
+
+  console.log('\n5a. La cabecera del centro en los informes')
+  await p.locator('[data-modelos-abrir]').click()
+  const boton = dialogo.locator(`[data-modelo-fila="propio:${mod.id}"] [data-modelo-membrete]`)
+  ok(await boton.getAttribute('aria-pressed') === 'false', 'el modelo de centro ofrece prestar su cabecera, apagado de entrada')
+  await boton.click()
+  ok(await boton.getAttribute('aria-pressed') === 'true' && await p.evaluate(() => localStorage.getItem('miclase.membrete')) === String(mod.id), 'al pulsarlo queda elegido en este aparato')
+  await dialogo.getByRole('button', { name: 'Cerrar' }).click()
 
   console.log('\n5b. Una tutoría ya hecha pasa al modelo del centro')
   await p.locator('[data-tutoria-nueva]').click()
@@ -186,6 +202,10 @@ try {
   await editor.getByText('Tutoría guardada en este dispositivo.').waitFor({ timeout: 5000 })
   const deVuelta = (await vivos('tutorias')).find(x => x.id === vieja.id)
   ok(!deVuelta?.formato && deVuelta?.apartados?.find(a => a.clave === 'temas')?.texto === 'Convivencia no recreo.', 'se puede volver al modelo de siempre sin perder texto')
+  ok(await editor.locator('[data-tutoria-acta-docx]').count() === 0, 'sin maqueta de centro no se ofrece el .docx')
+  const enLamina = await bajarActa('acta-lamina-con-membrete.html')
+  ok(enLamina.html.includes('data-membrete') && enLamina.html.includes('Colexio de Educación Primaria de Proba') && !enLamina.html.includes('data-acta-centro'),
+     'y su acta de Lámina sale con la cabecera del centro elegida')
   await editor.getByRole('button', { name: 'Cerrar' }).click()
 
   console.log('\n6. Borrar el modelo no cambia la tutoría')

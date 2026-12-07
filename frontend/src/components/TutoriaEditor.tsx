@@ -17,7 +17,9 @@ import {
 } from '@/db/tutorias'
 import { guardarTutoria, eliminarTutoria, getTutoriasDeAlumno, revisarAcuerdo, getTutoria, getModeloTutoria, getModelosTutoria } from '@/db/queries'
 import Lista from '@/components/comunes/Lista'
-import { documentoActaCentro, nombreFicheroActaCentro } from '@/informes/actaCentro'
+import { documentoActaCentro, nombreFicheroActaCentro, type ContextoActaCentro } from '@/informes/actaCentro'
+import { actaDocx, MIME_DOCX } from '@/informes/actaDocx'
+import { descargarFichero } from '@/utils/compartir'
 import { camposEditables, numeroDeReunion } from '@/db/modeloCentro'
 import Boton from '@/components/comunes/Boton'
 import { useT, idiomaAhora } from '@/i18n'
@@ -46,6 +48,12 @@ const nombreDeActa = (t: Tutoria) => t.formato ? nombreFicheroActaCentro(t) : no
  * se piden al modelo; sin ella, la Lámina de siempre.
  */
 export async function componerActa(t: Tutoria, grupo: { nombre: string; curso_escolar?: string; curso?: string }, alumnos: Alumno[]): Promise<string> {
+  const ctx = await contextoDeActa(t, grupo, alumnos)
+  return t.formato ? documentoActaCentro(t, ctx) : documentoActaTutoria(t, ctx)
+}
+
+/** Nombres, acuerdos revisados, nivel e identidad del centro: lo mismo para el acta en pantalla y en Word. */
+async function contextoDeActa(t: Tutoria, grupo: { nombre: string; curso_escolar?: string; curso?: string }, alumnos: Alumno[]): Promise<ContextoActaCentro> {
   const nombres = new Map(alumnos.map(a => [a.id!, nombreAlumno(a)]))
   const revisados: AcuerdoPendiente[] = []
   for (const r of t.revisados ?? []) {
@@ -55,8 +63,7 @@ export async function componerActa(t: Tutoria, grupo: { nombre: string; curso_es
   }
   const ctx = { grupo: grupo.nombre, cursoEscolar: grupo.curso_escolar, nombresAlumnos: nombres, revisados }
   const nivel = grupo.curso ? (/^\d+$/.test(grupo.curso) ? `${grupo.curso}.º` : grupo.curso) : undefined
-  if (t.formato) return documentoActaCentro(t, { ...ctx, nivel, identidad: (await modeloDeCentroDe(t))?.identidad })
-  return documentoActaTutoria(t, ctx)
+  return { ...ctx, nivel, identidad: t.formato ? (await modeloDeCentroDe(t))?.identidad : undefined }
 }
 
 export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGuardado }: {
@@ -244,6 +251,19 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
         setMsg('Acta guardada como .html (se abre en cualquier navegador).')
       }
     } catch { setMsg('No se pudo preparar el acta.') }
+  }
+
+  /** El acta del centro como documento de Word, para seguir editándola o archivarla. */
+  const actaEnWord = async () => {
+    const id = cambios || !t.id ? await guardar() : t.id
+    if (!id) return
+    const guardada = await getTutoria(id)
+    if (!guardada?.formato) return
+    try {
+      const bytes = actaDocx(guardada, await contextoDeActa(guardada, grupo, alumnos))
+      const r = await descargarFichero(nombreDeActa(guardada) + '.docx', new Blob([bytes], { type: MIME_DOCX }), MIME_DOCX)
+      if (r !== 'cancelado') setMsg(tr('tutoria.actaWordHecha'))
+    } catch (e: any) { setMsg(tr('tutoria.actaWordFallo', { motivo: e?.message ?? String(e) })) }
   }
 
   const borrar = async () => {
@@ -518,6 +538,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
           </button>
           <button className="btn-secondary" onClick={() => acta('imprimir')} disabled={guardando} data-tutoria-acta>🖨 Imprimir acta</button>
           <button className="btn-secondary" onClick={() => acta('guardar')} disabled={guardando} data-tutoria-acta-guardar>Guardar acta (.html)</button>
+          {t.formato && <button className="btn-secondary" onClick={actaEnWord} disabled={guardando} data-tutoria-acta-docx>{tr('tutoria.actaWord')}</button>}
           <button onClick={borrar} disabled={guardando} data-tutoria-borrar
             style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rojo-500, var(--mal-fuerte))', fontSize: 13, fontWeight: 600 }}>
             {t.id ? 'Borrar tutoría' : 'Descartar'}

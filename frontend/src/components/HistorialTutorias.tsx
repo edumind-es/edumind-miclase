@@ -6,10 +6,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getTutoriasDeAlumno } from '@/db/queries'
+import { useT } from '@/i18n'
 import { filtrarTutorias, acuerdosPendientes, fechaLegible, nombreTipo, diaLocal, type Tutoria } from '@/db/tutorias'
 
 export default function HistorialTutorias({ alumnoId, grupoId }: { alumnoId: number; grupoId: number }) {
   const [tutorias, setTutorias] = useState<Tutoria[] | null>(null)
+  const tr = useT()
 
   useEffect(() => {
     let vivo = true
@@ -32,6 +34,24 @@ export default function HistorialTutorias({ alumnoId, grupoId }: { alumnoId: num
         </Link>
       </div>
       {tutorias.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--gris-600)' }}>Sin tutorías registradas.</div>}
+      {/* Lo acordado y aún sin revisar, a la vista: es lo que hay que mirar antes de la siguiente tutoría */}
+      {pendientes.length > 0 && (
+        <ul data-historial-pendientes style={{ listStyle: 'none', margin: '2px 0 6px', padding: 0 }}>
+          {pendientes.map(p => (
+            <li key={`${p.tutoria_id}:${p.acuerdo.clave}`} data-historial-acuerdo
+              style={{ fontSize: 12.5, padding: '4px 0 4px 8px', borderLeft: `3px solid ${p.vencido ? 'var(--mal-fuerte)' : 'var(--aviso-fuerte)'}`, marginBottom: 3 }}>
+              <Link to={`/tutorias?alumno=${alumnoId}&abrir=${p.tutoria_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                <b>{p.acuerdo.texto}</b>
+                <span style={{ color: 'var(--gris-600)' }}>
+                  {' '}· {tr('historial.acordadoEl', { fecha: fechaLegible(p.fecha_tutoria.slice(0, 10)) })}
+                  {p.acuerdo.fecha_prevista ? ` · ${tr('seguimiento.previsto', { fecha: fechaLegible(p.acuerdo.fecha_prevista) })}` : ''}
+                  {p.vencido ? ` · ${tr('seguimiento.vencido')}` : ''}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <div style={{ maxHeight: 140, overflowY: 'auto' }}>
         {tutorias.map(t => (
           <Link key={t.id} to={`/tutorias?alumno=${alumnoId}&abrir=${t.id}${t.grupo_id !== grupoId ? `&grupo_id=${t.grupo_id}` : ''}`}

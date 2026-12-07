@@ -13,6 +13,23 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.9.0] — 2026-12-07
+
+### Añadido
+- **El acta del centro, también en Word.** En una tutoría con el modelo de
+  tu centro, «Acta en Word (.docx)» la guarda como documento editable, con
+  la cabecera, la tabla de campos, las cajas, los acuerdos y las firmas. Se
+  abre con Word y con LibreOffice (desde ahí se guarda como .odt). Para
+  PDF sigue valiendo «Imprimir acta» → «Guardar como PDF».
+- **La cabecera del centro en los informes.** En Tutorías → «Modelos», un
+  modelo de centro lleva «Cabecera en los informes»: al encenderlo, los
+  informes, boletines y análisis de ese aparato salen con la cabecera del
+  centro (y su tipografía, si el modelo la pide). Apagado, salen como siempre.
+- **Los acuerdos pendientes, donde se mira al alumno.** La ficha rápida
+  («Todas las áreas») y el análisis frente al grupo enseñan sus tutorías y,
+  uno a uno, los acuerdos sin revisar, con la fecha y si están vencidos;
+  cada uno abre su tutoría. La ficha del alumno también los lista.
+
 ## [2.8.0] — 2026-12-06
 
 ### Cambiado

@@ -12,7 +12,7 @@
  * lleve cabecera del centro, campos, casillas, cajas, acuerdos y los
  * firmantes del modelo, en su idioma y con el texto escapado.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import {
   modeloDeFichero, modeloAFichero, normalizarFormato, normalizarIdentidad, camposEditables,
@@ -20,6 +20,9 @@ import {
 } from '../frontend/src/db/modeloCentro'
 import { tutoriaDesdeModelo, normalizarTutoria, modelosElegibles, pasarAModelo, modelosParaPasar, MODELOS_DE_SERIE } from '../frontend/src/db/tutorias'
 import { documentoActaCentro } from '../frontend/src/informes/actaCentro'
+import { actaDocx, imagenDeDataURL } from '../frontend/src/informes/actaDocx'
+import { conMembrete } from '../frontend/src/informes/membrete'
+import { abrirZip } from '../frontend/src/ia/xlsxMinimo'
 import type { Tutoria, ModeloTutoria } from '../frontend/src/db/localDb'
 
 let fallos = 0
@@ -126,6 +129,37 @@ ok(sinTipo.includes('Outfit-Variable') && !sinTipo.includes('XuntaSans'), 'un mo
 const sinLogos = documentoActaCentro(t, { grupo: '6ºA', nombresAlumnos: new Map() })
 ok(!sinLogos.includes('<img') && sinLogos.includes('Alumno 10'), 'sin el modelo en el aparato, sale sin logos')
 ok(falla(() => documentoActaCentro({ ...t, formato: null }, { grupo: '6ºA', nombresAlumnos: new Map() })).includes('maqueta'), 'sin maqueta no hay acta de centro')
+
+console.log('\n6b. El acta en Word (.docx)')
+{
+  const bytes = actaDocx(t, { grupo: '6ºA', nombresAlumnos: new Map([[10, 'Ferreiro, Uxía']]), identidad: modelo.identidad })
+  const z = abrirZip(bytes.buffer)
+  ok(['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/_rels/document.xml.rels'].every(n => z.nombres.includes(n)), 'es un .docx con sus partes')
+  const doc = await z.texto('word/document.xml')
+  ok(doc.includes('ACTA DE REXISTRO DE TITORÍA. CURSO 2026-2027') && doc.includes('Familia convocada') && doc.includes('Ferreiro, Uxía') && doc.includes('Aula 6'), 'con el título y la tabla de campos')
+  ok(doc.includes('Urxente \u2612') && doc.includes('Ordinaria \u2610'), 'las casillas, marcada la elegida')
+  ok(doc.includes('Lectura &lt;na casa&gt;.') && doc.includes('Ler 20 minutos') && doc.includes('Responsable: Familia · antes do 30/11/2026'), 'los apartados y los acuerdos, con el texto escapado')
+  ok(doc.includes('O/A titor/a') && doc.includes('O/A mestre/a especialista') && doc.includes('w:ascii="Xunta Sans"') && doc.includes('w:val="0B6FB3"'), 'firmantes, tipografía y color del centro')
+  ok(z.nombres.some(n => /^word\/media\/imagen1\.png$/.test(n)) && (await z.texto('word/_rels/document.xml.rels')).includes('media/imagen1.png') && doc.includes('r:embed="rImg1"'), 'y el logo dentro')
+  const sinNada = actaDocx(t, { grupo: '6ºA', nombresAlumnos: new Map() })
+  ok(!abrirZip(sinNada.buffer).nombres.some(n => n.startsWith('word/media/')), 'sin el modelo en el aparato, sale sin imágenes')
+  ok(imagenDeDataURL('data:image/svg+xml;base64,AAAA') === null && imagenDeDataURL('data:image/webp;base64,AAAA') === null, 'solo entran PNG y JPEG')
+  ok(falla(() => actaDocx({ ...t, formato: null }, { grupo: '6ºA', nombresAlumnos: new Map() })).includes('maqueta'), 'sin maqueta no hay acta en Word')
+  if (process.env.SCRATCH) writeFileSync(process.env.SCRATCH + '/acta-inventada.docx', bytes)
+}
+
+console.log('\n6c. La cabecera del centro en los informes de Lámina')
+{
+  const lamina = '<html><head><style>body{}</style></head><body><div class="hoja"><div class="lm-plate-top"></div><div class="wrap"><h1>Uno</h1></div></div><div class="hoja"><div class="lm-plate-top"></div><div class="wrap"><h1>Dos</h1></div></div></body></html>'
+  const con = conMembrete(lamina, modelo.identidad, 'xunta-sans')
+  ok((con.match(/data-membrete/g) ?? []).length === 2 && con.includes('Colexio de Educación Primaria de Proba') && con.includes('<img src="data:image/png'), 'cada hoja lleva la cabecera del centro')
+  ok(con.includes("font-family: 'Xunta Sans'") && con.includes("url('/fonts/XuntaSans-Regular.woff2')") && con.includes('NM type – Xunta de Galicia 2020'), 'con su tipografía y el crédito, si el modelo la pide')
+  ok(!conMembrete(lamina, modelo.identidad).includes('Xunta Sans'), 'y sin ella si no')
+  ok(conMembrete(con, modelo.identidad) === con, 'no se pone dos veces')
+  ok(conMembrete(lamina, null) === lamina && conMembrete(html, modelo.identidad) === html, 'sin identidad, o en un documento que no es de Lámina, no toca nada')
+  const banner = conMembrete(lamina, { nombre: 'Centro', cabecera: modelo.identidad!.logo_izquierda })
+  ok(banner.includes('<img class="banner"'), 'con la cabecera entera del documento del centro, va esa imagen')
+}
 
 console.log('\n7. Xunta Sans va tal cual sale del paquete de la Xunta')
 // CC BY-ND 4.0: los ficheros no se pueden modificar, recortar ni convertir.
