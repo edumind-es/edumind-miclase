@@ -30,6 +30,7 @@ import { documentoActaTutoria, nombreFicheroActa } from '@/informes/actaTutoria'
 import { imprimir, descargarHTML } from '@/informes/lamina'
 
 import { confirmar } from '@/utils/confirmar'
+import TraducirTutoria from './TraducirTutoria'
 export type BorradorTutoria = Omit<Tutoria, 'updated_at' | 'deleted_at' | 'created_at'>
 
 const nombreAlumno = (a: Alumno) => `${a.apellidos}, ${a.nombre}`
@@ -236,7 +237,13 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
     } finally { setGuardando(false) }
   }
 
+  /** Una traducción automática que nadie ha revisado no sale en un acta sin decirlo antes. */
+  const traduccionVista = async () => !t.traduccion || t.traduccion.revisada || await confirmar({
+    titulo: tr('traducir.sinRevisarTitulo'), texto: tr('traducir.sinRevisarTexto'), aceptar: tr('traducir.sacarIgual'),
+  })
+
   const acta = async (modo: 'imprimir' | 'guardar') => {
+    if (!await traduccionVista()) return
     const id = cambios || !t.id ? await guardar() : t.id
     if (!id) return
     const guardada = await getTutoria(id)
@@ -255,6 +262,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
 
   /** El acta del centro como documento de Word, para seguir editándola o archivarla. */
   const actaEnWord = async () => {
+    if (!await traduccionVista()) return
     const id = cambios || !t.id ? await guardar() : t.id
     if (!id) return
     const guardada = await getTutoria(id)
@@ -529,6 +537,11 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
               onChange={e => poner({ proxima_cita_nota: e.target.value || null })} style={{ width: '100%' }} />
           </div>
         </div>
+
+        {(idiomaActa === 'gl' || t.traduccion) && (
+          <TraducirTutoria tutoria={t} alDecir={setMsg}
+            alCambiar={cambio => { setT(v => cambio(v)); setCambios(true) }} />
+        )}
 
         {msg && <div role="status" data-tutoria-msg style={{ fontSize: 13, color: 'var(--azul-700)', marginBottom: 10 }}>{msg}</div>}
 

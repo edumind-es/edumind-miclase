@@ -1,0 +1,16 @@
+Casos raros para comprobar que el tokenizador JS se comporta igual que el de Perl (texto inventado).
+La nota media es 7,25 y el grupo tiene 1.250 puntos... ¿De verdad? ¡Sí!
+Correo: tutoria@centro.example; web: https://centro.example/actas/2026 y la ruta C:\aula\notas.
+«Comillas latinas», “comillas inglesas”, 'simples' y ''dobles simples'' o ``invertidas``.
+Fechas: 03/11/2026, 3-11-2026, a las 9:30 h; el 5.º curso y el 1.er trimestre.
+Guiones - sueltos -al principio y al final- también; palabras compuestas como teórico-práctico.
+Listas: (a) leer; [b] escribir; {c} calcular | d) repasar * e) dormir.
+Precios: 12,50 € o $ 3; porcentajes 85 % y 85%; 2+2=4 & 3>2 < 5 ^ 2 # 1 · 7 ¬ x.
+Puntos suspensivos al final...
+Hay paréntesis (con texto dentro) y símbolos << dobles >> sin espacios<<así>>.
+O'Brien y d'Ors 1'5 rock'n'roll.
+Abreviaturas: Sr. Pérez, Dña. Ana, etc. y también EE.UU. al final de la frase.
+Ñandú, pingüino, acción, ÁRBOL, Ångström, café, naïve, señor.
+Espacios   múltiples	y tabulador aquí.
+-Diálogo que empieza con guion.
+Termina con guion-

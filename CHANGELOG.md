@@ -13,6 +13,37 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Traducir una tutoría a galego, en el propio dispositivo.** Con el acta
+  en galego (el modelo de tu centro, o la app en galego), el editor de la
+  tutoría ofrece «Traducir a galego»: pasa lo que escribiste —apartados,
+  acuerdos, valoraciones, orden del día— con el traductor del Proxecto Nós
+  (Universidade de Santiago de Compostela). Se traduce en el aparato: el
+  texto no se envía a ningún sitio, y los nombres no pasan por el traductor.
+- La primera vez hay que descargar el traductor (unos 159 MB, una sola vez;
+  conviene hacerlo con wifi). Se pregunta antes, y después funciona sin
+  conexión.
+- **Lo traducido es un borrador.** La tutoría lleva el aviso «Traducción
+  automática sin revisar» hasta que pulses «Revisada», y sacar el acta antes
+  pregunta. El traductor se equivoca a veces —por ejemplo, puede escribir
+  «Lémbrase» donde iba «Acórdase»—: hay que leerlo.
+- **El castellano no se pierde.** Se guarda dentro de la tutoría y «Volver
+  al castellano» lo recupera. Si después de traducir escribes algo más,
+  «Traducir lo nuevo» solo toca eso.
+
+### A tener en cuenta
+- El traductor solo está donde el servidor tiene el modelo: en la versión
+  descargable no se ofrece.
+- Probado en Chromium. En Safari y en el iPad, todavía no: ocupa más de
+  500 MB de memoria mientras traduce y en un iPad antiguo puede no caber.
+- Un aparato sin actualizar abre una tutoría traducida sin el aviso ni el
+  botón de volver; no borra nada.
+
+### Para quien aloja el servidor
+- El modelo no viaja en el repositorio. Se coloca con
+  `node scripts/preparar_traductor.mjs <carpeta-del-modelo>` y hay que
+  reiniciar el backend (ruta nueva `/api/traductor`). Ver DESPLIEGUE.md.
+
 ## [2.9.0] — 2026-12-07
 
 ### Añadido

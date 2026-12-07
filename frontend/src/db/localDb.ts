@@ -321,7 +321,24 @@ export interface Tutoria extends Sincronizable {
    * el historial de tutorías de cada uno.
    */
   valoraciones?: { alumno_id: number; texto: string }[]
+  /**
+   * Los textos se tradujeron a galego en el aparato (`traductor/tutoria.ts`).
+   * Sin índice ni esquema. Es un borrador hasta `revisada`; guarda el
+   * castellano de cada texto para poder volver.
+   */
+  traduccion?: TraduccionTutoria | null
   created_at?: string
+}
+
+/** La marca de una tutoría traducida con el traductor del Proxecto Nós. */
+export interface TraduccionTutoria {
+  motor: string
+  idioma: 'gl'
+  /** Cuándo se tradujo por última vez (ISO). */
+  fecha: string
+  revisada: boolean
+  /** El castellano de cada texto traducido, por su ruta: de aquí se vuelve. */
+  original: Record<string, string>
 }
 
 /**

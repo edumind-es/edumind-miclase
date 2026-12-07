@@ -34,6 +34,30 @@ application and NOT under the OFL:
                     modified, subsetted or converted. Used only by the
                     printed record of a school template that asks for it.
 
+Third-party software and model used by the Spanish-to-Galician translator
+(frontend/src/traductor/), both under the MIT License:
+
+  - Nos_MT-OpenNMT-es-gl   (c) 2023 Proxecto Nós (Universidade de Santiago
+                    de Compostela). Funded by the Ministerio para la
+                    Transformación Digital y de la Función Pública and
+                    NextGenerationEU, within the ILENIA project
+                    (2022/TL22/00215336).
+                    https://huggingface.co/proxectonos/Nos_MT-OpenNMT-es-gl
+                    Bardanca Outeirinho, D., Gamallo Otero, P.,
+                    de-Dios-Flores, I. and Pichel Campos, J. R. (2024).
+                    Exploring the effects of vocabulary size in neural
+                    machine translation: Galician as a target language.
+                    PROPOR 2024, 600-604.
+                    The model weights are NOT in this repository: the server
+                    hands them out from a separate folder, with their licence
+                    notice next to them. They are a conversion (ONNX, int8)
+                    of the published weights. frontend/src/traductor/nos.ts
+                    is a TypeScript port of the model's tokenizer.perl
+                    (ProLNat@GE, CiTIUS, USC) and reimplements apply_bpe from
+                    subword-nmt (MIT, (c) 2015 University of Edinburgh).
+  - onnxruntime-web (c) Microsoft Corporation.
+                    https://github.com/microsoft/onnxruntime
+
 Third-party software bundled in frontend/public/aulamap/ (the classroom plan):
 
   - AulaMap         (c) 2026 Juan José de Haro (jjdeharo)

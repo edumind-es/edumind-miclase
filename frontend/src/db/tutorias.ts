@@ -8,7 +8,7 @@
  */
 import type {
   Tutoria, ModeloTutoria, TipoTutoria, ModalidadTutoria, EstadoAcuerdo,
-  ApartadoTutoria, AcuerdoTutoria, AsistenteTutoria, PuntoOrdenDia,
+  ApartadoTutoria, AcuerdoTutoria, AsistenteTutoria, PuntoOrdenDia, TraduccionTutoria,
 } from './localDb'
 
 export type {
@@ -300,6 +300,24 @@ export function modeloDesdeTutoria(t: Pick<Tutoria, 'tipo' | 'modalidad' | 'apar
   }
 }
 
+/** El motor con el que se traducen las tutorías a galego (`traductor/`). */
+export const MOTOR_NOS = 'nos-es-gl-int8rr'
+
+/** Lo que llega de la base o de un fichero, saneado. Algo que no es una traducción, fuera. */
+export function normalizarTraduccion(x: unknown): TraduccionTutoria | null {
+  const t = x as Partial<TraduccionTutoria> | null | undefined
+  if (!t || typeof t !== 'object' || !t.original || typeof t.original !== 'object') return null
+  const original = Object.fromEntries(Object.entries(t.original).filter(([, v]) => typeof v === 'string')) as Record<string, string>
+  if (!Object.keys(original).length) return null
+  return {
+    motor: typeof t.motor === 'string' && t.motor ? t.motor : MOTOR_NOS,
+    idioma: 'gl',
+    fecha: typeof t.fecha === 'string' ? t.fecha : '',
+    revisada: t.revisada === true,
+    original,
+  }
+}
+
 /**
  * Deja una tutoría lista para guardar: sin asistentes ni acuerdos vacíos,
  * sin alumnos repetidos, con clave en cada acuerdo y sin alumnado en una de
@@ -332,6 +350,7 @@ export function normalizarTutoria<T extends Partial<Tutoria>>(t: T): T & Pick<Tu
           && l.findIndex(o => o?.alumno_id === v.alumno_id) === i)
         .map(v => ({ alumno_id: v.alumno_id, texto: v.texto.trim() })),
     } : {}),
+    ...('traduccion' in t ? { traduccion: normalizarTraduccion(t.traduccion) } : {}),
     revisados: (Array.isArray(t.revisados) ? t.revisados : [])
       .filter((r, i, l) => r && Number.isFinite(r.tutoria_id) && r.clave
         && l.findIndex(o => o.tutoria_id === r.tutoria_id && o.clave === r.clave) === i),

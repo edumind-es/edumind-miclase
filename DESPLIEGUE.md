@@ -232,6 +232,43 @@ git push origin vX.Y.Z                            # la etiqueta que puso despleg
 Hasta noviembre de 2026 no se había publicado ninguna: el botón de la página
 daba «no encontrado» en GitHub y nada lo vigilaba.
 
+## El traductor a galego: colocar el modelo
+
+La app traduce las tutorías a galego en el aparato con el modelo del Proxecto
+Nós (MIT). El modelo pesa 143 MB y **no está en el repositorio**: el backend
+lo reparte desde una carpeta aparte. Sin esa carpeta todo funciona igual y
+la app, simplemente, no ofrece traducir.
+
+1. Tener la carpeta del modelo ya convertido: `codificador.onnx`,
+   `decodificador.onnx`, `source_vocabulary.json`, `target_vocabulary.json`,
+   `es.code` y `LICENCIA_NOS-MT.txt`. Se genera en un proyecto aparte, a
+   partir de los pesos publicados (`proxectonos/Nos_MT-OpenNMT-es-gl`),
+   exportándolos a ONNX y reduciéndolos a int8 con `reduce_range`.
+2. Colocarla:
+
+   ```bash
+   node scripts/preparar_traductor.mjs <carpeta-del-modelo>
+   ```
+
+   Copia los ficheros a `backend/data/traductor` (o a la carpeta que se le
+   dé como segundo argumento) y escribe `manifiesto.json` con el tamaño y la
+   huella de cada uno. No pisa un traductor que ya esté sin `--sustituir`.
+3. Si la carpeta no es la de por defecto, decírselo al backend con
+   `MICLASE_TRADUCTOR_DIR` en su entorno.
+4. Reiniciar el backend la primera vez (la ruta `/api/traductor` es nueva).
+   Después no hace falta: el manifiesto se relee solo cuando cambia.
+5. Comprobar: `/api/traductor/disponible` debe decir `"disponible": true`.
+
+Un modelo distinto lleva otro número de versión en el guion (`VERSION`): la
+versión va en la dirección de cada fichero y en el nombre de la caché del
+aparato, así que la app descarga el nuevo y borra el anterior.
+
+El WebAssembly que ejecuta el modelo (onnxruntime-web, unos 15 MB) sí viaja
+con la app. No se precachea: se descarga con el modelo, la primera vez. La
+política de seguridad ya permitía WebAssembly y workers: **no hay que tocar
+nginx**. La traducción usa un solo hilo; varios exigirían cabeceras de
+aislamiento (COOP/COEP) en toda la app, y no se han puesto.
+
 ## Cerrar el buzón de sincronización
 
 El buzón es opcional y está **abierto por defecto**. Para cerrarlo en una
