@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.10.0] — 2026-12-07
+
 ### Añadido
 - **Traducir una tutoría a galego, en el propio dispositivo.** Con el acta
   en galego (el modelo de tu centro, o la app en galego), el editor de la
