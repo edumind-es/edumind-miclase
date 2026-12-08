@@ -533,6 +533,24 @@ edumind_miclase/
   `notaDeRubrica` promedia solo lo observado. En el reparto por criterios solo
   reciben nota los criterios que alguna pregunta nombra y que la programación
   asigna al instrumento.
+- **Una pregunta puede no contar para UN alumno, y eso va en sus
+  respuestas** (dic 2026; matiza «lo no anotado vale cero»). `NO_CUENTA`
+  (-9999, `db/prueba.ts`) es una marca más de `niveles_rubrica`, sin esquema:
+  `notaDePrueba` saca esas preguntas de los puntos, del máximo, de `total` y
+  de «anotadas» (`ResultadoPrueba.exentas` las cuenta), y un criterio al que
+  no le queda ninguna pregunta que lo nombre recibe null, no la nota de las
+  comunes. `sinExentas(def, respuestas)` da el examen tal como le cuenta.
+  Sin anotar sigue siendo cero: son cosas distintas y esta se marca a
+  propósito. En `CorregirPrueba`: `[data-pregunta-no-cuenta]` por pregunta
+  (la fila lleva `data-exenta` y deja de pedir puntos; volver a pulsar la
+  deja sin anotar), el atajo `[data-sin-anotar-no-cuentan]`, el aviso
+  `[data-examen-exentas]` y `[data-exentas-quitar]`; «todo bien» las respeta.
+  `informeDePrueba` no cuenta a ese alumno en esa pregunta (`n` baja) y
+  `analizarExamen` no la lista. Luis: alumnado que contestó en el examen de
+  la UD1 preguntas que se reevalúan en el de la UD2. Corregir por cámara
+  reescribe las respuestas y quita las marcas. **Un aparato sin actualizar
+  lee la marca como un cero** (fallo en un test) y recalcula así si vuelve a
+  corregir a ese alumno.
 - **La planilla de corrección va dentro del examen, pregunta a pregunta.**
   `PreguntaPrueba.clave` (la respuesta esperada: «1-d · 2-e · 3-a») y
   `PreguntaPrueba.correccion` (cómo se reparten los puntos: «completo 0,25 ·

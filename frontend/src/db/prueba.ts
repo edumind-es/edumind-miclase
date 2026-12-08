@@ -124,6 +124,30 @@ export const ACIERTO = 1
 export const FALLO = -1
 export const EN_BLANCO = 0
 
+/**
+ * La pregunta NO CUENTA para este alumno: ni suma puntos ni entra en el
+ * máximo, y su nota sale de las demás. Va en las respuestas del alumno, como
+ * cualquier otra marca (`niveles_rubrica`, sin esquema nuevo), con un valor
+ * que ninguna corrección puede dar.
+ *
+ * Luis (dic 2026): parte del alumnado había contestado en el examen de la UD1
+ * preguntas que se vuelven a evaluar en el de la UD2, y quería que a esos
+ * alumnos el primero les contase solo con las que les deja. «Sin anotar»
+ * sigue valiendo cero; esto es otra cosa y se marca a propósito.
+ *
+ * Un aparato sin actualizar no conoce la marca: la lee como un cero (o un
+ * fallo en un test) y, si vuelve a corregir a ese alumno, recalcula así.
+ */
+export const NO_CUENTA = -9999
+export const esExenta = (respuesta: number | null | undefined): boolean => respuesta === NO_CUENTA
+
+/** El examen tal como cuenta para un alumno: sin las preguntas que no le cuentan. */
+export function sinExentas(def: PruebaDef, respuestas: Record<string, number> | null | undefined): PruebaDef {
+  const r = respuestas ?? {}
+  if (!def.preguntas.some(p => esExenta(r[p.id]))) return def
+  return { ...def, preguntas: def.preguntas.filter(p => !esExenta(r[p.id])) }
+}
+
 export const ESCALA_POR_DEFECTO: NivelPrueba[] = [
   { nombre: 'Correcta', valor: 2 },
   { nombre: 'Parcial', valor: 1 },
@@ -468,7 +492,7 @@ export function puntosTotales(def: PruebaDef): number {
  * `respuesta` sin definir es una pregunta todavía sin anotar: vale 0.
  */
 export function puntosDePregunta(def: PruebaDef, p: PreguntaPrueba, respuesta: number | undefined): number {
-  if (typeof respuesta !== 'number' || !Number.isFinite(respuesta)) return 0
+  if (typeof respuesta !== 'number' || !Number.isFinite(respuesta) || esExenta(respuesta)) return 0
   if (def.tipo === 'test') {
     if (respuesta > 0) return p.max
     if (respuesta < 0) return -(def.penalizacion ?? 0) * p.max
@@ -489,7 +513,7 @@ export function puntosDePregunta(def: PruebaDef, p: PreguntaPrueba, respuesta: n
  * no es ningún nivel. Solo lee: la nota sigue saliendo de `puntosDePregunta`.
  */
 export function nivelAlcanzado(def: PruebaDef, p: PreguntaPrueba, respuesta: number | undefined): string | null {
-  if (typeof respuesta !== 'number' || !Number.isFinite(respuesta)) return null
+  if (typeof respuesta !== 'number' || !Number.isFinite(respuesta) || esExenta(respuesta)) return null
   if (def.tipo === 'test') return respuesta > 0 ? 'Correcta' : respuesta < 0 ? 'Incorrecta' : 'En blanco'
   if (def.tipo === 'niveles') return (def.escala ?? ESCALA_POR_DEFECTO).find(n => Math.abs(n.valor - respuesta) < 1e-6)?.nombre ?? null
   return p.niveles?.find(n => Math.abs(n.puntos - respuesta) < 1e-6)?.texto || null
@@ -501,7 +525,10 @@ export type ResultadoPrueba = {
   obtenido: number
   maximo: number
   anotadas: number
+  /** Preguntas que cuentan para este alumno (sin las exentas). */
   total: number
+  /** Preguntas que no le cuentan (`NO_CUENTA`). */
+  exentas: number
   /** Criterio → nota 0-10 que le toca. Solo los criterios de destino que reciben alguna pregunta. */
   porCriterio: Record<string, number | null>
 }
@@ -532,8 +559,12 @@ export function notaDePrueba(
   const a10 = (obtenido: number, maximo: number) =>
     maximo > 0 ? redondear2(Math.max(0, Math.min(1, obtenido / maximo)) * 10) : null
 
+  // Las preguntas que no cuentan para este alumno (`NO_CUENTA`) salen del
+  // examen entero: ni puntos, ni máximo, ni «anotadas».
+  const preguntas = def.preguntas.filter(p => !esExenta(r[p.id]))
+  const exentas = def.preguntas.length - preguntas.length
   let obtenido = 0, maximo = 0, anotadas = 0
-  for (const p of def.preguntas) {
+  for (const p of preguntas) {
     maximo += p.max
     obtenido += puntosDePregunta(def, p, r[p.id])
     if (typeof r[p.id] === 'number') anotadas++
@@ -552,8 +583,12 @@ export function notaDePrueba(
     // comunes («Presentación») acompañan a los criterios del examen, no
     // califican por sí solas a los que el examen no toca.
     if (!nombrados.has(criterio)) continue
+    // Si a este alumno no le cuenta ninguna de las preguntas que nombran el
+    // criterio, el examen no se lo evalúa: queda sin nota, no con la de las
+    // preguntas comunes.
+    if (exentas && !preguntas.some(p => p.criterio_id === criterio)) { porCriterio[criterio] = null; continue }
     let o = 0, m = 0
-    for (const p of def.preguntas) {
+    for (const p of preguntas) {
       if (p.criterio_id && p.criterio_id !== criterio) continue
       m += p.max
       o += puntosDePregunta(def, p, r[p.id])
@@ -561,7 +596,7 @@ export function notaDePrueba(
     porCriterio[criterio] = anotadas > 0 ? a10(o, m) : null
   }
 
-  return { nota, obtenido: redondear2(obtenido), maximo: redondear2(maximo), anotadas, total: def.preguntas.length, porCriterio }
+  return { nota, obtenido: redondear2(obtenido), maximo: redondear2(maximo), anotadas, total: preguntas.length, exentas, porCriterio }
 }
 
 /**

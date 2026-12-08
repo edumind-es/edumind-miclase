@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 import {
-  notaDePrueba, pruebaDeUnidad, puntosDePregunta, escalonesDePregunta, ACIERTO, FALLO, EN_BLANCO, LETRAS,
+  notaDePrueba, pruebaDeUnidad, puntosDePregunta, escalonesDePregunta, ACIERTO, FALLO, EN_BLANCO, NO_CUENTA, LETRAS,
   type PruebaDef, type PreguntaPrueba,
 } from '@/db/prueba'
 import { calificativo } from '@/db/calculo'
@@ -67,9 +67,18 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
 
   const todoBien = () => {
     const tope = Math.max(0, ...(def.escala ?? []).map(n => n.valor))
+    // Las que no cuentan para este alumno siguen sin contar.
     onCambio(Object.fromEntries(def.preguntas.map(p =>
-      [p.id, def.tipo === 'test' ? ACIERTO : def.tipo === 'niveles' ? tope : p.max])))
+      [p.id, respuestas[p.id] === NO_CUENTA ? NO_CUENTA : def.tipo === 'test' ? ACIERTO : def.tipo === 'niveles' ? tope : p.max])))
   }
+
+  // ── Preguntas que no cuentan para este alumno ──────────────────────────
+  const exentas = def.preguntas.filter(p => respuestas[p.id] === NO_CUENTA)
+  const sinAnotar = def.preguntas.filter(p => typeof respuestas[p.id] !== 'number')
+  /** Las que están sin anotar dejan de contar: la nota sale solo de las anotadas. */
+  const sinAnotarNoCuentan = () => onCambio({ ...respuestas, ...Object.fromEntries(sinAnotar.map(p => [p.id, NO_CUENTA])) })
+  /** Todas vuelven a contar; las que no tenían nada anotado, como sin anotar (cero). */
+  const queCuentenTodas = () => onCambio(Object.fromEntries(Object.entries(respuestas).filter(([, v]) => v !== NO_CUENTA)))
 
   const btn = (activo: boolean, color = 'var(--azul-700)') => ({
     minWidth: 40, minHeight: 36, padding: '4px 9px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
@@ -87,6 +96,13 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
         <span data-resumen-prueba style={{ fontSize: 11.5, fontWeight: 600, color: r.anotadas === r.total ? 'var(--verde-500)' : 'var(--gris-500)' }}>
           {r.anotadas} de {r.total} anotadas · {formato(r.obtenido)} / {formato(r.maximo)} puntos
         </span>
+        {r.anotadas > 0 && sinAnotar.length > 0 && (
+          <button onClick={sinAnotarNoCuentan} disabled={guardando} data-sin-anotar-no-cuentan
+            title="Las preguntas sin anotar dejan de contar para este alumno: su nota sale solo de las anotadas, en vez de valer cero"
+            style={{ background: 'none', border: 'none', color: 'var(--azul-500)', fontSize: 11.5, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
+            las sin anotar no cuentan
+          </button>
+        )}
         <button onClick={todoBien} disabled={guardando}
           title="Anota todas las preguntas con la puntuación máxima; luego corriges las que no"
           style={{ background: 'none', border: 'none', color: 'var(--azul-500)', fontSize: 11.5, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
@@ -99,6 +115,18 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
           </button>
         )}
       </div>
+
+      {exentas.length > 0 && (
+        <div data-examen-exentas style={{ padding: '8px 12px', fontSize: 12, lineHeight: 1.45, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', marginBottom: 8 }}>
+          <strong>Para este alumno no {exentas.length === 1 ? 'cuenta 1 pregunta' : `cuentan ${exentas.length} preguntas`}</strong> de
+          las {def.preguntas.length}: ni suman ni restan, y la nota sale de las demás ({formato(r.obtenido)} de {formato(r.maximo)} puntos).
+          Solo vale para él; el resto de la clase se corrige con el examen entero.{' '}
+          <button onClick={queCuentenTodas} disabled={guardando} data-exentas-quitar
+            style={{ background: 'none', border: 'none', color: 'inherit', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
+            Que vuelvan a contar todas
+          </button>
+        </div>
+      )}
 
       {entero && (
         <div data-notas-examen style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
@@ -142,14 +170,15 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         {def.preguntas.map((p, i) => {
           const resp = respuestas[p.id]
-          const anotada = typeof resp === 'number'
+          const exenta = resp === NO_CUENTA
+          const anotada = typeof resp === 'number' && !exenta
           return (
-            <div key={p.id} data-pregunta={i + 1} style={{
+            <div key={p.id} data-pregunta={i + 1} data-exenta={exenta ? '' : undefined} style={{
               display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
               border: '1px solid var(--gris-300)', borderRadius: 9, padding: '6px 10px',
-              background: anotada ? 'var(--azul-100)' : 'white',
+              background: exenta ? 'var(--gris-100)' : anotada ? 'var(--azul-100)' : 'white',
             }}>
-              <div style={{ flex: '1 1 160px', minWidth: 0, fontSize: 12.5, lineHeight: 1.35 }}>
+              <div style={{ flex: '1 1 160px', minWidth: 0, fontSize: 12.5, lineHeight: 1.35, opacity: exenta ? 0.6 : 1 }}>
                 <strong style={{ color: 'var(--azul-900)' }}>{p.enunciado || `Pregunta ${i + 1}`}</strong>
                 {def.reparto === 'criterios' && (
                   <span style={{ marginLeft: 6, fontSize: 10.5, color: 'var(--gris-500)', fontWeight: 700 }}>
@@ -180,7 +209,7 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
                 )}
               </div>
 
-              {def.tipo === 'puntos' && (
+              {!exenta && def.tipo === 'puntos' && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                   {/* No se desactiva mientras guarda: al pasar con el tabulador
                       a la siguiente, la casilla recién enfocada perdería el foco
@@ -203,7 +232,7 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
               {/* Los niveles de corrección de la pregunta, de un toque: con
                   rúbrica propia, cada nivel con su texto; sin ella, los
                   escalones que deja el reparto («0,25 por cada acerto»). */}
-              {def.tipo === 'puntos' && (() => {
+              {!exenta && def.tipo === 'puntos' && (() => {
                 const escalones = escalonesDePregunta(p)
                 if (!escalones.length) return null
                 const conTexto = !!p.niveles?.length
@@ -232,7 +261,7 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
                 )
               })()}
 
-              {def.tipo === 'test' && (
+              {!exenta && def.tipo === 'test' && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                   {p.correcta != null && p.opciones?.[p.correcta] != null && (
                     <span title={p.opciones[p.correcta]} style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--verde-500)', marginRight: 2 }}>
@@ -248,7 +277,7 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
                 </div>
               )}
 
-              {def.tipo === 'niveles' && (
+              {!exenta && def.tipo === 'niveles' && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   {(def.escala ?? []).map(n => (
                     <button key={n.nombre} style={btn(resp === n.valor)} disabled={guardando}
@@ -260,11 +289,19 @@ export default function CorregirPrueba({ def, respuestas, destinos, criterioActu
                 </div>
               )}
 
-              {def.tipo !== 'puntos' && (
+              {!exenta && def.tipo !== 'puntos' && (
                 <span style={{ fontSize: 11.5, color: 'var(--gris-600)', minWidth: 56, textAlign: 'right' }}>
                   {anotada ? formato(puntosDePregunta(def, p, resp)) : '—'} / {formato(p.max)}
                 </span>
               )}
+              {/* Esta pregunta no cuenta para ESTE alumno: sale de su nota y de
+                  su máximo. Volver a pulsar la deja sin anotar. */}
+              <button type="button" style={btn(exenta, 'var(--gris-600)')} disabled={guardando} data-pregunta-no-cuenta aria-pressed={exenta}
+                title={exenta ? 'Vuelve a contar para este alumno (queda sin anotar)' : 'Que esta pregunta no cuente para este alumno: ni suma ni entra en el máximo'}
+                aria-label={`Pregunta ${i + 1}: no cuenta para este alumno`}
+                onClick={() => alternar(p.id, NO_CUENTA)}>
+                {exenta ? 'No cuenta' : 'No cuenta…'}
+              </button>
             </div>
           )
         })}

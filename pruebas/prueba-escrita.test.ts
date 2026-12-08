@@ -11,8 +11,9 @@ import {
   notaDePrueba, normalizarPrueba, puntosTotales, unidadesDelExamen, criteriosSinDestino, preguntasIguales,
   idDePreguntaNueva, ACIERTO, FALLO, EN_BLANCO, respuestaDeMarca, tieneClave, preguntasSinClave, escalonesDePregunta, reasignarCriterio, type PruebaDef,
   pruebaDeUnidad, tieneUnidadesPorPregunta, sinUnidadesAjenas, casarUnidades, unidadDeTexto,
-  resolverExamen, elQueCuenta, esDeEsteExamen, notasDePruebaParaAnotar,
+  resolverExamen, elQueCuenta, esDeEsteExamen, notasDePruebaParaAnotar, NO_CUENTA, sinExentas,
 } from '../frontend/src/db/prueba'
+import { informeDePrueba } from '../frontend/src/db/informePrueba'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
@@ -488,6 +489,37 @@ console.log('\nLa nota del examen entero, para las correcciones ya hechas')
   const ud1 = notasDePruebaParaAnotar(porUnidad, 1, { p1: 5, p2: 2 }, [{ criterio_id: 'CE1', valor: 10 }], ['CE1'])
   const ud2 = notasDePruebaParaAnotar(porUnidad, 2, { p1: 5, p2: 2 }, [{ criterio_id: 'CE1', valor: 4 }], ['CE1'])
   ok(ud1.get('CE1') === 10 && ud2.get('CE1') === 4, 'la UD1 anota 10 y la UD2 anota 4 con el mismo examen', `${ud1.get('CE1')} · ${ud2.get('CE1')}`)
+}
+
+console.log('\nPreguntas que no cuentan para un alumno')
+{
+  const d = normalizarPrueba({ titulo: 'T', tipo: 'puntos', reparto: 'criterios', preguntas: [
+    { id: 'p1', enunciado: '', max: 2, criterio_id: 'CE1' }, { id: 'p2', enunciado: '', max: 3, criterio_id: 'CE1' },
+    { id: 'p3', enunciado: '', max: 4, criterio_id: 'CE2' }, { id: 'p4', enunciado: '', max: 1, criterio_id: null } ] })
+  const entero = notaDePrueba(d, { p1: 2, p2: 0, p3: 2, p4: 1 }, ['CE1', 'CE2'])
+  ok(entero.nota === 5 && entero.exentas === 0 && entero.total === 4, 'sin exentas, el examen de siempre: 5 de 10', String(entero.nota))
+  // p2 no le cuenta: 5 de 7.
+  const sinP2 = notaDePrueba(d, { p1: 2, p2: NO_CUENTA, p3: 2, p4: 1 }, ['CE1', 'CE2'])
+  ok(sinP2.obtenido === 5 && sinP2.maximo === 7 && sinP2.nota === 7.14, 'la pregunta que no cuenta sale de los puntos y del máximo', `${sinP2.obtenido}/${sinP2.maximo} → ${sinP2.nota}`)
+  ok(sinP2.exentas === 1 && sinP2.total === 3 && sinP2.anotadas === 3, 'y no cuenta como anotada ni como pendiente')
+  ok(sinP2.porCriterio.CE1 === 10 && sinP2.porCriterio.CE2 === 6, 'cada criterio, con las suyas que quedan: CE1 3 de 3, CE2 3 de 5', JSON.stringify(sinP2.porCriterio))
+  // Sin anotar NO es lo mismo: vale cero.
+  ok(notaDePrueba(d, { p1: 2, p3: 2, p4: 1 }, ['CE1', 'CE2']).nota === 5, 'una pregunta sin anotar sigue valiendo cero')
+  // Todas las de un criterio fuera: el examen no se lo evalúa a este alumno.
+  const sinCE1 = notaDePrueba(d, { p1: NO_CUENTA, p2: NO_CUENTA, p3: 2, p4: 1 }, ['CE1', 'CE2'])
+  ok('CE1' in sinCE1.porCriterio && sinCE1.porCriterio.CE1 === null && sinCE1.porCriterio.CE2 === 6, 'un criterio sin ninguna pregunta que cuente queda sin nota, no con la de las comunes', JSON.stringify(sinCE1.porCriterio))
+  ok(notaDePrueba(d, { p1: NO_CUENTA, p2: NO_CUENTA, p3: NO_CUENTA, p4: NO_CUENTA }, ['CE1']).nota === null, 'si no le cuenta ninguna, no hay nota')
+  ok(sinExentas(d, { p2: NO_CUENTA }).preguntas.length === 3 && sinExentas(d, {}) === d, 'sinExentas da el examen tal como le cuenta')
+  // En un test, tampoco penaliza.
+  const t = normalizarPrueba({ titulo: 'T', tipo: 'test', reparto: 'unica', penalizacion: 0.5, preguntas: [
+    { id: 'p1', enunciado: '', max: 1 }, { id: 'p2', enunciado: '', max: 1 } ] })
+  ok(notaDePrueba(t, { p1: ACIERTO, p2: NO_CUENTA }, ['CE1']).nota === 10, 'en un test no cuenta como fallo')
+  // El informe del grupo no cuenta a ese alumno en esa pregunta.
+  const inf = informeDePrueba(d, [
+    { alumno_id: 1, nombre: 'A', respuestas: { p1: 2, p2: NO_CUENTA, p3: 2, p4: 1 } },
+    { alumno_id: 2, nombre: 'B', respuestas: { p1: 2, p2: 3, p3: 4, p4: 1 } },
+  ] as any, ['CE1', 'CE2'])
+  ok(inf.preguntas[1].n === 1 && inf.preguntas[1].pctAcierto === 100 && inf.preguntas[0].n === 2, 'en el informe, la pregunta la contesta solo quien la tiene', `${inf.preguntas[1].n} · ${inf.preguntas[1].pctAcierto}`)
 }
 
 console.log(`\n${fallos === 0 ? '✅ TODO CORRECTO' : `❌ ${fallos} FALLO(S)`}\n`)

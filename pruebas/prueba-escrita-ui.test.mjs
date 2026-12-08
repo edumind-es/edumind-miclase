@@ -218,6 +218,23 @@ try {
   await p.waitForTimeout(500)
   await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /cero puntos/ }).click()
   ok(await aparece(examen.getByText('4 de 4 anotadas · 6,5 / 10 puntos')), 'el resumen suma 6,5 de 10')
+  // Una pregunta que no cuenta para ESTE alumno sale de su nota y de su máximo.
+  {
+    const noCuenta = examen.locator('[data-pregunta="4"] [data-pregunta-no-cuenta]')
+    await noCuenta.click()
+    ok(await aparece(examen.locator('[data-examen-exentas]')), '«No cuenta» en una pregunta: el corrector dice que a este alumno no le cuenta')
+    ok(await aparece(examen.getByText(/3 de 3 anotadas · 6,5 \/ /)), 'y la nota sale de las otras tres', await examen.locator('[data-resumen-prueba]').textContent())
+    ok(await examen.locator('[data-pregunta="4"] input').count() === 0, 'la pregunta deja de pedir puntos')
+    await p.waitForTimeout(500)
+    const con = (await bd()).notas[0][cA]?.examen
+    ok(con > 6.5, 'la nota del examen sube al no contar una pregunta con cero', String(con))
+    ok(Object.keys((await bd()).notas[1]).length === 0, 'y al otro alumno no le cambia nada')
+    // Vuelve a contar y se deja como estaba: el resto de la suite lo espera así.
+    await examen.locator('[data-exentas-quitar]').click()
+    await p.waitForTimeout(500)
+    await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /cero puntos/ }).click()
+    ok(await aparece(examen.getByText('4 de 4 anotadas · 6,5 / 10 puntos')), 'al volver a contar, el examen es el de antes')
+  }
   await foto('prueba-02-corregir')
   await p.waitForTimeout(400)
   d = await bd()

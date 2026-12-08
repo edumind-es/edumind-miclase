@@ -22,7 +22,7 @@ import type { NotaArea } from './calculo'
 import type { Medida } from './localDb'
 import { criterioAdaptado } from './medidas'
 import { resumenEstadistico, type ResumenEstadistico } from './estadistica'
-import { LETRAS, nivelAlcanzado, notaDePrueba, pruebaDeUnidad, puntosDePregunta, type PruebaDef } from './prueba'
+import { LETRAS, nivelAlcanzado, notaDePrueba, pruebaDeUnidad, puntosDePregunta, NO_CUENTA, type PruebaDef } from './prueba'
 import { informeDePrueba, type RespuestasAlumno } from './informePrueba'
 
 /** Con menos notas que estas, el documento impreso no da cifras del grupo. */
@@ -248,7 +248,9 @@ export function analizarExamen(examen: ExamenDeArea, alumno_id: number, opciones
   const notas = examen.respuestas.map(r => notaDePrueba(def, r.respuestas, examen.destinos).nota)
   const mia = notaDePrueba(def, suyas.respuestas, examen.destinos).nota
 
+  // Las preguntas que no le cuentan a este alumno no salen en su análisis.
   const preguntas: PreguntaAnalizada[] = def.preguntas.map((p, i) => {
+    if (suyas.respuestas[p.id] === NO_CUENTA) return null
     const obtenido = redondo(puntosDePregunta(def, p, suyas.respuestas[p.id]))
     const pctAlumno = Math.round(Math.max(0, obtenido) / p.max * 100)
     const pctGrupo = Math.round(grupo.preguntas[i].pctAcierto)
@@ -261,7 +263,7 @@ export function analizarExamen(examen: ExamenDeArea, alumno_id: number, opciones
         ? `${LETRAS[p.correcta]}) ${p.opciones[p.correcta]}` : null),
       correccion: p.correccion?.trim() || null,
     }
-  })
+  }).filter((x): x is PreguntaAnalizada => x != null)
   return {
     titulo: def.titulo, instrumento: examen.instrumento, unidad: examen.unidad,
     nota: comparar(mia, notas),
