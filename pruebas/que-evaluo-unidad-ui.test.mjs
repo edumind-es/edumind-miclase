@@ -285,6 +285,40 @@ try {
   ok(!e.instrumentos.some(i => i.id === insTaboa.id || i.id === insSpeaking.id), 'el instrumento y su actividad se eliminan del área')
   ok(await bloques.count() === 1, 'queda un instrumento en la pantalla')
 
+  console.log('\n9. «+ examen en esta unidad» crea la actividad y abre el editor de su examen')
+  {
+    // Luis añadía una actividad y para ponerle examen tenía que irse a «Exámenes y pruebas».
+    const editor = p.getByRole('dialog', { name: /^Examen de / })
+    // Queda un solo instrumento (el nombre pudo cambiar al convertirlo).
+    const unico = bloques.first()
+    await unico.locator('[data-unidad-examen]').click()
+    const formExamen = unico.locator('[data-unidad-anadir-form]')
+    ok(await formExamen.locator('[data-unidad-anadir-tipo]').count() === 0, 'no pregunta el tipo: es un examen')
+    await formExamen.locator('[data-unidad-anadir-nombre]').fill('Control 1')
+    await formExamen.locator('[data-unidad-anadir-aceptar]').click()
+    await editor.waitFor({ timeout: 8000 })
+    ok(/Control 1/.test(await editor.getAttribute('aria-label')), 'se abre el editor del examen de la actividad nueva')
+    e = await leer()
+    const control = e.instrumentos.find(i => i.nombre === 'Control 1')
+    ok(control?.tipo === 'prueba-escrita' && control?.familia_id === proba.id, 'la actividad es de prueba escrita y cuelga de su instrumento')
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await editor.waitFor({ state: 'detached', timeout: 5000 })
+
+    // Y desde la ficha «Editar» de la actividad, sin salir de «Qué evalúo».
+    const filaControl = vista.locator('[data-unidad-actividad][data-nombre="Control 1"]')
+    await filaControl.waitFor({ timeout: 8000 })
+    await filaControl.locator('[data-editar-actividad]').click()
+    const ficha = p.locator('[data-ficha-actividad]')
+    await ficha.waitFor({ timeout: 5000 })
+    await ficha.locator('[data-ficha-modelos]').click()
+    ok(await ficha.locator('[data-modelos-sin-examenes]').count() === 1, 'los modelos de una prueba escrita incluyen «Mis exámenes»')
+    await ficha.locator('[data-elegir-herramienta="examen"]').click()
+    await editor.waitFor({ timeout: 8000 })
+    ok(true, 'la ficha define el examen ella misma')
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await editor.waitFor({ state: 'detached', timeout: 5000 })
+  }
+
   ok(erroresConsola.length === 0, 'sin errores de página', erroresConsola.join(' | '))
 } catch (e) {
   await foto('que-evaluo-error').catch(() => {})

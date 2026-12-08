@@ -803,8 +803,19 @@ edumind_miclase/
   mismo empezando en blanco. Solo se ofrece dentro de una unidad y si el
   instrumento es una actividad o ya tiene actividades (`familiaParaOtroExamen`):
   la primera actividad de un instrumento sigue preguntándose en «Qué evalúo».
-  Pendiente (fases 2 y 3): una sola entrada «+ Examen», exámenes del banco al
-  elegir modelo, y retirar el general para los nuevos.
+  **Fases 2 y 3** (dic 2026): «+ examen en esta unidad» en «Qué evalúo → Por
+  unidad» (`[data-unidad-examen]`: el formulario de «+ actividad» sin tipo, y
+  creada la actividad se abre su `PruebaEditor`); `FichaActividad` abre ella
+  misma el editor de examen si quien la monta no da `onExamen` (o si se elige
+  un examen del banco), y `ElegirModelo` con `onExamen` lista «Mis exámenes»
+  (`[data-modelo-elegir="examen:<id>"]`, `[data-modelos-sin-examenes]`), que
+  llegan al editor por la prop `modelo` (copia, sin guardar). «Nuevo examen»
+  de «Exámenes y pruebas» abre con la prop `nuevo`: si la plaza está ocupada
+  y se puede, empieza en blanco como `nuevaActividad`. **El examen general ya
+  no se ofrece a los nuevos en un área con unidades** (ni en «Nuevo examen»,
+  que exige unidad, ni en el panel de mover, salvo que el examen ya sea
+  general): los que existen siguen resolviéndose por `resolverExamen`.
+  Decisión de Luis (8/12/2026).
 - **Un examen puede contar en varias unidades, y la lista vive en el examen.**
   `PruebaDef.unidades_vinculadas` (dentro de `prueba_json`, sin índice ni
   esquema; `unidadesDelExamen` en `db/prueba.ts`, puro) dice en qué otras

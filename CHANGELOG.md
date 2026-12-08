@@ -13,6 +13,26 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **«+ examen en esta unidad»**, en «Qué evalúo → Por unidad»: pide el nombre
+  y los criterios, crea la actividad y abre directamente el editor de su examen.
+- **El examen se define sin salir de donde estás.** La ficha «Editar» de una
+  actividad abre ella misma el editor de examen; antes, desde «Qué evalúo»,
+  había que irse a «Exámenes y pruebas».
+- **Tus exámenes, entre los modelos.** Al elegir modelo para una actividad de
+  prueba escrita salen también los exámenes de tu banco; elegir uno abre el
+  editor con su copia.
+
+### Cambiado
+- **«Nuevo examen» no pisa el que hay.** Si la actividad elegida ya tiene
+  examen en esa unidad, el editor empieza en blanco y al guardar estrena una
+  actividad propia.
+- **Un examen nuevo es de una unidad.** En un área con unidades ya no se
+  ofrece crear un examen «general» ni mover uno a «todas las unidades»: se
+  colaba en cada unidad sin avisar. Los generales que ya existen siguen
+  funcionando, y para que un examen cuente en otra unidad está «También
+  cuenta en».
+
 ## [2.11.0] — 2026-12-08
 
 ### Cambiado

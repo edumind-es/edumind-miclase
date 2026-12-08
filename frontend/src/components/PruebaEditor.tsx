@@ -51,6 +51,18 @@ interface Props {
   nivel?: string
   onCerrar: () => void
   capa?: string
+  /**
+   * Un examen del banco elegido antes de abrir (desde la ficha de la
+   * actividad): si aquí no hay examen propio, el editor abre con su COPIA,
+   * sin guardar nada.
+   */
+  modelo?: PruebaDef
+  /**
+   * Se viene a hacer un examen NUEVO («Nuevo examen»): si la actividad ya
+   * tiene el suyo en esta unidad, no se abre para pisarlo; el editor empieza
+   * en blanco y al guardar estrena actividad.
+   */
+  nuevo?: boolean
 }
 
 /** Dónde vive el examen: instrumento y unidad (null = general del instrumento). */
@@ -72,8 +84,10 @@ const PENALIZACIONES = [
 ]
 
 export default function PruebaEditor({
-  instrumentoId, instrumentoNombre, asignaturaId, unidadId, unidadNombre, criterios, asignaturaNombre, nivel, onCerrar, capa = 'var(--z-modal-anidado)',
+  instrumentoId, instrumentoNombre, asignaturaId, unidadId, unidadNombre, criterios, asignaturaNombre, nivel, onCerrar, capa = 'var(--z-modal-anidado)', modelo, nuevo,
 }: Props) {
+  /** `modelo` y `nuevo` valen para la primera apertura, no al volver al examen que había. */
+  const estreno = useRef(true)
   const [cargando, setCargando] = useState(true)
   const [def, setDef] = useState<PruebaDef>(pruebaVacia(instrumentoNombre))
   const [guardadas, setGuardadas] = useState<PruebaGuardada[]>([])
@@ -181,16 +195,39 @@ export default function PruebaEditor({
       setNuevaActividad(false)
       setSustituye(false)
       setMoverAbierto(false)
+      const primera = estreno.current
+      estreno.current = false
+      const enBlanco = () => {
+        setDef(pruebaVacia(instrumentoNombre))
+        setCargadaId(null)
+        setGuardadoDef(null)
+        setCargadaEn({ instrumentoId, unidadId })
+        setDestino({ instrumentoId, unidadId })
+      }
+      if (elegida && primera && nuevo && unidadId != null) {
+        // «Nuevo examen» sobre una actividad que ya tiene el suyo: en blanco,
+        // para una actividad nueva, si aquí se puede crear; si no, el que hay.
+        familiaParaOtroExamen(instrumentoId).then(f => {
+          if (f == null) { abrirGuardada(elegida); return }
+          enBlanco()
+          setDef(pruebaVacia(''))
+          setNuevaActividad(true)
+          return getBancoPruebas().then(banco => setBancoAbierto(banco.length > 0))
+        }).catch(() => abrirGuardada(elegida)).finally(() => setCargando(false))
+        return
+      }
       if (elegida) {
         abrirGuardada(elegida)
         setCargando(false)
         return
       }
-      setDef(pruebaVacia(instrumentoNombre))
-      setCargadaId(null)
-      setGuardadoDef(null)
-      setCargadaEn({ instrumentoId, unidadId })
-      setDestino({ instrumentoId, unidadId })
+      enBlanco()
+      if (primera && modelo) {
+        ponerCopia(modelo)
+        setMsg({ tipo: 'ok', texto: `«${modelo.titulo}» copiado de tu banco. Adáptalo si hace falta y pulsa «Guardar examen».` })
+        setCargando(false)
+        return
+      }
       // Sin examen aquí todavía: si el banco tiene alguno, elegirlo es lo
       // primero que se ofrece, antes que definir uno de cero.
       getBancoPruebas()
@@ -444,22 +481,19 @@ export default function PruebaEditor({
 
   // ── Banco de pruebas ───────────────────────────────────────────────────
 
-  /**
-   * Elegir un examen del banco lo COPIA aquí: adaptarlo no toca el original.
-   * Las preguntas que nombran un criterio que este instrumento no evalúa
-   * quedan en «Todos» (si el examen viene de otra área, ninguno casará).
-   */
-  const cargarDelBanco = async (origen: PruebaDeBanco) => {
-    if (!await puedeCargarEncima(true)) return
-    const conocidos = new Set(criteriosActivos.map(c => c.id))
+  /** Pone en pantalla la copia de un examen del banco; no guarda nada. */
+  function ponerCopia(origen: PruebaDef): { prueba: PruebaDef; sueltas: number } {
+    const validos = criteriosDeDestino ?? criterios
+    const conocidos = new Set(validos.map(c => c.id))
     let sueltas = 0
     // La unidad de cada pregunta es de la clase de origen: aquí no vale.
-    const preguntas = origen.def.preguntas.map(({ unidad_id: _deOtraClase, ...p }) => {
-      if (!p.criterio_id || !criteriosActivos.length || conocidos.has(p.criterio_id)) return p
+    const preguntas = origen.preguntas.map(({ unidad_id: _deOtraClase, ...p }) => {
+      if (!p.criterio_id || !validos.length || conocidos.has(p.criterio_id)) return p
       sueltas++
       return { ...p, criterio_id: null }
     })
-    const prueba = normalizarPrueba({ ...origen.def, preguntas })
+    const { unidades_vinculadas: _deOtraClase, ...resto } = origen
+    const prueba = normalizarPrueba({ ...resto, preguntas })
     setDef(prueba)
     if (tienePlanilla(prueba)) setConPlanilla(true)
     setSucio(true)
@@ -467,6 +501,17 @@ export default function PruebaEditor({
     setGenTotal(puntosTotales(prueba))
     setOpcionesAbiertas(new Set())
     setBancoAbierto(false)
+    return { prueba, sueltas }
+  }
+
+  /**
+   * Elegir un examen del banco lo COPIA aquí: adaptarlo no toca el original.
+   * Las preguntas que nombran un criterio que este instrumento no evalúa
+   * quedan en «Todos» (si el examen viene de otra área, ninguno casará).
+   */
+  const cargarDelBanco = async (origen: PruebaDeBanco) => {
+    if (!await puedeCargarEncima(true)) return
+    const { prueba, sueltas } = ponerCopia(origen.def)
     setMsg({
       tipo: 'ok',
       texto: `«${prueba.titulo}» copiado de tu banco.`
@@ -783,7 +828,11 @@ export default function PruebaEditor({
                       <select aria-label="Unidad del examen" value={destino.unidadId ?? ''}
                         onChange={e => { setDestino(d => ({ ...d, unidadId: e.target.value === '' ? null : Number(e.target.value) })); setSucio(true) }}
                         style={{ fontSize: 13 }}>
-                        <option value="">Todas las unidades que usan «{nombreInstrumento}»</option>
+                        {/* El general ya no se ofrece para un examen nuevo: se colaba en todas
+                            las unidades. Sigue para el que ya lo es y en áreas sin unidades. */}
+                        {(unidades.length === 0 || destino.unidadId == null || cargadaEn.unidadId == null) && (
+                          <option value="">Todas las unidades que usan «{nombreInstrumento}»</option>
+                        )}
                         {unidades.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                         {destino.unidadId != null && !unidades.some(u => u.id === destino.unidadId) && <option value={destino.unidadId}>{nombreUnidad ?? 'Esta unidad'}</option>}
                       </select>

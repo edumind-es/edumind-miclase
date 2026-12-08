@@ -826,6 +826,19 @@ try {
     await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
     await editor.waitFor({ state: 'detached', timeout: 5000 })
 
+    // «Nuevo examen» sobre una actividad que ya tiene el suyo: empieza en blanco, para otra actividad.
+    await p.locator('[data-examen-nuevo]').click()
+    const dialogoNuevo = p.locator('[data-examen-nuevo-dialogo]')
+    await dialogoNuevo.waitFor({ timeout: 5000 })
+    await p.waitForTimeout(800)
+    await dialogoNuevo.locator('select').nth(2).selectOption(String(inicio.ud1))
+    await dialogoNuevo.locator('select').nth(3).selectOption({ label: 'Examen A' })
+    await dialogoNuevo.locator('[data-examen-nuevo-abrir]').click()
+    await editor.waitFor({ timeout: 8000 })
+    ok(await aparece(editor.locator('[data-examen-nuevo-aviso]')) && await editor.getByLabel('Título del examen').inputValue() === '', '«Nuevo examen» no abre el que hay para pisarlo: empieza uno nuevo')
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await editor.waitFor({ state: 'detached', timeout: 5000 })
+
     // El examen general de una actividad no se abre como propio de la unidad.
     await p.evaluate(async ({ sem }) => {
       const q = await import('/src/db/queries.ts')
