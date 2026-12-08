@@ -13,6 +13,20 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Un segundo examen en una unidad ya no sustituye al que hay.** Al cargar
+  un examen (fichero, texto o banco) encima de uno guardado, la pregunta
+  ofrece «Crear como examen nuevo»: estrena una actividad en esa unidad, con
+  los mismos criterios y su propia columna, y el examen que había se queda
+  como está. El editor lleva además «＋ Otro examen en esta unidad».
+- **Mover un examen hay que pedirlo.** Los selectores de instrumento y unidad
+  del editor ya no están a la vista como si fueran datos del examen: van tras
+  «Mover este examen…», que explica que mover no copia ni crea otro.
+- **El examen general de una actividad no se abre como propio de una unidad.**
+  Desde una unidad el editor lo avisa y abre en blanco; se puede abrir con
+  «Abrir el examen general», y entonces dice que lo que se cambie vale para
+  todas las unidades sin examen propio.
+
 ## [2.10.0] — 2026-12-07
 
 ### Añadido

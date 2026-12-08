@@ -29,9 +29,18 @@ export interface OpcionesConfirmar {
   peligro?: boolean
   /** Solo informa: un único botón («Entendido»). */
   soloAviso?: boolean
+  /**
+   * Una tercera salida, que no es ni aceptar ni cancelar (solo con `elegir`).
+   * Es la que se recomienda: va de botón principal y recibe el foco; «aceptar»
+   * pasa a secundario (o a rojo con `peligro`).
+   */
+  otra?: string
 }
 
-function Dialogo({ o, alCerrar }: { o: OpcionesConfirmar; alCerrar: (v: boolean) => void }) {
+/** Lo que devuelve el diálogo: aceptar, cancelar o la tercera salida. */
+type Salida = boolean | 'otra'
+
+function Dialogo({ o, alCerrar }: { o: OpcionesConfirmar; alCerrar: (v: Salida) => void }) {
   const principal = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     principal.current?.focus()
@@ -61,9 +70,14 @@ function Dialogo({ o, alCerrar }: { o: OpcionesConfirmar; alCerrar: (v: boolean)
               {o.cancelar ?? 'Cancelar'}
             </Boton>
           )}
-          <Boton ref={principal} variante={o.peligro ? 'peligro' : 'primario'} data-confirmar-aceptar onClick={() => alCerrar(true)}>
+          <Boton ref={o.otra ? undefined : principal} variante={o.peligro ? 'peligro' : o.otra ? 'secundario' : 'primario'} data-confirmar-aceptar onClick={() => alCerrar(true)}>
             {o.aceptar ?? (o.soloAviso ? 'Entendido' : 'Aceptar')}
           </Boton>
+          {o.otra && (
+            <Boton ref={principal} variante="primario" data-confirmar-otra onClick={() => alCerrar('otra')}>
+              {o.otra}
+            </Boton>
+          )}
         </div>
       </div>
     </div>
@@ -76,13 +90,13 @@ function deTexto(mensaje: string): OpcionesConfirmar {
   return { titulo, texto: resto.join('\n\n') || undefined }
 }
 
-function abrir(o: OpcionesConfirmar): Promise<boolean> {
+function abrir(o: OpcionesConfirmar): Promise<Salida> {
   return new Promise(resolver => {
     const antes = document.activeElement as HTMLElement | null
     const nodo = document.createElement('div')
     document.body.appendChild(nodo)
     const raiz = createRoot(nodo)
-    const cerrar = (v: boolean) => {
+    const cerrar = (v: Salida) => {
       raiz.unmount()
       nodo.remove()
       antes?.focus?.()
@@ -95,7 +109,17 @@ function abrir(o: OpcionesConfirmar): Promise<boolean> {
 /** Pregunta antes de hacer algo. Devuelve true si el docente confirma. */
 export function confirmar(mensaje: string | OpcionesConfirmar): Promise<boolean> {
   const o = typeof mensaje === 'string' ? deTexto(mensaje) : mensaje
-  return abrir({ ...o, titulo: o.titulo ?? deTexto(o.texto ?? '').titulo, ...(o.titulo ? {} : { texto: deTexto(o.texto ?? '').texto }) })
+  return abrir({ ...o, otra: undefined, titulo: o.titulo ?? deTexto(o.texto ?? '').titulo, ...(o.titulo ? {} : { texto: deTexto(o.texto ?? '').texto }) })
+    .then(v => v === true)
+}
+
+/**
+ * Una pregunta con tres salidas: aceptar, la `otra` (la recomendada, botón
+ * principal) o cancelar (null; también Esc y pulsar fuera).
+ */
+export async function elegir(o: OpcionesConfirmar & { titulo: string; otra: string }): Promise<'aceptar' | 'otra' | null> {
+  const v = await abrir(o)
+  return v === 'otra' ? 'otra' : v ? 'aceptar' : null
 }
 
 /** Dice algo que hay que leer antes de seguir. Sustituye a `alert()`. */

@@ -2756,6 +2756,41 @@ export async function criteriosQueEvalua(instrumento_id: number, unidad_id: numb
   return [...new Set(filas.filter(f => unidad_id == null || f.unidad_id === unidad_id).map(f => f.criterio_id))].sort()
 }
 
+/**
+ * El instrumento del que colgaría OTRO examen hecho desde este: el suyo si es
+ * una actividad, o él mismo si ya tiene actividades dentro. Null si es un
+ * instrumento sin actividades: la primera lo dejaría sin columna propia, y eso
+ * se pregunta en «Qué evalúo» (`ConvertirFamilia`), no desde el editor.
+ */
+export async function familiaParaOtroExamen(instrumento_id: number): Promise<number | null> {
+  const ins = await db.instrumentos.get(instrumento_id)
+  if (!ins || ins.deleted_at) return null
+  if (ins.familia_id != null) return ins.familia_id
+  return (await getHijos(instrumento_id)).length > 0 ? instrumento_id : null
+}
+
+/**
+ * Una actividad nueva para un SEGUNDO examen en una unidad: hermana de la que
+ * ya tiene el suyo, con su tipo y los mismos criterios en esa unidad. Así un
+ * examen nuevo estrena columna y plaza, y no ocupa la de otro: Luis quería
+ * añadir un examen a la UD2 y el editor solo dejaba sustituir el que había
+ * (dic 2026). No toca la actividad de origen ni su examen.
+ */
+export async function crearActividadDeExamen(instrumento_id: number, unidad_id: number, nombre: string): Promise<number> {
+  const familia = await familiaParaOtroExamen(instrumento_id)
+  const origen = await db.instrumentos.get(instrumento_id)
+  if (familia == null || !origen) throw new Error('Este instrumento no tiene actividades: crea la primera en «Qué evalúo → Por unidad»')
+  const criterios = await criteriosQueEvalua(instrumento_id, unidad_id)
+  if (!criterios.length) throw new Error('La actividad no evalúa ningún criterio en esta unidad')
+  // Dos actividades con el mismo nombre no se distinguirían en el Calificador.
+  const usados = new Set((await getHijos(familia)).map(h => h.nombre.trim().toLowerCase()))
+  let final = nombre.trim()
+  for (let n = 2; usados.has(final.toLowerCase()); n++) final = `${nombre.trim()} (${n})`
+  const id = await crearInstrumentoHijo(familia, { nombre: final, tipo: origen.tipo })
+  for (const c of criterios) await asignarCriterioAColumna(id, unidad_id, c)
+  return id
+}
+
 /** Los campos de una nota que no dependen del criterio ni del alumno. */
 /**
  * Lo que cada alumno tenía con el instrumento de una recuperación en una

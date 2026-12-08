@@ -203,7 +203,9 @@ export async function aceptarConfirmaciones(p, alVer) {
         window.__confirmacionVista?.(texto)
         const rechazar = window.__rechazarSiguiente === true
         window.__rechazarSiguiente = false
-        setTimeout(() => d.querySelector(rechazar ? '[data-confirmar-cancelar]' : '[data-confirmar-aceptar]')?.click(), 0)
+        const otra = window.__otraSiguiente === true
+        window.__otraSiguiente = false
+        setTimeout(() => d.querySelector(rechazar ? '[data-confirmar-cancelar]' : otra ? '[data-confirmar-otra]' : '[data-confirmar-aceptar]')?.click(), 0)
       }
     }
     new MutationObserver(mirar).observe(document, { childList: true, subtree: true })
@@ -213,6 +215,11 @@ export async function aceptarConfirmaciones(p, alVer) {
 /** La próxima pregunta de la app se cancela en vez de aceptarse. */
 export async function rechazarSiguienteConfirmacion(p) {
   await p.evaluate(() => { window.__rechazarSiguiente = true })
+}
+
+/** En la próxima pregunta con tres salidas (`elegir`) se pulsa la tercera, la recomendada. */
+export async function elegirOtraEnSiguienteConfirmacion(p) {
+  await p.evaluate(() => { window.__otraSiguiente = true })
 }
 
 /**

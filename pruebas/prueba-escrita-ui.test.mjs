@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, rechazarSiguienteConfirmacion, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, rechazarSiguienteConfirmacion, elegirOtraEnSiguienteConfirmacion, irAlAlumnado } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -168,8 +168,9 @@ try {
   await panel.getByRole('button', { name: /Definir examen/ }).click()
   await editor.waitFor({ timeout: 8000 })
   await aparece(editor.getByLabel('Título del examen'))   // el editor carga antes de pintar
-  ok(await editor.getByLabel('Unidad del examen').inputValue() === String(inicio.ud1), 'desde una unidad, el examen nace para esa unidad')
-  ok(await editor.getByLabel('Instrumento del examen').inputValue() !== '', 'y para el instrumento desde el que se abre')
+  ok(await editor.locator('[data-destino-examen]').getAttribute('data-unidad') === String(inicio.ud1), 'desde una unidad, el examen nace para esa unidad')
+  ok(await editor.locator('[data-destino-examen]').getAttribute('data-instrumento') !== '', 'y para el instrumento desde el que se abre')
+  ok(await editor.getByLabel('Unidad del examen').count() === 0, 'los selectores que mueven el examen no están a la vista')
   await editor.getByRole('button', { name: /Cómo importar/ }).click()
   ok(await editor.getByText(/una tabla con una fila por pregunta/).isVisible(), 'la ayuda explica la forma del fichero')
   // «Uno» reparte 0,5 por acierto (escalones), «Dos» trae su rúbrica por
@@ -471,6 +472,8 @@ try {
     await aparece(editor.getByLabel('Título del examen'))
     ok(await aparece(editor.locator('input[value="Examen de la unidad 1"]')), 'la cabecera abre el editor del examen, sin pasar por una casilla')
     ok(inicio.otraUnidad != null, 'hay otra unidad a la que moverlo', inicio.otraUnidadNombre)
+    await editor.locator('[data-mover-examen]').click()
+    ok(await aparece(editor.getByText(/Mover se lleva ESTE examen a otro sitio/)), 'mover se pide con un botón y explica qué hace')
     await editor.getByLabel('Unidad del examen').selectOption(String(inicio.otraUnidad))
     ok(await aparece(editor.getByText(/el examen se mueve ahí/)), 'avisa de que al guardar se mueve')
     const antes = (await bd()).notas
@@ -487,6 +490,7 @@ try {
     ok(d.examenes.length === 1 && d.examenes[0].unidad_id === inicio.otraUnidad, 'el examen pasa a la otra unidad, sin duplicarse', JSON.stringify(d.examenes.map(e => [e.titulo, e.unidad_id])))
     ok(JSON.stringify(d.notas) === JSON.stringify(antes), 'y ninguna nota se mueve ni se pierde')
     // Y vuelve: el resto de la suite lo espera en su unidad.
+    await editor.locator('[data-mover-examen]').click()
     await editor.getByLabel('Unidad del examen').selectOption(String(inicio.ud1))
     await editor.getByRole('button', { name: /Guardar examen/ }).click()
     // El mensaje del primer movimiento sigue en pantalla: se espera al que nombra la unidad de vuelta.
@@ -768,6 +772,80 @@ try {
   ok(await aparece(panel.locator('button.cal-8')), 'el panel vuelve a la nota a mano')
   d = await bd()
   ok(d.examenes.length === 0 && notaDeBruno != null && d.notas[1][cA]?.valor === notaDeBruno, 'sin examen, y la nota sigue ahí', `${notaDeBruno} → ${d.notas[1][cA]?.valor}`)
+
+  console.log('\n9. Un segundo examen en la unidad estrena actividad: no sustituye ni mueve al que hay')
+  {
+    // Lo que le pasó a Luis (dic 2026): quería un examen más en la UD2 y el
+    // editor solo dejaba sustituir el que había, o lo movía al tocar el destino.
+    await cerrarPanel().catch(() => {})
+    const sem = await p.evaluate(async ({ ud }) => {
+      const q = await import('/src/db/queries.ts')
+      const { db } = await import('/src/db/localDb.ts')
+      const familia = (await db.instrumentos.toArray()).filter(x => !x.deleted_at).find(i => i.tipo === 'prueba-escrita' && i.familia_id == null)
+      const criterios = await q.criteriosQueEvalua(familia.id, ud)
+      const hijo = await q.crearInstrumentoHijo(familia.id, { nombre: 'Examen A', tipo: 'prueba-escrita' })
+      for (const c of criterios) await q.asignarCriterioAColumna(hijo, ud, c)
+      const examen = await q.guardarPrueba(hijo, ud, { titulo: 'Examen A', tipo: 'puntos', reparto: 'unica', preguntas: [{ id: 'p1', enunciado: 'Una', max: 10, criterio_id: null }] })
+      return { familia: familia.id, hijo, examen, criterios }
+    }, { ud: inicio.ud1 })
+    await p.goto(BASE + '/escanear', { waitUntil: 'networkidle' })
+    const fila = p.locator('[data-examen="Examen A"]').first()
+    await fila.waitFor({ timeout: 8000 })
+    await fila.locator('[data-examen-editar]').click()
+    await editor.waitFor({ timeout: 8000 })
+    await aparece(editor.getByLabel('Título del examen'))
+    ok(await aparece(editor.locator('[data-otro-examen]')), 'el editor ofrece «Otro examen en esta unidad»')
+    await p.evaluate(() => { window.__vistas = []; window.__confirmacionVista = t => { window.__vistas.push(t) } })
+    const otroMd = `# Problemas de la unidad\n\n| Pregunta | Puntos |\n|---|---|\n| Problema uno | 5 |\n| Problema dos | 5 |\n`
+    await elegirOtraEnSiguienteConfirmacion(p)
+    await editor.locator('input[data-uso="examen"]').setInputFiles({ name: 'problemas.md', mimeType: 'text/markdown', buffer: Buffer.from(otroMd) })
+    ok(await aparece(editor.locator('[data-examen-nuevo-aviso]')), 'al cargar encima se puede elegir «Crear como examen nuevo», y el editor lo dice')
+    const vistas = (await p.evaluate(() => window.__vistas)).join('\n')
+    ok(/Crear como examen nuevo/.test(vistas) && /se queda como está/.test(vistas), 'la pregunta explica la tercera salida', vistas.slice(0, 160))
+    ok(await editor.locator('[data-mover-examen]').count() === 0, 'y un examen nuevo no ofrece moverse')
+    await editor.getByRole('button', { name: /Guardar examen/ }).click()
+    ok(await aparece(editor.getByText(/guardado como actividad nueva/)), 'al guardar dice que estrena actividad')
+    const r = await p.evaluate(async ({ sem, ud }) => {
+      const { db } = await import('/src/db/localDb.ts')
+      const vivos = l => l.filter(x => !x.deleted_at)
+      const ins = vivos(await db.instrumentos.toArray())
+      const nueva = ins.find(i => i.nombre === 'Problemas de la unidad')
+      const rub = vivos(await db.rubricas.toArray()).filter(x => x.tipo === 'prueba')
+      const cis = vivos(await db.criterio_instrumentos.toArray())
+      const de = id => cis.filter(c => c.instrumento_id === id && c.unidad_id === ud).map(c => c.criterio_id).sort()
+      return {
+        nueva: nueva ? { familia: nueva.familia_id, criterios: de(nueva.id) } : null,
+        delViejo: rub.filter(x => x.instrumento_id === sem.hijo).map(x => [x.id, x.titulo, x.unidad_id]),
+        delNuevo: nueva ? rub.filter(x => x.instrumento_id === nueva.id).map(x => [x.titulo, x.unidad_id]) : [],
+      }
+    }, { sem, ud: inicio.ud1 })
+    ok(r.nueva?.familia === sem.familia, 'la actividad nueva cuelga del mismo instrumento', JSON.stringify(r.nueva))
+    ok(JSON.stringify(r.nueva?.criterios) === JSON.stringify([...sem.criterios].sort()), 'con los mismos criterios en la unidad')
+    ok(JSON.stringify(r.delNuevo) === JSON.stringify([['Problemas de la unidad', inicio.ud1]]), 'y su examen, en esa unidad', JSON.stringify(r.delNuevo))
+    ok(JSON.stringify(r.delViejo) === JSON.stringify([[sem.examen, 'Examen A', inicio.ud1]]), 'el examen que había sigue en su actividad, sin tocar', JSON.stringify(r.delViejo))
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await editor.waitFor({ state: 'detached', timeout: 5000 })
+
+    // El examen general de una actividad no se abre como propio de la unidad.
+    await p.evaluate(async ({ sem }) => {
+      const q = await import('/src/db/queries.ts')
+      await q.eliminarPrueba(sem.examen)
+      await q.guardarPrueba(sem.hijo, null, { titulo: 'General de A', tipo: 'puntos', reparto: 'unica', preguntas: [{ id: 'p1', enunciado: 'Una', max: 10, criterio_id: null }] })
+    }, { sem })
+    await p.goto(BASE + `/evaluacion`, { waitUntil: 'networkidle' })
+    await elegirUnidad(p, inicio.pestana)
+    await p.waitForTimeout(1000)
+    await p.locator('[data-vista="instrumentos"]').click().catch(() => {})
+    const toggle = p.locator('[data-cabeceras-toggle]')
+    if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+    await p.locator('th', { hasText: 'Examen A' }).locator('[data-editar-examen]').first().click()
+    await editor.waitFor({ timeout: 8000 })
+    ok(await aparece(editor.locator('[data-examen-general]')), 'desde una unidad, el general se avisa en vez de abrirse como propio')
+    ok(await editor.getByLabel('Título del examen').inputValue() !== 'General de A', 'el editor no lo trae cargado')
+    await editor.locator('[data-abrir-general]').click()
+    ok(await aparece(editor.locator('[data-editando-general]')) && await editor.getByLabel('Título del examen').inputValue() === 'General de A', 'y se abre si se pide, diciendo que vale para todas las unidades')
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+  }
 
   ok(erroresConsola.length === 0, 'sin errores de página', erroresConsola.join(' | '))
 } catch (e) {
