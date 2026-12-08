@@ -131,7 +131,7 @@ try {
   ok(await aparece(editor), 'se abre el editor desde la lista')
   await aparece(editor.getByLabel('Título del examen'))
   ok(await editor.getByLabel('Título del examen').inputValue() === 'Exame UD1 · O mundo que nos rodea', 'con el examen de la fila')
-  ok(await editor.getByLabel('Unidad del examen').locator('option:checked').textContent() === 'O mundo que nos rodea', 'y su unidad, no el general del instrumento')
+  ok(/O mundo que nos rodea/.test(await editor.locator('[data-destino-texto]').textContent()), 'y su unidad, no el general del instrumento')
   ok(await editor.getByLabel('Clave de la pregunta 1').inputValue() === '1-d · 2-e · 3-a · 4-c · 5-b', 'con la planilla guardada')
   ok(await p.locator('[data-examenes-aviso]').count() === 0, 'sin aviso de error')
   await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()

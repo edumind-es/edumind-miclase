@@ -15,6 +15,7 @@ import {
   contarCorregidosDeExamen, recalcularNotasDeExamen, getBancoPruebas, guardarPruebaEnBanco,
   getUnidades, getInstrumentos, criteriosQueEvalua,
   type PruebaGuardada, type PruebaDeBanco,
+  familiaParaOtroExamen, crearActividadDeExamen,
 } from '@/db/queries'
 import type { Instrumento, Unidad } from '@/db/localDb'
 import {
@@ -34,7 +35,7 @@ import { descargarFichero } from '@/utils/compartir'
 import BancoPruebas from './BancoPruebas'
 import { AvisoContextoIA, AvisoBorradorIA, AvisoLimitesIALocal } from './AvisoIA'
 
-import { confirmar } from '@/utils/confirmar'
+import { confirmar, elegir } from '@/utils/confirmar'
 interface Props {
   instrumentoId: number
   instrumentoNombre: string
@@ -96,6 +97,19 @@ export default function PruebaEditor({
   const [guardadoDef, setGuardadoDef] = useState<PruebaDef | null>(null)
   /** La unidad no tiene examen propio y se corrige con el de otra que la vincula. */
   const [deOtraUnidad, setDeOtraUnidad] = useState<PruebaGuardada | null>(null)
+  /**
+   * La unidad no tiene examen propio y le llega el GENERAL de la actividad.
+   * No se abre como si fuera suyo: editarlo o cargar otro encima lo cambiaba
+   * para todas las unidades sin que nada lo dijera. Se dice, y se abre si se pide.
+   */
+  const [general, setGeneral] = useState<PruebaGuardada | null>(null)
+  /** Los selectores de destino, que MUEVEN el examen: cerrados hasta que se piden. */
+  const [moverAbierto, setMoverAbierto] = useState(false)
+  /** Lo que hay en pantalla se guardará como examen NUEVO, en una actividad propia. */
+  const [nuevaActividad, setNuevaActividad] = useState(false)
+  /** Desde esta actividad y unidad se puede crear otra actividad para un segundo examen. */
+  const [puedeOtro, setPuedeOtro] = useState(false)
+  const [recarga, setRecarga] = useState(0)
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [ayuda, setAyuda] = useState(false)
@@ -136,7 +150,22 @@ export default function PruebaEditor({
     return () => window.removeEventListener('keydown', alPulsar)
   }, [onCerrar, sucio])
 
-  // Se abre el examen de la unidad si lo tiene; si no, el general; si no, uno nuevo.
+  /** Pone en pantalla un examen guardado de esta actividad, para editarlo donde vive. */
+  const abrirGuardada = (elegida: PruebaGuardada) => {
+    setDef(elegida.def)
+    setConAspectos(elegida.def.preguntas.some(p => p.aspecto))
+    setConPlanilla(tienePlanilla(elegida.def))
+    setCargadaId(elegida.id)
+    setGuardadoDef(elegida.def)
+    setCargadaEn({ instrumentoId, unidadId: elegida.unidad_id })
+    setDestino({ instrumentoId, unidadId: elegida.unidad_id })
+    setGenN(elegida.def.preguntas.length)
+    setGenTotal(puntosTotales(elegida.def))
+    setSucio(false)
+  }
+
+  // Se abre el examen propio de la unidad si lo tiene; si no, uno nuevo. El de
+  // otra unidad o el general que le lleguen se dicen, no se abren.
   useEffect(() => {
     getPruebasDeInstrumento(instrumentoId).then(todas => {
       setGuardadas(todas)
@@ -145,20 +174,23 @@ export default function PruebaEditor({
       // dice, y lo que se guarde será el examen propio de la unidad.
       const toca = resolverExamen(todas, unidadId)
       setDeOtraUnidad(toca?.via === 'vinculado' ? toca.prueba : null)
-      const elegida = toca && toca.via !== 'vinculado' ? toca.prueba : undefined
+      // El general, abierto desde una unidad, tampoco: se avisa y se abre si se pide.
+      const esGeneralAjeno = toca?.via === 'general' && unidadId != null
+      setGeneral(esGeneralAjeno ? toca!.prueba : null)
+      const elegida = toca && toca.via !== 'vinculado' && !esGeneralAjeno ? toca.prueba : undefined
+      setNuevaActividad(false)
+      setSustituye(false)
+      setMoverAbierto(false)
       if (elegida) {
-        setDef(elegida.def)
-        setConAspectos(elegida.def.preguntas.some(p => p.aspecto))
-        setConPlanilla(tienePlanilla(elegida.def))
-        setCargadaId(elegida.id)
-        setGuardadoDef(elegida.def)
-        setCargadaEn({ instrumentoId, unidadId: elegida.unidad_id })
-        setDestino({ instrumentoId, unidadId: elegida.unidad_id })
-        setGenN(elegida.def.preguntas.length)
-        setGenTotal(puntosTotales(elegida.def))
+        abrirGuardada(elegida)
         setCargando(false)
         return
       }
+      setDef(pruebaVacia(instrumentoNombre))
+      setCargadaId(null)
+      setGuardadoDef(null)
+      setCargadaEn({ instrumentoId, unidadId })
+      setDestino({ instrumentoId, unidadId })
       // Sin examen aquí todavía: si el banco tiene alguno, elegirlo es lo
       // primero que se ofrece, antes que definir uno de cero.
       getBancoPruebas()
@@ -170,13 +202,21 @@ export default function PruebaEditor({
       setCargando(false)
       setMsg({ tipo: 'error', texto: `No se ha podido leer el examen guardado: ${e instanceof Error ? e.message : String(e)}. Lo que guardes ahora lo sustituirá.` })
     })
-  }, [instrumentoId, unidadId])
+  }, [instrumentoId, unidadId, recarga])
 
   // Unidades e instrumentos de prueba escrita del área: adonde se puede mover el examen.
   useEffect(() => {
     getUnidades(asignaturaId).then(setUnidades).catch(() => {})
-    getInstrumentos(asignaturaId).then(l => setInstrumentos(l.filter(i => i.tipo === 'prueba-escrita'))).catch(() => {})
-  }, [asignaturaId])
+    getInstrumentos(asignaturaId).then(setInstrumentos).catch(() => {})
+  }, [asignaturaId, recarga])
+
+  // ¿Se puede crear aquí otra actividad para un segundo examen?
+  useEffect(() => {
+    let vigente = true
+    if (unidadId == null) { setPuedeOtro(false); return }
+    familiaParaOtroExamen(instrumentoId).then(f => { if (vigente) setPuedeOtro(f != null) }).catch(() => {})
+    return () => { vigente = false }
+  }, [instrumentoId, unidadId])
 
   // Con otro destino, los criterios que se pueden asignar a las preguntas son
   // los que ESE instrumento evalúa en ESA unidad, no los de apertura.
@@ -197,6 +237,32 @@ export default function PruebaEditor({
   const unidadDestinoObj = destino.unidadId != null ? unidades.find(u => u.id === destino.unidadId) : undefined
   const nombreUnidad = unidadDestinoObj?.nombre ?? (destino.unidadId === unidadId ? unidadNombre : undefined)
   const seMueve = cargadaId != null && !mismoDestino(destino, cargadaEn)
+  /** Instrumentos entre los que se puede mover: los de prueba escrita. */
+  const instrumentosDeExamen = instrumentos.filter(i => i.tipo === 'prueba-escrita')
+  const moverVisible = !nuevaActividad && (moverAbierto || seMueve || (cargadaId == null && !mismoDestino(destino, abiertoEn)))
+
+  /**
+   * Lo que se cargue o escriba a partir de ahora será un examen NUEVO, con su
+   * propia actividad: el que estaba guardado aquí se queda como está.
+   */
+  const empezarNuevo = () => {
+    setCargadaId(null)
+    setGuardadoDef(null)
+    setSustituye(false)
+    setCargadaEn({ instrumentoId, unidadId })
+    setDestino({ instrumentoId, unidadId })
+    setMoverAbierto(false)
+    setNuevaActividad(true)
+  }
+  /** «＋ Otro examen en esta unidad»: editor en blanco, sin tocar el guardado. */
+  const otroExamen = async () => {
+    if (sucio && !await confirmar({ texto: 'Tienes cambios sin guardar en este examen. Si empiezas otro se pierden.\n\n¿Empezar otro de todos modos?', aceptar: 'Empezar otro', cancelar: 'Seguir editando' })) return
+    empezarNuevo()
+    setDef(pruebaVacia(''))
+    setSucio(false)
+    setMsg(null)
+    getBancoPruebas().then(banco => setBancoAbierto(banco.length > 0)).catch(() => {})
+  }
 
   const editar = (fn: (d: PruebaDef) => PruebaDef) => { setSucio(true); setDef(fn) }
 
@@ -214,16 +280,25 @@ export default function PruebaEditor({
     }
     let corregidos = 0
     try { corregidos = await contarCorregidosDeExamen(cargadaEn.instrumentoId, cargadaEn.unidadId, guardado) } catch { /* sin la cuenta se pregunta igual */ }
-    const ok = await confirmar({
+    const pregunta = {
       titulo: `«${guardado.titulo}» ya está guardado aquí${corregidos ? ` y corregido para ${corregidos} alumno${corregidos !== 1 ? 's' : ''}` : ''}. ¿Sustituirlo por el que vas a cargar?`,
       texto: 'Cargar otro examen encima lo sustituye: sus preguntas dejan de estar en esta actividad.'
         + (corregidos ? ' Las notas ya puestas se conservan, pero lo anotado en cada pregunta era del examen anterior.' : '')
         + (sucio ? ' Los cambios sin guardar se pierden.' : '')
         + '\n\nAl guardar, el examen de ahora queda en tu banco de exámenes.'
         + (corregidos ? ' Si lo que cargas es el mismo examen con cambios, al guardar podrás decirlo y conservará sus correcciones.' : '')
-        + '\n\nSi lo que quieres es un SEGUNDO examen en esta unidad, no lo cargues aquí: crea otra actividad en «Qué evalúo → Por unidad» («+ actividad en esta unidad») y define el examen en ella.',
+        + (puedeOtro
+          ? `\n\nSi es un SEGUNDO examen de esta unidad, elige «Crear como examen nuevo»: tendrá su propia actividad y su columna, con los mismos criterios, y «${guardado.titulo}» se queda como está.`
+          : '\n\nSi lo que quieres es un SEGUNDO examen en esta unidad, no lo cargues aquí: crea otra actividad en «Qué evalúo → Por unidad» («+ actividad en esta unidad») y define el examen en ella.'),
       aceptar: 'Sustituir el examen', cancelar: 'No cargar', peligro: corregidos > 0,
-    })
+    }
+    if (puedeOtro) {
+      const salida = await elegir({ ...pregunta, otra: 'Crear como examen nuevo' })
+      if (salida === 'otra') { empezarNuevo(); return true }
+      if (salida === 'aceptar') setSustituye(true)
+      return salida === 'aceptar'
+    }
+    const ok = await confirmar(pregunta)
     if (ok) setSustituye(true)
     return ok
   }
@@ -424,6 +499,31 @@ export default function PruebaEditor({
 
   const guardar = async () => {
     if (def.preguntas.length === 0) { setMsg({ tipo: 'error', texto: 'Añade al menos una pregunta.' }); return }
+    // Examen NUEVO: estrena actividad (y columna) en esta unidad, con los
+    // criterios de la actividad desde la que se creó. No toca ningún otro.
+    if (nuevaActividad && unidadId != null) {
+      const nombre = def.titulo.trim()
+      if (!nombre) { setMsg({ tipo: 'error', texto: 'Ponle un título al examen: será también el nombre de su actividad.' }); return }
+      setGuardando(true)
+      try {
+        const limpia = normalizarPrueba(def)
+        const nuevoId = await crearActividadDeExamen(instrumentoId, unidadId, nombre)
+        const id = await guardarPrueba(nuevoId, unidadId, limpia)
+        const sitio = { instrumentoId: nuevoId, unidadId }
+        setInstrumentos(await getInstrumentos(asignaturaId))
+        setDef(limpia)
+        setCargadaId(id)
+        setGuardadoDef(limpia)
+        setCargadaEn(sitio)
+        setDestino(sitio)
+        setNuevaActividad(false)
+        setSucio(false)
+        setMsg({ tipo: 'ok', texto: `Examen guardado como actividad nueva${unidadNombre ? ` en «${unidadNombre}»` : ''}, con los mismos criterios que «${instrumentoNombre}» y su propia columna en el Calificador. El examen que había en «${instrumentoNombre}» sigue como estaba. La actividad nueva entra con el peso medio de las demás: se cambia en «Qué evalúo».` })
+      } catch (e) {
+        setMsg({ tipo: 'error', texto: `No se pudo crear el examen nuevo: ${e instanceof Error ? e.message : String(e)}` })
+      } finally { setGuardando(false) }
+      return
+    }
     // Guardar sobre el examen de otro ámbito lo sustituye: se pregunta.
     const enDestino = idInstrumentoDestino === instrumentoId ? guardadas : await getPruebasDeInstrumento(idInstrumentoDestino)
     const yaHay = enDestino.find(p => p.unidad_id === unidadDestino)
@@ -459,6 +559,7 @@ export default function PruebaEditor({
       setCargadaId(id)
       setGuardadoDef(limpia)
       setSustituye(false)
+      setMoverAbierto(false)
       const movido = seMueve
       setCargadaEn({ instrumentoId: idInstrumentoDestino, unidadId: unidadDestino })
       setGuardadas(await getPruebasDeInstrumento(instrumentoId))
@@ -599,34 +700,108 @@ export default function PruebaEditor({
                 puestas se conservan.
               </div>
             )}
-            <div style={{ marginBottom: 14 }} data-destino-examen>
+            {general && cargadaId == null && !nuevaActividad && (
+              <div data-examen-general style={{ marginBottom: 14, padding: '9px 12px', fontSize: 12.5, lineHeight: 1.5, background: 'var(--azul-100)', border: '1px solid var(--azul-500)', color: 'var(--azul-700)' }}>
+                <strong>Esta unidad se corrige ahora con «{general.def.titulo}»</strong>, el examen general
+                de «{instrumentoNombre}»: vale para todas las unidades que no tienen el suyo. Si guardas uno aquí,
+                será el propio de esta unidad y el general seguirá en las demás; las notas ya puestas se conservan.
+                <div style={{ marginTop: 8 }}>
+                  <button type="button" className="btn-secondary" data-abrir-general style={{ fontSize: 13, minHeight: 44 }}
+                    onClick={async () => {
+                      if (sucio && !await confirmar({ texto: 'Tienes cambios sin guardar. Si abres el examen general se pierden.\n\n¿Abrirlo de todos modos?', aceptar: 'Abrir el general', cancelar: 'Seguir editando' })) return
+                      abrirGuardada(general)
+                    }}>
+                    Abrir el examen general
+                  </button>
+                </div>
+              </div>
+            )}
+            {cargadaId != null && cargadaEn.unidadId == null && unidadId != null && !seMueve && (
+              <div data-editando-general style={{ marginBottom: 14, padding: '9px 12px', fontSize: 12.5, lineHeight: 1.5, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)' }}>
+                <strong>Estás editando el examen general de «{nombreInstrumento}».</strong> Lo que cambies vale para
+                todas las unidades que no tienen examen propio, no solo para {unidadNombre ? `«${unidadNombre}»` : 'esta'}.
+              </div>
+            )}
+            {nuevaActividad && (
+              <div data-examen-nuevo-aviso style={{ marginBottom: 14, padding: '9px 12px', fontSize: 12.5, lineHeight: 1.5, background: 'var(--bien-fondo)', border: '1px solid var(--bien-tinta)', color: 'var(--bien-tinta)' }}>
+                <strong>Examen nuevo.</strong> Al guardar se crea una actividad con el título del examen
+                {unidadNombre ? <> en «{unidadNombre}»</> : null}, con los mismos criterios que «{instrumentoNombre}» y
+                su propia columna. El examen que ya había en «{instrumentoNombre}» no se toca.
+                <div style={{ marginTop: 8 }}>
+                  <button type="button" className="btn-secondary" data-examen-nuevo-cancelar style={{ fontSize: 13, minHeight: 44 }}
+                    onClick={async () => {
+                      if (sucio && !await confirmar({ texto: 'Lo que has cargado o escrito para el examen nuevo se pierde.\n\n¿Volver al examen que había?', aceptar: 'Volver al que había', cancelar: 'Seguir con el nuevo' })) return
+                      setMsg(null)
+                      setCargando(true)
+                      setRecarga(n => n + 1)
+                    }}>
+                    Volver al examen que había
+                  </button>
+                </div>
+              </div>
+            )}
+            <div style={{ marginBottom: 14 }} data-destino-examen data-instrumento={destino.instrumentoId} data-unidad={destino.unidadId ?? ''}>
               <span style={etiqueta}>Este examen es de</span>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: '1 1 200px', fontSize: 11.5, color: 'var(--gris-600)' }}>
-                  Instrumento
-                  <select aria-label="Instrumento del examen" value={destino.instrumentoId}
-                    onChange={e => { setDestino(d => ({ ...d, instrumentoId: Number(e.target.value) })); setSucio(true) }}
-                    style={{ fontSize: 13 }}>
-                    {!instrumentos.some(i => i.id === destino.instrumentoId) && <option value={destino.instrumentoId}>{nombreInstrumento}</option>}
-                    {instrumentos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
-                  </select>
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: '1 1 200px', fontSize: 11.5, color: 'var(--gris-600)' }}>
-                  Unidad
-                  <select aria-label="Unidad del examen" value={destino.unidadId ?? ''}
-                    onChange={e => { setDestino(d => ({ ...d, unidadId: e.target.value === '' ? null : Number(e.target.value) })); setSucio(true) }}
-                    style={{ fontSize: 13 }}>
-                    <option value="">Todas las unidades que usan «{nombreInstrumento}»</option>
-                    {unidades.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-                    {destino.unidadId != null && !unidades.some(u => u.id === destino.unidadId) && <option value={destino.unidadId}>{nombreUnidad ?? 'Esta unidad'}</option>}
-                  </select>
-                </label>
-              </div>
-              <div style={{ fontSize: 11.5, color: seMueve ? 'var(--aviso-tinta)' : 'var(--gris-500)', marginTop: 3 }}>
-                {seMueve
-                  ? <>Al guardar, el examen se <strong>mueve</strong> ahí. Las notas ya puestas se quedan en su sitio de origen.</>
-                  : <>Si cada unidad tiene su examen, déjalo en la suya: las demás tendrán el suyo.</>}
-              </div>
+              {!nuevaActividad && (
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', fontSize: 14 }}>
+                  <span data-destino-texto>
+                    <strong>{nombreInstrumento}</strong> · {destino.unidadId == null ? 'todas las unidades (general)' : nombreUnidad ?? 'esta unidad'}
+                  </span>
+                  {!moverVisible && (
+                    <button type="button" className="btn-secondary" data-mover-examen style={{ fontSize: 13, minHeight: 44 }}
+                      onClick={() => setMoverAbierto(true)}>
+                      {cargadaId != null ? 'Mover este examen…' : 'Guardarlo en otro sitio…'}
+                    </button>
+                  )}
+                  {cargadaId != null && puedeOtro && !seMueve && (
+                    <button type="button" className="btn-secondary" data-otro-examen style={{ fontSize: 13, minHeight: 44 }}
+                      onClick={() => { void otroExamen() }}>
+                      ＋ Otro examen en esta unidad
+                    </button>
+                  )}
+                </div>
+              )}
+              {moverVisible && (
+                <div data-mover-panel style={{ marginTop: 8, padding: 10, border: '1px solid var(--aviso-borde)', background: 'var(--aviso-fondo)' }}>
+                  <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--aviso-tinta)', marginBottom: 8 }}>
+                    {cargadaId != null
+                      ? <><strong>Mover se lleva ESTE examen a otro sitio</strong>: deja de estar donde está ahora. No hace una copia ni crea un examen nuevo. Las notas ya puestas se quedan en su sitio de origen.</>
+                      : <>El examen se guardará en la actividad y la unidad que elijas aquí.</>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: '1 1 200px', fontSize: 11.5, color: 'var(--gris-600)' }}>
+                      Instrumento
+                      <select aria-label="Instrumento del examen" value={destino.instrumentoId}
+                        onChange={e => { setDestino(d => ({ ...d, instrumentoId: Number(e.target.value) })); setSucio(true) }}
+                        style={{ fontSize: 13 }}>
+                        {!instrumentosDeExamen.some(i => i.id === destino.instrumentoId) && <option value={destino.instrumentoId}>{nombreInstrumento}</option>}
+                        {instrumentosDeExamen.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                      </select>
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: '1 1 200px', fontSize: 11.5, color: 'var(--gris-600)' }}>
+                      Unidad
+                      <select aria-label="Unidad del examen" value={destino.unidadId ?? ''}
+                        onChange={e => { setDestino(d => ({ ...d, unidadId: e.target.value === '' ? null : Number(e.target.value) })); setSucio(true) }}
+                        style={{ fontSize: 13 }}>
+                        <option value="">Todas las unidades que usan «{nombreInstrumento}»</option>
+                        {unidades.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+                        {destino.unidadId != null && !unidades.some(u => u.id === destino.unidadId) && <option value={destino.unidadId}>{nombreUnidad ?? 'Esta unidad'}</option>}
+                      </select>
+                    </label>
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+                    {seMueve && (
+                      <span style={{ fontSize: 12.5, color: 'var(--aviso-tinta)' }}>
+                        Al guardar, el examen se <strong>mueve</strong> ahí.
+                      </span>
+                    )}
+                    <button type="button" className="btn-secondary" data-mover-cancelar style={{ fontSize: 13, minHeight: 44 }}
+                      onClick={() => { setDestino(cargadaId != null ? cargadaEn : abiertoEn); setMoverAbierto(false) }}>
+                      {seMueve ? 'No moverlo' : 'Cerrar'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* El mismo examen puede contar en otras unidades: al corregirlo,
                   la nota va también a ellas, con los criterios que el

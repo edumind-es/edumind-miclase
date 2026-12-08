@@ -781,6 +781,30 @@ edumind_miclase/
   calculadas al desplegar sin que el docente lo viera, y Luis no lo ha
   pedido. Las que deriva el diario no se quitan desde ahí —
   `materializarDiario` las volvería a escribir— y el mensaje lo dice.
+- **Un examen nuevo estrena actividad; mover se pide; el general no se abre
+  como propio** (dic 2026, fase 1 de «un examen = una actividad»; matiza lo
+  que otras notas dicen de `[data-destino-examen]` y de `puedeCargarEncima`).
+  Luis quería un examen más en la UD2 y el editor solo dejaba sustituir el que
+  había, o lo movía al tocar «Este examen es de». En `PruebaEditor`: (1) los
+  selectores «Instrumento del examen» y «Unidad del examen» van tras
+  `[data-mover-examen]` (`[data-mover-panel]`, `[data-mover-cancelar]`); a la
+  vista queda solo el texto (`[data-destino-texto]`; el destino se lee de
+  `data-instrumento` y `data-unidad` en `[data-destino-examen]`). (2) Desde
+  una unidad, el examen GENERAL de la actividad no se abre: se avisa
+  (`[data-examen-general]`, como el vinculado) con `[data-abrir-general]`, y
+  abierto lleva `[data-editando-general]`. (3) Cargar encima de un examen
+  guardado pregunta con `elegir` (`utils/confirmar.tsx`: tres salidas,
+  `[data-confirmar-otra]` es la recomendada; las pruebas la pulsan con
+  `elegirOtraEnSiguienteConfirmacion`): «Crear como examen nuevo» pone
+  `nuevaActividad` (`[data-examen-nuevo-aviso]`, `[data-examen-nuevo-cancelar]`)
+  y al guardar `crearActividadDeExamen` (`queries.ts`) crea una actividad
+  hermana con el título del examen, el tipo y los criterios de la de origen en
+  esa unidad; el examen que había no se toca. `[data-otro-examen]` hace lo
+  mismo empezando en blanco. Solo se ofrece dentro de una unidad y si el
+  instrumento es una actividad o ya tiene actividades (`familiaParaOtroExamen`):
+  la primera actividad de un instrumento sigue preguntándose en «Qué evalúo».
+  Pendiente (fases 2 y 3): una sola entrada «+ Examen», exámenes del banco al
+  elegir modelo, y retirar el general para los nuevos.
 - **Un examen puede contar en varias unidades, y la lista vive en el examen.**
   `PruebaDef.unidades_vinculadas` (dentro de `prueba_json`, sin índice ni
   esquema; `unidadesDelExamen` en `db/prueba.ts`, puro) dice en qué otras
