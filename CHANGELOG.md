@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.11.0] — 2026-12-08
+
 ### Cambiado
 - **Un segundo examen en una unidad ya no sustituye al que hay.** Al cargar
   un examen (fichero, texto o banco) encima de uno guardado, la pregunta
