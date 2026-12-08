@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.12.0] — 2026-12-08
+
 ### Añadido
 - **«+ examen en esta unidad»**, en «Qué evalúo → Por unidad»: pide el nombre
   y los criterios, crea la actividad y abre directamente el editor de su examen.
