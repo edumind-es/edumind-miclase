@@ -29,6 +29,7 @@ import { esDeObservacion } from './ElegirHerramienta'
 import { TIPOS_INSTRUMENTO, abreviatura } from '@/ia/instrumentosConfig'
 import { confirmar } from '@/utils/confirmar'
 import ConvertirFamilia from './ConvertirFamilia'
+import PruebaEditor from './PruebaEditor'
 import { REGLAS_RECUPERACION, esRecuperacion, type ReglaRecuperacion } from '@/db/recuperacion'
 import type { DatosDirectosDeFamilia } from '@/db/queries'
 import Boton from './comunes/Boton'
@@ -50,7 +51,11 @@ type Quitable = { id: number; nombre: string; dentroDe: string | null }
 
 const cuantos = (n: number, uno: string, varios = uno + 's') => `${n} ${n === 1 ? uno : varios}`
 
-type Anadir = { familia: number; cual: string; nombre: string; tipo: string; criterios: string[]; recuperacion: ReglaRecuperacion | null }
+type Anadir = {
+  familia: number; cual: string; nombre: string; tipo: string; criterios: string[]; recuperacion: ReglaRecuperacion | null
+  /** «+ examen»: la actividad nace para un examen y, creada, se abre su editor. */
+  examen?: boolean
+}
 
 const boton = { minHeight: 44, fontSize: 14 } as const
 const chip = { display: 'inline-block', fontWeight: 700, fontSize: 12.5, color: 'var(--azul-700)', background: 'var(--gris-100)', border: '1px solid var(--gris-300)', padding: '2px 8px', margin: '0 5px 4px 0', borderRadius: 10 } as const
@@ -72,6 +77,8 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
   const [conversion, setConversion] = useState<{ familia: Instrumento; datos: DatosDirectosDeFamilia } | null>(null)
   const [anadir, setAnadir] = useState<Anadir | null>(null)
   const [editando, setEditando] = useState<number | null>(null)
+  /** La actividad recién creada con «+ examen», con el editor de su examen abierto. */
+  const [examenDe, setExamenDe] = useState<{ id: number; nombre: string; criterios: string[] } | null>(null)
   /** La actividad o el instrumento cuyo «Quitar» está desplegado, con lo que guarda. */
   const [quitando, setQuitando] = useState<{ id: number; uso: UsoDeInstrumento } | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -218,14 +225,14 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
     )
   }
 
-  const abrirAnadir = (f: Instrumento, delInstrumento: string[], recuperacion: ReglaRecuperacion | null = null) => {
+  const abrirAnadir = (f: Instrumento, delInstrumento: string[], recuperacion: ReglaRecuperacion | null = null, examen = false) => {
     setAviso(null); setError(null)
     // Lo normal es que la actividad evalúe lo que su instrumento evalúa en la unidad.
     // Una recuperación que ya existe en otra unidad se trae: es la misma actividad.
     const yaHay = recuperacion ? (actividades[f.id!] ?? []).find(h => esRecuperacion(h)) : undefined
     setAnadir({
-      familia: f.id!, cual: yaHay ? String(yaHay.id) : 'nueva', nombre: recuperacion ? 'Recuperación' : '', tipo: f.tipo,
-      criterios: delInstrumento.length ? delInstrumento : [], recuperacion,
+      familia: f.id!, cual: yaHay ? String(yaHay.id) : 'nueva', nombre: recuperacion ? 'Recuperación' : '', tipo: examen ? 'prueba-escrita' : f.tipo,
+      criterios: delInstrumento.length ? delInstrumento : [], recuperacion, examen,
     })
   }
 
@@ -256,15 +263,33 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
     const existente = a.cual === 'nueva' ? null : (actividades[a.familia] ?? []).find(h => String(h.id) === a.cual)
     const nombre = existente?.nombre ?? a.nombre.trim()
     if (!nombre || a.criterios.length === 0) return
+    let creada: number | null = null
     await hacer(async () => {
       const id = existente?.id ?? await crearInstrumentoHijo(a.familia, { nombre, tipo: a.tipo, recuperacion: a.recuperacion })
       for (const c of a.criterios) await asignarCriterioAColumna(id, unidad.id!, c)
+      creada = id
       setAnadir(null)
     }, `«${nombre}» se usa ahora en «${unidad.nombre}» con ${a.criterios.length} criterio${a.criterios.length !== 1 ? 's' : ''}.`)
+    // Con «+ examen», lo siguiente es el examen: se abre su editor sin más pasos.
+    if (a.examen && creada != null) setExamenDe({ id: creada, nombre, criterios: a.criterios })
   }
 
   return (
     <div data-que-por-unidad>
+      {examenDe && unidad && (
+        <PruebaEditor
+          instrumentoId={examenDe.id}
+          instrumentoNombre={examenDe.nombre}
+          asignaturaId={asignaturaId}
+          unidadId={unidad.id!}
+          unidadNombre={unidad.nombre}
+          criterios={criterios.filter(c => examenDe.criterios.includes(c.id))}
+          asignaturaNombre={area?.asignatura}
+          nivel={area ? `${area.curso}º ${area.etapa}` : undefined}
+          capa={capa}
+          onCerrar={() => { setExamenDe(null); releer() }}
+        />
+      )}
       {conversion && anadir && (
         <ConvertirFamilia familia={conversion.familia} datos={conversion.datos} accion={`«${anadir.nombre.trim()}»`} capa={capa}
           onCancelar={() => setConversion(null)}
@@ -370,7 +395,7 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
               {form ? (
                 <div data-unidad-anadir-form style={{ marginTop: 10, background: 'var(--gris-100)', borderRadius: 8, padding: 10 }}>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {deOtras.length > 0 && (
+                    {deOtras.length > 0 && !form.examen && (
                       <select data-unidad-anadir-cual value={form.cual} aria-label="Qué actividad" style={{ ...boton, padding: '6px 8px' }}
                         onChange={e => setAnadir({ ...form, cual: e.target.value })}>
                         <option value="nueva">Una actividad nueva</option>
@@ -378,12 +403,12 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
                       </select>
                     )}
                     {form.cual === 'nueva' && <>
-                      <input data-unidad-anadir-nombre value={form.nombre} placeholder="Nombre de la actividad *" aria-label="Nombre de la actividad"
+                      <input data-unidad-anadir-nombre value={form.nombre} placeholder={form.examen ? 'Nombre del examen *' : 'Nombre de la actividad *'} aria-label="Nombre de la actividad"
                         onChange={e => setAnadir({ ...form, nombre: e.target.value })} style={{ ...boton, flex: '1 1 180px', padding: '6px 10px' }} />
-                      <select data-unidad-anadir-tipo value={form.tipo} aria-label="Tipo" style={{ ...boton, padding: '6px 8px' }}
+                      {!form.examen && <select data-unidad-anadir-tipo value={form.tipo} aria-label="Tipo" style={{ ...boton, padding: '6px 8px' }}
                         onChange={e => setAnadir({ ...form, tipo: e.target.value })}>
                         {TIPOS_INSTRUMENTO.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                      </select>
+                      </select>}
                     </>}
                   </div>
                   {form.recuperacion && (
@@ -418,7 +443,7 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
                   })}
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button type="button" className="btn-primary" data-unidad-anadir-aceptar style={boton} onClick={() => { void aceptarAnadir() }}
-                      disabled={form.criterios.length === 0 || (form.cual === 'nueva' && !form.nombre.trim())}>Añadir a la unidad</button>
+                      disabled={form.criterios.length === 0 || (form.cual === 'nueva' && !form.nombre.trim())}>{form.examen ? 'Crear y definir el examen' : 'Añadir a la unidad'}</button>
                     <button type="button" className="btn-secondary" style={boton} onClick={() => setAnadir(null)}>Cancelar</button>
                   </div>
                 </div>
@@ -426,6 +451,9 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                   <button type="button" className="btn-secondary" data-unidad-anadir style={boton} onClick={() => abrirAnadir(f, delInstrumento)}>
                     + actividad en esta unidad
+                  </button>
+                  <button type="button" className="btn-secondary" data-unidad-examen style={boton} onClick={() => abrirAnadir(f, delInstrumento, null, true)}>
+                    + examen en esta unidad
                   </button>
                   {cols.length > 0 && !cols.some(c => c.ins.recuperacion) && (
                     <button type="button" className="btn-secondary" data-unidad-recuperacion style={boton}

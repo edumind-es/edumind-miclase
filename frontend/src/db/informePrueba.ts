@@ -13,7 +13,7 @@
  * porcentajes—, no una IA: cada frase se puede comprobar en la tabla.
  */
 import { COMPETENCIAS_CLAVE } from './competenciasClave'
-import { notaDePrueba, puntosDePregunta, ACIERTO, FALLO, EN_BLANCO, type PruebaDef } from './prueba'
+import { notaDePrueba, puntosDePregunta, ACIERTO, FALLO, EN_BLANCO, NO_CUENTA, type PruebaDef } from './prueba'
 
 export type RespuestasAlumno = {
   alumno_id: number
@@ -84,14 +84,16 @@ const pct = (parte: number, total: number) => total > 0 ? r1((parte / total) * 1
 
 /** Los alumnos que tienen algo anotado del examen: los demás no están corregidos. */
 function corregidos(def: PruebaDef, alumnos: RespuestasAlumno[]): RespuestasAlumno[] {
-  return alumnos.filter(a => def.preguntas.some(p => typeof a.respuestas?.[p.id] === 'number'))
+  return alumnos.filter(a => def.preguntas.some(p => typeof a.respuestas?.[p.id] === 'number' && a.respuestas[p.id] !== NO_CUENTA))
 }
 
 function estadisticaDePregunta(def: PruebaDef, i: number, alumnos: RespuestasAlumno[]): EstadisticaPregunta {
   const p = def.preguntas[i]
-  let aciertos = 0, fallos = 0, enBlanco = 0, sinAnotar = 0, puntos = 0
+  let aciertos = 0, fallos = 0, enBlanco = 0, sinAnotar = 0, puntos = 0, exentos = 0
   for (const a of alumnos) {
     const r = a.respuestas?.[p.id]
+    // A quien no le cuenta la pregunta no entra en su estadística.
+    if (r === NO_CUENTA) { exentos++; continue }
     if (typeof r !== 'number' || !Number.isFinite(r)) { sinAnotar++; continue }
     if (def.tipo === 'test') {
       if (r === ACIERTO || r > 0) aciertos++
@@ -100,7 +102,7 @@ function estadisticaDePregunta(def: PruebaDef, i: number, alumnos: RespuestasAlu
     }
     puntos += Math.max(0, puntosDePregunta(def, p, r))
   }
-  const n = alumnos.length
+  const n = alumnos.length - exentos
   const media = n > 0 ? Math.round((puntos / n) * 100) / 100 : 0
   const pctAcierto = def.tipo === 'test' ? pct(aciertos, n) : (n > 0 && p.max > 0 ? r1((puntos / (n * p.max)) * 100) : 0)
   return {

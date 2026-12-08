@@ -17,7 +17,9 @@
 import { REGLAS_RECUPERACION } from '@/db/recuperacion'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { actualizarInstrumento, renombrarInstrumento, type CeldaInstrumento, type DatosDeArea } from '@/db/queries'
+import { actualizarInstrumento, renombrarInstrumento, asignaturaDeInstrumento, type CeldaInstrumento, type DatosDeArea } from '@/db/queries'
+import PruebaEditor from './PruebaEditor'
+import type { PruebaDef } from '@/db/prueba'
 import RubricaEditor from './RubricaEditor'
 import { BotonesHerramienta, esDeObservacion } from './ElegirHerramienta'
 import type { HerramientaSimple } from '@/ia/rubricaPlantillas'
@@ -54,20 +56,33 @@ export default function FichaActividad({ instrumento, criterios, unidadNombre, u
   const [agregacion, setAgregacion] = useState<Agregacion>(instrumento.agregacion ?? 'media')
   const [editor, setEditor] = useState<{ inicio?: HerramientaSimple; modelo?: { rubrica: RubricaParsed; nombre: string; generadaIA?: boolean } } | null>(null)
   const [modelos, setModelos] = useState(false)
+  /**
+   * El editor de examen abierto desde la propia ficha: cuando quien abre no
+   * sabe dónde definirlo («Qué evalúo» no sabía, y mandaba a «Exámenes y
+   * pruebas») o cuando se elige un examen del banco como modelo.
+   */
+  const [examen, setExamen] = useState<{ asignaturaId: number; modelo?: PruebaDef } | null>(null)
+  const definirExamen = async (modelo?: PruebaDef) => {
+    if (onExamen && !modelo) { onExamen(); onCerrar(); return }
+    const asignaturaId = await asignaturaDeInstrumento(instrumento.instrumento_id)
+    if (asignaturaId == null) { setAviso('No se encuentra el área de esta actividad.'); return }
+    setModelos(false)
+    setExamen({ asignaturaId, modelo })
+  }
   const [aviso, setAviso] = useState<string | null>(null)
   const esActividad = instrumento.familia_id != null
 
   // Esc cierra la ficha y nada más: sin esto la tecla llegaba a la pantalla
   // de debajo (la pasada de clase o «Qué evalúo») y se cerraban las dos.
   useEffect(() => {
-    if (editor) return
+    if (editor || examen) return
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('[data-confirmar]')) return
       e.stopPropagation(); onCerrar()
     }
     window.addEventListener('keydown', alTeclear, true)
     return () => window.removeEventListener('keydown', alTeclear, true)
-  }, [editor, onCerrar])
+  }, [editor, examen, onCerrar])
 
   const guardar = async (campos: Parameters<typeof actualizarInstrumento>[1], dicho: string) => {
     try { await actualizarInstrumento(instrumento.instrumento_id, campos); setAviso(dicho); onCambio() }
@@ -88,6 +103,23 @@ export default function FichaActividad({ instrumento, criterios, unidadNombre, u
       : 'Nombre guardado.')
   }
 
+  if (examen) {
+    return (
+      <PruebaEditor
+        instrumentoId={instrumento.instrumento_id}
+        instrumentoNombre={nombre.trim() || instrumento.nombre}
+        asignaturaId={examen.asignaturaId}
+        unidadId={unidadId ?? null}
+        unidadNombre={unidadNombre}
+        criterios={criterios}
+        asignaturaNombre={area.asignatura}
+        nivel={`${area.curso}º ${area.etapa}`}
+        modelo={examen.modelo}
+        capa={capa ?? 'var(--z-modal)'}
+        onCerrar={() => { setExamen(null); (onHerramienta ?? onCambio)(); onCerrar() }}
+      />
+    )
+  }
   if (editor) {
     return (
       <RubricaEditor
@@ -170,7 +202,7 @@ export default function FichaActividad({ instrumento, criterios, unidadNombre, u
           {herramienta === 'examen' && (
             <div style={{ fontSize: 13.5 }}>
               Con un <strong>examen</strong>{instrumento.prueba_de_unidad ? ` (el de «${instrumento.prueba_de_unidad}»)` : ''}: se corrige pregunta a pregunta.{' '}
-              {onExamen && <button type="button" className="btn-secondary" data-ficha-examen onClick={() => { onExamen(); onCerrar() }} style={{ minHeight: 44, fontSize: 14, marginTop: 6 }}>Editar el examen</button>}
+              <button type="button" className="btn-secondary" data-ficha-examen onClick={() => { void definirExamen() }} style={{ minHeight: 44, fontSize: 14, marginTop: 6 }}>Editar el examen</button>
             </div>
           )}
           {herramienta === 'rubrica' && (
@@ -187,7 +219,7 @@ export default function FichaActividad({ instrumento, criterios, unidadNombre, u
                   ? <>Con el <strong>diario de observación</strong>: cuatro niveles por registro. Si prefieres otra herramienta, elígela:</>
                   : <>Todavía <strong>sin herramienta</strong>: nota directa. Elige una y se usará cada vez que califiques con ella:</>}
               </div>
-              <BotonesHerramienta tipo={tipo} onRubrica={inicio => setEditor({ inicio })} onExamen={onExamen ? () => { onExamen(); onCerrar() } : undefined} />
+              <BotonesHerramienta tipo={tipo} onRubrica={inicio => setEditor({ inicio })} onExamen={() => { void definirExamen() }} />
             </div>
           )}
         </div>
@@ -197,7 +229,8 @@ export default function FichaActividad({ instrumento, criterios, unidadNombre, u
             <button type="button" className="btn-secondary" data-ficha-modelos aria-expanded={modelos} onClick={() => setModelos(v => !v)} style={{ minHeight: 44, fontSize: 14 }}>
               {modelos ? 'Ocultar los modelos' : 'Elegir de mis modelos'}
             </button>
-            {modelos && <ElegirModelo onElegir={modelo => { setModelos(false); setEditor({ modelo }) }} />}
+            {modelos && <ElegirModelo onElegir={modelo => { setModelos(false); setEditor({ modelo }) }}
+              onExamen={tipo === 'prueba-escrita' ? def => { void definirExamen(def) } : undefined} />}
           </div>
         )}
 

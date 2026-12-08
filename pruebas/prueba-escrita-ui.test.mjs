@@ -218,6 +218,23 @@ try {
   await p.waitForTimeout(500)
   await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /cero puntos/ }).click()
   ok(await aparece(examen.getByText('4 de 4 anotadas · 6,5 / 10 puntos')), 'el resumen suma 6,5 de 10')
+  // Una pregunta que no cuenta para ESTE alumno sale de su nota y de su máximo.
+  {
+    const noCuenta = examen.locator('[data-pregunta="4"] [data-pregunta-no-cuenta]')
+    await noCuenta.click()
+    ok(await aparece(examen.locator('[data-examen-exentas]')), '«No cuenta» en una pregunta: el corrector dice que a este alumno no le cuenta')
+    ok(await aparece(examen.getByText(/3 de 3 anotadas · 6,5 \/ /)), 'y la nota sale de las otras tres', await examen.locator('[data-resumen-prueba]').textContent())
+    ok(await examen.locator('[data-pregunta="4"] input').count() === 0, 'la pregunta deja de pedir puntos')
+    await p.waitForTimeout(500)
+    const con = (await bd()).notas[0][cA]?.examen
+    ok(con > 6.5, 'la nota del examen sube al no contar una pregunta con cero', String(con))
+    ok(Object.keys((await bd()).notas[1]).length === 0, 'y al otro alumno no le cambia nada')
+    // Vuelve a contar y se deja como estaba: el resto de la suite lo espera así.
+    await examen.locator('[data-exentas-quitar]').click()
+    await p.waitForTimeout(500)
+    await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /cero puntos/ }).click()
+    ok(await aparece(examen.getByText('4 de 4 anotadas · 6,5 / 10 puntos')), 'al volver a contar, el examen es el de antes')
+  }
   await foto('prueba-02-corregir')
   await p.waitForTimeout(400)
   d = await bd()
@@ -823,6 +840,19 @@ try {
     ok(JSON.stringify(r.nueva?.criterios) === JSON.stringify([...sem.criterios].sort()), 'con los mismos criterios en la unidad')
     ok(JSON.stringify(r.delNuevo) === JSON.stringify([['Problemas de la unidad', inicio.ud1]]), 'y su examen, en esa unidad', JSON.stringify(r.delNuevo))
     ok(JSON.stringify(r.delViejo) === JSON.stringify([[sem.examen, 'Examen A', inicio.ud1]]), 'el examen que había sigue en su actividad, sin tocar', JSON.stringify(r.delViejo))
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await editor.waitFor({ state: 'detached', timeout: 5000 })
+
+    // «Nuevo examen» sobre una actividad que ya tiene el suyo: empieza en blanco, para otra actividad.
+    await p.locator('[data-examen-nuevo]').click()
+    const dialogoNuevo = p.locator('[data-examen-nuevo-dialogo]')
+    await dialogoNuevo.waitFor({ timeout: 5000 })
+    await p.waitForTimeout(800)
+    await dialogoNuevo.locator('select').nth(2).selectOption(String(inicio.ud1))
+    await dialogoNuevo.locator('select').nth(3).selectOption({ label: 'Examen A' })
+    await dialogoNuevo.locator('[data-examen-nuevo-abrir]').click()
+    await editor.waitFor({ timeout: 8000 })
+    ok(await aparece(editor.locator('[data-examen-nuevo-aviso]')) && await editor.getByLabel('Título del examen').inputValue() === '', '«Nuevo examen» no abre el que hay para pisarlo: empieza uno nuevo')
     await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
     await editor.waitFor({ state: 'detached', timeout: 5000 })
 

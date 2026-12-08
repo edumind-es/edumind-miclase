@@ -131,8 +131,18 @@ try {
   await p.waitForTimeout(800)
   const selects = dialogoNuevo.locator('select')
   if (await selects.nth(3).inputValue() === '') await selects.nth(3).selectOption({ index: 1 })
-  await dialogoNuevo.locator('[data-examen-nuevo-abrir]').click()
-  await cargarExamen('Exame xeral')
+  // Un examen nuevo ya no nace general en un área con unidades: se colaba en todas.
+  ok(await dialogoNuevo.locator('[data-examen-nuevo-abrir]').isDisabled(), 'sin unidad, «Nuevo examen» no deja seguir')
+  await dialogoNuevo.getByRole('button', { name: 'Cancelar' }).click()
+  // Los generales que ya existen se siguen viendo: se siembra uno.
+  await p.evaluate(async (nombre) => {
+    const q = await import('/src/db/queries.ts')
+    const { db } = await import('/src/db/localDb.ts')
+    const ins = (await db.instrumentos.toArray()).find(i => !i.deleted_at && i.nombre === nombre)
+    await q.guardarPrueba(ins.id, null, { titulo: 'Exame xeral', tipo: 'puntos', reparto: 'unica', preguntas: [{ id: 'p1', enunciado: 'Unha', max: 10, criterio_id: null }] })
+  }, nombreProba)
+  await p.goto(BASE + '/escanear', { waitUntil: 'networkidle' })
+  await p.waitForTimeout(1200)
   const sueltos = area.locator('[data-examenes-sueltos]')
   ok(await aparece(sueltos.locator('[data-examen="Exame xeral"]')), 'va en «Otros exámenes del área»')
   ok(await aparece(bloques.nth(1).locator(`[data-fila-actividad][data-nombre="${nombreProba}"]`).filter({ hasText: 'todas las unidades' })), 'y la unidad que no tiene el suyo dice que usa el general')

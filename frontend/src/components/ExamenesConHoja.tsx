@@ -99,7 +99,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
   const [imprimir, setImprimir] = useState<ContextoExamen | null>(null)
   const [corregir, setCorregir] = useState<ContextoExamen | null>(null)
   const [informe, setInforme] = useState<ContextoExamen | null>(null)
-  const [editar, setEditar] = useState<{ instrumento: Instrumento; asig: Asignatura; grupo: GrupoConCount | { nombre: string; curso: string; etapa: string }; unidad: UnidadConCriterios | null; criterios: { id: string; descripcion: string }[] } | null>(null)
+  const [editar, setEditar] = useState<{ instrumento: Instrumento; asig: Asignatura; grupo: GrupoConCount | { nombre: string; curso: string; etapa: string }; unidad: UnidadConCriterios | null; criterios: { id: string; descripcion: string }[]; nuevo?: boolean } | null>(null)
   const [nuevo, setNuevo] = useState(false)
   // Las pestañas son las áreas de la clase activa (decisión de Luis); la
   // elegida aquí no cambia el área de la barra, solo lo que se mira.
@@ -186,7 +186,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
   }
 
   /** Abrir el editor de un examen de la lista (o de un instrumento recién elegido). */
-  const abrirEditor = async (instrumento: Instrumento, asig: Asignatura, grupo: { id?: number; nombre: string; curso: string; etapa: string; comunidad: string }, unidad: UnidadConCriterios | null) => {
+  const abrirEditor = async (instrumento: Instrumento, asig: Asignatura, grupo: { id?: number; nombre: string; curso: string; etapa: string; comunidad: string }, unidad: UnidadConCriterios | null, esNuevo = false) => {
     setAviso(null)
     // Los criterios de las preguntas salen de la programación; si no se
     // pueden leer, el editor se abre igual (sin ellos) y se dice.
@@ -201,7 +201,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
       setAviso(`No se han podido leer los criterios de «${instrumento.nombre}»: ${mensajeDe(e)}. El editor se abre sin ellos.`)
     }
     setNuevo(false)
-    setEditar({ instrumento, asig, grupo, unidad, criterios: criteriosCol })
+    setEditar({ instrumento, asig, grupo, unidad, criterios: criteriosCol, nuevo: esNuevo })
   }
 
   return (
@@ -351,7 +351,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
 
       {nuevo && (
         <ElegirInstrumentoDePrueba
-          onElegido={(ins, asig, grupo, unidad) => abrirEditor(ins, asig, grupo, unidad)}
+          onElegido={(ins, asig, grupo, unidad) => abrirEditor(ins, asig, grupo, unidad, true)}
           onCancelar={() => setNuevo(false)}
         />
       )}
@@ -366,6 +366,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
           criterios={editar.criterios}
           asignaturaNombre={editar.asig.nombre_display}
           nivel={`${editar.grupo.curso}º ${editar.grupo.etapa}`}
+          nuevo={editar.nuevo}
           onCerrar={() => { setEditar(null); setRecarga(n => n + 1) }}
         />
       )}
@@ -693,16 +694,16 @@ function ElegirInstrumentoDePrueba({ onElegido, onCancelar }: {
       <div className="card" role="dialog" aria-modal="true" aria-label="Nuevo examen" data-examen-nuevo-dialogo style={{ width: 'min(520px, 94vw)', padding: 22 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--azul-900)', margin: '0 0 6px' }}>Nuevo examen</h2>
         <p style={{ fontSize: 12.5, color: 'var(--gris-600)', lineHeight: 1.5, margin: '0 0 14px' }}>
-          El examen cuelga de un instrumento de prueba escrita de la programación: así sus notas entran en la media con el peso que les toca.
+          El examen cuelga de un instrumento de prueba escrita de la programación: así sus notas entran en la media con el peso que les toca. Si la actividad que elijas ya tiene examen en esa unidad, el nuevo estrena su propia actividad y no lo sustituye. Un examen es de una unidad; si recoge lo de otra, se marca después en «También cuenta en».
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {sel('Clase', grupoId, setGrupoId, grupos, 'Elige la clase', 'No hay clases')}
           {sel('Área', asigId, setAsigId, asigs.map(a => ({ id: a.id, nombre: a.nombre_display })), 'Elige el área', grupoId == null ? 'Elige antes la clase' : 'Esta clase no tiene áreas')}
-          {sel('Unidad', unidadId, setUnidadId, unidades, 'Examen general del instrumento (sin unidad)', asigId == null ? 'Elige antes el área' : 'Sin unidades: examen general')}
+          {sel('Unidad', unidadId, setUnidadId, unidades, 'Elige la unidad', asigId == null ? 'Elige antes el área' : 'Sin unidades: examen general')}
           {sel('Instrumento de prueba escrita', insId, setInsId, instrumentos, 'Elige el instrumento', asigId == null ? 'Elige antes el área' : 'Esta área no tiene ningún instrumento de prueba escrita: créalo en ⚙ Instrumentos del Calificador')}
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-          <button className="btn-primary" data-examen-nuevo-abrir disabled={!grupo || !asig || !ins} onClick={() => grupo && asig && ins && onElegido(ins, asig, grupo, unidad)} style={{ fontSize: 13 }}>
+          <button className="btn-primary" data-examen-nuevo-abrir disabled={!grupo || !asig || !ins || (unidades.length > 0 && !unidad)} onClick={() => grupo && asig && ins && onElegido(ins, asig, grupo, unidad)} style={{ fontSize: 13 }}>
             Abrir el editor
           </button>
           <button className="btn-secondary" onClick={onCancelar} style={{ fontSize: 13 }}>Cancelar</button>
