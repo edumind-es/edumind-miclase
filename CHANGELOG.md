@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.13.0] — 2026-12-09
+
 ### Añadido
 - **«Preguntas que no cuentan», para varios alumnos de una vez.** En el
   Calificador, el «Más» de la columna de un examen abre un diálogo donde se
