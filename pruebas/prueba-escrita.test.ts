@@ -11,7 +11,7 @@ import {
   notaDePrueba, normalizarPrueba, puntosTotales, unidadesDelExamen, criteriosSinDestino, preguntasIguales,
   idDePreguntaNueva, ACIERTO, FALLO, EN_BLANCO, respuestaDeMarca, tieneClave, preguntasSinClave, escalonesDePregunta, reasignarCriterio, type PruebaDef,
   pruebaDeUnidad, tieneUnidadesPorPregunta, sinUnidadesAjenas, casarUnidades, unidadDeTexto,
-  resolverExamen, elQueCuenta, esDeEsteExamen, notasDePruebaParaAnotar, NO_CUENTA, sinExentas,
+  resolverExamen, elQueCuenta, esDeEsteExamen, notasDePruebaParaAnotar, NO_CUENTA, sinExentas, conExentas, sinMarcaDeExenta,
 } from '../frontend/src/db/prueba'
 import { informeDePrueba } from '../frontend/src/db/informePrueba'
 import { readFileSync } from 'node:fs'
@@ -510,6 +510,11 @@ console.log('\nPreguntas que no cuentan para un alumno')
   ok('CE1' in sinCE1.porCriterio && sinCE1.porCriterio.CE1 === null && sinCE1.porCriterio.CE2 === 6, 'un criterio sin ninguna pregunta que cuente queda sin nota, no con la de las comunes', JSON.stringify(sinCE1.porCriterio))
   ok(notaDePrueba(d, { p1: NO_CUENTA, p2: NO_CUENTA, p3: NO_CUENTA, p4: NO_CUENTA }, ['CE1']).nota === null, 'si no le cuenta ninguna, no hay nota')
   ok(sinExentas(d, { p2: NO_CUENTA }).preguntas.length === 3 && sinExentas(d, {}) === d, 'sinExentas da el examen tal como le cuenta')
+  // Marcar y desmarcar para varios alumnos: la marca ocupa el sitio de lo anotado.
+  const marcadas = conExentas({ p1: 2, p2: 3 }, ['p2', 'p4'])
+  ok(marcadas.p1 === 2 && marcadas.p2 === NO_CUENTA && marcadas.p4 === NO_CUENTA, 'conExentas marca las preguntas pedidas y deja las demás', JSON.stringify(marcadas))
+  const desmarcadas = sinMarcaDeExenta({ p1: 2, p2: NO_CUENTA, p3: NO_CUENTA }, ['p1', 'p2'])
+  ok(desmarcadas.p1 === 2 && !('p2' in desmarcadas) && desmarcadas.p3 === NO_CUENTA, 'sinMarcaDeExenta solo quita la marca, en las pedidas, y no toca lo anotado', JSON.stringify(desmarcadas))
   // En un test, tampoco penaliza.
   const t = normalizarPrueba({ titulo: 'T', tipo: 'test', reparto: 'unica', penalizacion: 0.5, preguntas: [
     { id: 'p1', enunciado: '', max: 1 }, { id: 'p2', enunciado: '', max: 1 } ] })

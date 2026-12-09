@@ -548,7 +548,14 @@ edumind_miclase/
   `informeDePrueba` no cuenta a ese alumno en esa pregunta (`n` baja) y
   `analizarExamen` no la lista. Luis: alumnado que contestó en el examen de
   la UD1 preguntas que se reevalúan en el de la UD2. Corregir por cámara
-  reescribe las respuestas y quita las marcas. **Un aparato sin actualizar
+  reescribe las respuestas y quita las marcas. Para varios alumnos de una
+  vez: `PreguntasNoCuentan` (`[data-no-cuentan-abrir]` en el «Más» de la
+  columna del examen → `[data-no-cuentan]`, con `[data-no-cuentan-pregunta]`,
+  `[data-no-cuentan-alumno]`, `[data-no-cuentan-aplicar]` y
+  `[data-no-cuentan-quitar]`): solo quien tiene el examen corregido, cambia
+  la marca con `conExentas`/`sinMarcaDeExenta` (puros) y guarda con
+  `guardarExamenDeAlumno`; marcar sustituye lo anotado en esa pregunta y lo
+  avisa. **Un aparato sin actualizar
   lee la marca como un cero** (fallo en un test) y recalcula así si vuelve a
   corregir a ese alumno.
 - **La planilla de corrección va dentro del examen, pregunta a pregunta.**
@@ -818,9 +825,13 @@ edumind_miclase/
   y al guardar `crearActividadDeExamen` (`queries.ts`) crea una actividad
   hermana con el título del examen, el tipo y los criterios de la de origen en
   esa unidad; el examen que había no se toca. `[data-otro-examen]` hace lo
-  mismo empezando en blanco. Solo se ofrece dentro de una unidad y si el
-  instrumento es una actividad o ya tiene actividades (`familiaParaOtroExamen`):
-  la primera actividad de un instrumento sigue preguntándose en «Qué evalúo».
+  mismo empezando en blanco. Solo se ofrece dentro de una unidad
+  (`familiaParaOtroExamen`). **En un instrumento sin actividades también**
+  (9/12/2026; antes mandaba a «Qué evalúo»): `estrenaPrimeraActividad` lo
+  detecta, el editor lo dice antes (`[data-examen-nuevo-primera]` y en la
+  pregunta de cargar encima) y `crearActividadDeExamen` pasa primero lo que el
+  instrumento guarda a su nombre, de todas las unidades, a una actividad con su
+  nombre (`convertirFamiliaEnHijo`; devuelve `{ id, convertida }`).
   **Fases 2 y 3** (dic 2026): «+ examen en esta unidad» en «Qué evalúo → Por
   unidad» (`[data-unidad-examen]`: el formulario de «+ actividad» sin tipo, y
   creada la actividad se abre su `PruebaEditor`); `FichaActividad` abre ella

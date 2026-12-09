@@ -13,6 +13,25 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.13.0] — 2026-12-09
+
+### Añadido
+- **«Preguntas que no cuentan», para varios alumnos de una vez.** En el
+  Calificador, el «Más» de la columna de un examen abre un diálogo donde se
+  eligen las preguntas y los alumnos: para ellos esas preguntas salen de los
+  puntos y del máximo. Antes había que marcarlas alumno a alumno en el
+  corrector. Solo se puede elegir a quien ya tiene el examen corregido; si
+  alguno tenía algo anotado en esas preguntas, se avisa de que la marca lo
+  sustituye. «Que vuelvan a contar» las deja sin anotar.
+
+### Cambiado
+- **Otro examen en un instrumento que aún no tiene actividades.** «Otro
+  examen en esta unidad», «Crear como examen nuevo» y «Nuevo examen» ya
+  funcionan también ahí, sin pasar por «Qué evalúo»: al guardar, lo que el
+  instrumento guardaba a su nombre (notas y exámenes, de todas las unidades)
+  pasa a ser una actividad con su nombre y su columna, y el examen nuevo es
+  la segunda. El editor lo dice antes. Las notas no cambian.
+
 ## [2.12.0] — 2026-12-08
 
 ### Añadido
