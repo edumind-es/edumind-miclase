@@ -40,6 +40,7 @@ import MoverColumna from '@/components/MoverColumna'
 import ImportarMoodle from '@/components/ImportarMoodle'
 import ImprimirTest from '@/components/ImprimirTest'
 import EscanerHojas from '@/components/EscanerHojas'
+import PreguntasNoCuentan from '@/components/PreguntasNoCuentan'
 import PresentacionCalificador from '@/components/PresentacionCalificador'
 import ExplicacionNota from '@/components/ExplicacionNota'
 import ResumenCurso, { type PeticionExplicacion } from '@/components/ResumenCurso'
@@ -219,6 +220,7 @@ export default function EvaluacionPage() {
   const [informeEn, setInformeEn] = useState<ColumnaInstrumento | null>(null)
   const [informeActividadEn, setInformeActividadEn] = useState<ColumnaInstrumento | null>(null)
   const [escanearEn, setEscanearEn] = useState<ColumnaInstrumento | null>(null)
+  const [noCuentanEn, setNoCuentanEn] = useState<ColumnaInstrumento | null>(null)
   const [presentacionCerrada, setPresentacionCerrada] = useState(false)
   /** Competencias (CE1, CE2…) plegadas a una sola columna en la vista por criterio. */
   const [plegadas, setPlegadas] = useState<Set<string>>(() => plegadasGuardadas(null))
@@ -946,6 +948,7 @@ export default function EvaluacionPage() {
                   onEscanear={col => setEscanearEn(col)}
                   onEditarExamen={col => setEditarExamenEn(col)}
                   onInforme={col => setInformeEn(col)}
+                  onNoCuentan={col => setNoCuentanEn(col)}
                   onInformeActividad={unidadId ? col => setInformeActividadEn(col) : undefined}
                   onVaciar={unidadId ? vaciarColumnaActual : undefined}
                   criteriosUnidad={unidadId ? columnas : undefined}
@@ -1352,6 +1355,20 @@ export default function EvaluacionPage() {
           area={{ asignatura: matriz.asig.nombre, curso: matriz.grupo.curso, etapa: matriz.grupo.etapa, comunidad: matriz.asig.comunidad || matriz.grupo.comunidad }}
           onGuardado={() => setRefresco(r => r + 1)}
           onCerrar={() => setEscanearEn(null)}
+        />
+      )}
+
+      {noCuentanEn && matriz && (
+        <PreguntasNoCuentan
+          instrumento={noCuentanEn.ins}
+          criterios={noCuentanEn.criterios}
+          unidadId={unidadId}
+          unidadNombre={unidadActual?.nombre}
+          trimestre={trimestre}
+          alumnos={alumnos}
+          area={{ asignatura: matriz.asig.nombre, curso: matriz.grupo.curso, etapa: matriz.grupo.etapa, comunidad: matriz.asig.comunidad || matriz.grupo.comunidad }}
+          onGuardado={() => setRefresco(r => r + 1)}
+          onCerrar={() => setNoCuentanEn(null)}
         />
       )}
 

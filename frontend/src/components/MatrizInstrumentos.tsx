@@ -186,6 +186,8 @@ interface Props {
   onEditarExamen?: (col: ColumnaInstrumento) => void
   /** «Informe»: qué preguntas y aspectos falla la clase con este examen. */
   onInforme?: (col: ColumnaInstrumento) => void
+  /** Marcar preguntas del examen que no cuentan para varios alumnos de una vez. */
+  onNoCuentan?: (col: ColumnaInstrumento) => void
   /** Informe de un alumno en una actividad con rúbrica o diario (solo dentro de una unidad). */
   onInformeActividad?: (col: ColumnaInstrumento) => void
   /** «Vaciar columna»: quitar las notas de esta unidad y trimestre (quedan como fantasma). Solo dentro de una unidad. */
@@ -203,7 +205,7 @@ interface Props {
   onQuitarCriterio?: (col: ColumnaInstrumento, criterio_id: string) => void
 }
 
-export default function MatrizInstrumentos({ matriz, columnas, alumnos, trimestre, onCelda, onSesion, onCorregir, onPegar, onDefinir, onNota, onRenombrar, onImprimir, onEscanear, onEditarExamen, onInforme, onInformeActividad, onVaciar, onMover, criteriosUnidad, onAsignarCriterio, onQuitarCriterio, onMedidas, onAlumno }: Props) {
+export default function MatrizInstrumentos({ matriz, columnas, alumnos, trimestre, onCelda, onSesion, onCorregir, onPegar, onDefinir, onNota, onRenombrar, onImprimir, onEscanear, onEditarExamen, onInforme, onNoCuentan, onInformeActividad, onVaciar, onMover, criteriosUnidad, onAsignarCriterio, onQuitarCriterio, onMedidas, onAlumno }: Props) {
   const grupos = gruposPorFamilia(columnas)
   const hayFamilias = grupos.some(g => !g.sola)
   const [detalles, setDetalles] = useState(cabecerasGuardadas)
@@ -351,6 +353,13 @@ export default function MatrizInstrumentos({ matriz, columnas, alumnos, trimestr
                       onClick={() => onInforme(col)}
                       title="Qué preguntas, criterios y aspectos falla la clase con este examen; se imprime o se guarda">
                       Informe de la prueba
+                    </button>
+                  )}
+                  {esExamen && col.ins.tiene_prueba && onNoCuentan && (
+                    <button type="button" className={clase} data-no-cuentan-abrir
+                      onClick={() => onNoCuentan(col)}
+                      title="Elegir preguntas del examen que no cuentan para algunos alumnos: su nota sale de las demás">
+                      Preguntas que no cuentan
                     </button>
                   )}
                   {!esExamen && !sinHerramienta && onInformeActividad && (

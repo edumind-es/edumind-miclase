@@ -255,6 +255,40 @@ try {
     `y dice aparte lo que cuenta en ${cA}`, await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))
   await cerrarPanel()
 
+  console.log('\n3b. Preguntas que no cuentan, para varios alumnos de una vez')
+  {
+    await p.locator('[data-vista="instrumentos"]').click()
+    await p.locator('[data-columna-mas]').first().click()
+    await p.locator('[data-hoja-columna] [data-no-cuentan-abrir]').click()
+    const nc = p.locator('[data-no-cuentan]')
+    await nc.waitFor({ timeout: 8000 })
+    ok(await aparece(nc.locator('[data-no-cuentan-pregunta]').nth(3)) && await nc.locator('[data-no-cuentan-pregunta]').count() === 4, 'el diálogo lista las 4 preguntas del examen')
+    const filas = nc.locator('[data-no-cuentan-alumno]')
+    ok(await filas.nth(0).locator('input').isEnabled() && await filas.nth(1).locator('input').isDisabled(), 'solo se puede elegir a quien tiene el examen corregido')
+    ok(await nc.locator('[data-no-cuentan-aplicar]').isDisabled(), 'sin preguntas ni alumnos elegidos no se puede aplicar')
+    await nc.locator('[data-no-cuentan-pregunta]').nth(3).locator('input').check()
+    await filas.nth(0).locator('input').check()
+    await nc.locator('[data-no-cuentan-aplicar]').click()
+    ok(await aparece(nc.locator('[data-no-cuentan-msg="ok"]')), 'al aceptar dice a cuántos alumnos ha marcado', await nc.locator('[data-no-cuentan-msg]').textContent().catch(() => ''))
+    ok(await aparece(filas.nth(0).locator('[data-no-cuentan-exentas]')), 'y la fila del alumno dice que una pregunta no le cuenta')
+    let n = await bd()
+    ok(n.notas[0][cA]?.examen > 6.5 && Object.keys(n.notas[1]).length === 0, 'su nota sale de las otras tres y al otro alumno no le cambia nada', String(n.notas[0][cA]?.examen))
+    await nc.locator('[data-no-cuentan-quitar]').click()
+    await p.waitForTimeout(800)
+    n = await bd()
+    ok(n.notas[0][cA]?.examen === 6.5 && n.notas[0][cA].respuestas === 3, '«Que vuelvan a contar» la deja sin anotar: vale cero, como en cualquier examen', JSON.stringify(n.notas[0][cA]))
+    await nc.getByRole('button', { name: 'Cerrar' }).first().click()
+    await nc.waitFor({ state: 'detached', timeout: 5000 })
+    // Se deja como estaba: el resto de la suite espera las cuatro anotadas.
+    await p.locator('[data-vista="criterios"]').click()
+    await p.locator('th.criterio-th').first().waitFor({ timeout: 6000 })
+    await abrirCelda(0, cA)
+    await examen.locator('[data-pregunta="4"]').getByRole('button', { name: /cero puntos/ }).click()
+    ok(await aparece(examen.getByText('4 de 4 anotadas · 6,5 / 10 puntos')), 'y corregida de nuevo, el examen es el de antes')
+    await p.waitForTimeout(400)
+    await cerrarPanel()
+  }
+
   console.log('\n4. Reabrir desde otro criterio')
   await abrirCelda(0, cB)
   ok(await aparece(examen.getByText('4 de 4 anotadas · 6,5 / 10 puntos')), `desde ${cB} el examen sale corregido`)
@@ -695,7 +729,7 @@ try {
     await p.waitForTimeout(600)
     const pregunta = (await p.evaluate(() => window.__vistas)).join('\n')
     ok(/ya está guardado aquí y corregido para 2 alumnos/.test(pregunta), 'al cargar otro encima, pregunta y dice cuántos hay corregidos', pregunta.slice(0, 140))
-    ok(/SEGUNDO examen/.test(pregunta) && /otra actividad/.test(pregunta), 'y explica cómo tener un segundo examen en la unidad')
+    ok(/SEGUNDO examen/.test(pregunta) && /Crear como examen nuevo/.test(pregunta) && /pasará a ser una actividad/.test(pregunta), 'y explica cómo tener un segundo examen en la unidad, y que el instrumento estrenará actividades')
     ok(await editor.getByText(/«Problemas de la unidad» importado/).count() === 0 && await editor.getByLabel('Título del examen').inputValue() === tituloAnterior,
       'si se dice que no, el examen de pantalla sigue siendo el de antes')
     // Ahora que sí, pero las notas se dejan como están (es OTRO examen).
@@ -789,6 +823,55 @@ try {
   ok(await aparece(panel.locator('button.cal-8')), 'el panel vuelve a la nota a mano')
   d = await bd()
   ok(d.examenes.length === 0 && notaDeBruno != null && d.notas[1][cA]?.valor === notaDeBruno, 'sin examen, y la nota sigue ahí', `${notaDeBruno} → ${d.notas[1][cA]?.valor}`)
+
+  console.log('\n8b. Otro examen en un instrumento sin actividades: lo que tenía pasa a ser una actividad')
+  {
+    await cerrarPanel().catch(() => {})
+    const antes = await p.evaluate(async ({ ud }) => {
+      const q = await import('/src/db/queries.ts')
+      const { db } = await import('/src/db/localDb.ts')
+      const vivos = l => l.filter(x => !x.deleted_at)
+      const familia = vivos(await db.instrumentos.toArray()).find(i => i.tipo === 'prueba-escrita' && i.familia_id == null)
+      await q.guardarPrueba(familia.id, ud, { titulo: 'Examen de siempre', tipo: 'puntos', reparto: 'unica', preguntas: [{ id: 'p1', enunciado: 'Una', max: 10, criterio_id: null }] })
+      const notas = vivos(await db.calificaciones.where('instrumento_id').equals(familia.id).toArray()).filter(c => c.valor != null).length
+      return { familia: familia.id, nombre: familia.nombre, notas, primera: await q.estrenaPrimeraActividad(familia.id) }
+    }, { ud: inicio.ud1 })
+    ok(antes.primera && antes.notas > 0, 'el instrumento no tiene actividades y guarda notas a su nombre', JSON.stringify(antes))
+    await p.goto(BASE + '/escanear', { waitUntil: 'networkidle' })
+    const fila = p.locator('[data-examen="Examen de siempre"]').first()
+    await fila.waitFor({ timeout: 8000 })
+    await fila.locator('[data-examen-editar]').click()
+    await editor.waitFor({ timeout: 8000 })
+    await aparece(editor.getByLabel('Título del examen'))
+    ok(await aparece(editor.locator('[data-otro-examen]')), 'también aquí se ofrece «Otro examen en esta unidad»')
+    await editor.locator('[data-otro-examen]').click()
+    ok(await aparece(editor.locator('[data-examen-nuevo-primera]')), 'y el aviso dice que lo que el instrumento tenía pasará a ser una actividad')
+    await editor.locator('input[data-uso="examen"]').setInputFiles({ name: 'segundo.md', mimeType: 'text/markdown', buffer: Buffer.from('# Segundo examen\n\n| Pregunta | Puntos |\n|---|---|\n| Uno | 5 |\n| Dos | 5 |\n') })
+    await p.waitForTimeout(600)
+    await editor.getByRole('button', { name: /Guardar examen/ }).click()
+    ok(await aparece(editor.getByText(/es ahora la actividad/)), 'al guardar lo dice')
+    const r = await p.evaluate(async ({ antes }) => {
+      const { db } = await import('/src/db/localDb.ts')
+      const vivos = l => l.filter(x => !x.deleted_at)
+      const ins = vivos(await db.instrumentos.toArray())
+      const hijos = ins.filter(i => i.familia_id === antes.familia)
+      const convertida = hijos.find(h => h.nombre === antes.nombre)
+      const nueva = hijos.find(h => h.nombre === 'Segundo examen')
+      const cals = vivos(await db.calificaciones.toArray()).filter(c => c.valor != null)
+      const rub = vivos(await db.rubricas.toArray()).filter(x => x.tipo === 'prueba')
+      return {
+        hijos: hijos.map(h => h.nombre),
+        enFamilia: cals.filter(c => c.instrumento_id === antes.familia).length,
+        enConvertida: convertida ? cals.filter(c => c.instrumento_id === convertida.id).length : -1,
+        examenes: rub.map(x => [x.titulo, x.instrumento_id === convertida?.id ? 'convertida' : x.instrumento_id === nueva?.id ? 'nueva' : 'otro']),
+      }
+    }, { antes })
+    ok(r.hijos.length === 2, 'el instrumento tiene ahora dos actividades', r.hijos.join(' · '))
+    ok(r.enFamilia === 0 && r.enConvertida === antes.notas, 'las notas que tenía a su nombre están en la primera, todas', `${r.enFamilia} · ${r.enConvertida} de ${antes.notas}`)
+    ok(JSON.stringify(r.examenes.filter(e => e[1] !== 'otro').sort()) === JSON.stringify([['Examen de siempre', 'convertida'], ['Segundo examen', 'nueva']]), 'cada examen en su actividad (los del banco, aparte)', JSON.stringify(r.examenes))
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await editor.waitFor({ state: 'detached', timeout: 5000 })
+  }
 
   console.log('\n9. Un segundo examen en la unidad estrena actividad: no sustituye ni mueve al que hay')
   {

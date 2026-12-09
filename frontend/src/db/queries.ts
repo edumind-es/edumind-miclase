@@ -2765,8 +2765,25 @@ export async function criteriosQueEvalua(instrumento_id: number, unidad_id: numb
 export async function familiaParaOtroExamen(instrumento_id: number): Promise<number | null> {
   const ins = await db.instrumentos.get(instrumento_id)
   if (!ins || ins.deleted_at) return null
-  if (ins.familia_id != null) return ins.familia_id
-  return (await getHijos(instrumento_id)).length > 0 ? instrumento_id : null
+  return ins.familia_id ?? instrumento_id
+}
+
+/**
+ * ¿Crear aquí otro examen estrenaría la PRIMERA actividad del instrumento?
+ * Entonces lo que el instrumento guarda a su nombre pasa antes a ser una
+ * actividad (`convertirFamiliaEnHijo`), y quien pregunta tiene que decirlo.
+ */
+export async function estrenaPrimeraActividad(instrumento_id: number): Promise<boolean> {
+  const ins = await db.instrumentos.get(instrumento_id)
+  if (!ins || ins.deleted_at || ins.familia_id != null) return false
+  return (await getHijos(instrumento_id)).length === 0
+}
+
+/** Lo que hizo `crearActividadDeExamen`. */
+export type ActividadDeExamen = {
+  id: number
+  /** La actividad en la que quedó lo que el instrumento tenía a su nombre, si hubo que convertirlo. */
+  convertida: { hijo_id: number; nombre: string } | null
 }
 
 /**
@@ -2775,20 +2792,32 @@ export async function familiaParaOtroExamen(instrumento_id: number): Promise<num
  * examen nuevo estrena columna y plaza, y no ocupa la de otro: Luis quería
  * añadir un examen a la UD2 y el editor solo dejaba sustituir el que había
  * (dic 2026). No toca la actividad de origen ni su examen.
+ *
+ * En un instrumento SIN actividades, lo que tenía a su nombre (notas, diario,
+ * exámenes y rúbrica, de todas las unidades) pasa antes a una actividad con
+ * su nombre, como hace «Qué evalúo»: sin eso, en cuanto naciera la nueva el
+ * instrumento solo resumiría y su examen se quedaría sin columna. Quien llama
+ * lo ha dicho antes.
  */
-export async function crearActividadDeExamen(instrumento_id: number, unidad_id: number, nombre: string): Promise<number> {
+export async function crearActividadDeExamen(instrumento_id: number, unidad_id: number, nombre: string): Promise<ActividadDeExamen> {
   const familia = await familiaParaOtroExamen(instrumento_id)
   const origen = await db.instrumentos.get(instrumento_id)
-  if (familia == null || !origen) throw new Error('Este instrumento no tiene actividades: crea la primera en «Qué evalúo → Por unidad»')
+  if (familia == null || !origen) throw new Error('El instrumento no existe')
   const criterios = await criteriosQueEvalua(instrumento_id, unidad_id)
   if (!criterios.length) throw new Error('La actividad no evalúa ningún criterio en esta unidad')
+  let convertida: ActividadDeExamen['convertida'] = null
+  if (await estrenaPrimeraActividad(instrumento_id)) {
+    const generico = nombreGenericoDeFamilia(origen, origen.nombre)
+    const r = await convertirFamiliaEnHijo(instrumento_id, { nombre_hijo: origen.nombre, nombre_familia: generico })
+    convertida = { hijo_id: r.hijo_id, nombre: origen.nombre }
+  }
   // Dos actividades con el mismo nombre no se distinguirían en el Calificador.
   const usados = new Set((await getHijos(familia)).map(h => h.nombre.trim().toLowerCase()))
   let final = nombre.trim()
   for (let n = 2; usados.has(final.toLowerCase()); n++) final = `${nombre.trim()} (${n})`
   const id = await crearInstrumentoHijo(familia, { nombre: final, tipo: origen.tipo })
   for (const c of criterios) await asignarCriterioAColumna(id, unidad_id, c)
-  return id
+  return { id, convertida }
 }
 
 /** Los campos de una nota que no dependen del criterio ni del alumno. */

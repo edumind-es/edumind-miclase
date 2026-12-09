@@ -141,6 +141,20 @@ export const EN_BLANCO = 0
 export const NO_CUENTA = -9999
 export const esExenta = (respuesta: number | null | undefined): boolean => respuesta === NO_CUENTA
 
+/**
+ * Las respuestas de un alumno con esas preguntas marcadas como «no cuenta».
+ * La marca ocupa el sitio de lo anotado: lo que tuviera en ellas se pierde.
+ */
+export function conExentas(respuestas: Record<string, number>, preguntas: string[]): Record<string, number> {
+  return { ...respuestas, ...Object.fromEntries(preguntas.map(id => [id, NO_CUENTA])) }
+}
+
+/** Esas preguntas vuelven a contar donde estaban marcadas: quedan sin anotar (cero). Lo anotado no se toca. */
+export function sinMarcaDeExenta(respuestas: Record<string, number>, preguntas: string[]): Record<string, number> {
+  const fuera = new Set(preguntas)
+  return Object.fromEntries(Object.entries(respuestas).filter(([id, v]) => !(fuera.has(id) && v === NO_CUENTA)))
+}
+
 /** El examen tal como cuenta para un alumno: sin las preguntas que no le cuentan. */
 export function sinExentas(def: PruebaDef, respuestas: Record<string, number> | null | undefined): PruebaDef {
   const r = respuestas ?? {}

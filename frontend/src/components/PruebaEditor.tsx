@@ -15,7 +15,7 @@ import {
   contarCorregidosDeExamen, recalcularNotasDeExamen, getBancoPruebas, guardarPruebaEnBanco,
   getUnidades, getInstrumentos, criteriosQueEvalua,
   type PruebaGuardada, type PruebaDeBanco,
-  familiaParaOtroExamen, crearActividadDeExamen,
+  familiaParaOtroExamen, crearActividadDeExamen, estrenaPrimeraActividad,
 } from '@/db/queries'
 import type { Instrumento, Unidad } from '@/db/localDb'
 import {
@@ -123,6 +123,8 @@ export default function PruebaEditor({
   const [nuevaActividad, setNuevaActividad] = useState(false)
   /** Desde esta actividad y unidad se puede crear otra actividad para un segundo examen. */
   const [puedeOtro, setPuedeOtro] = useState(false)
+  // El instrumento aún no tiene actividades: el examen nuevo estrena la primera.
+  const [primeraActividad, setPrimeraActividad] = useState(false)
   const [recarga, setRecarga] = useState(0)
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
@@ -250,10 +252,11 @@ export default function PruebaEditor({
   // ¿Se puede crear aquí otra actividad para un segundo examen?
   useEffect(() => {
     let vigente = true
-    if (unidadId == null) { setPuedeOtro(false); return }
+    if (unidadId == null) { setPuedeOtro(false); setPrimeraActividad(false); return }
     familiaParaOtroExamen(instrumentoId).then(f => { if (vigente) setPuedeOtro(f != null) }).catch(() => {})
+    estrenaPrimeraActividad(instrumentoId).then(si => { if (vigente) setPrimeraActividad(si) }).catch(() => {})
     return () => { vigente = false }
-  }, [instrumentoId, unidadId])
+  }, [instrumentoId, unidadId, recarga])
 
   // Con otro destino, los criterios que se pueden asignar a las preguntas son
   // los que ESE instrumento evalúa en ESA unidad, no los de apertura.
@@ -325,7 +328,7 @@ export default function PruebaEditor({
         + '\n\nAl guardar, el examen de ahora queda en tu banco de exámenes.'
         + (corregidos ? ' Si lo que cargas es el mismo examen con cambios, al guardar podrás decirlo y conservará sus correcciones.' : '')
         + (puedeOtro
-          ? `\n\nSi es un SEGUNDO examen de esta unidad, elige «Crear como examen nuevo»: tendrá su propia actividad y su columna, con los mismos criterios, y «${guardado.titulo}» se queda como está.`
+          ? `\n\nSi es un SEGUNDO examen de esta unidad, elige «Crear como examen nuevo»: tendrá su propia actividad y su columna, con los mismos criterios, y «${guardado.titulo}» se queda como está.${primeraActividad ? ` Como «${instrumentoNombre}» aún no tiene actividades, lo que guarda a su nombre (sus notas y sus exámenes, de todas las unidades) pasará a ser una actividad dentro de él; las notas no cambian.` : ''}`
           : '\n\nSi lo que quieres es un SEGUNDO examen en esta unidad, no lo cargues aquí: crea otra actividad en «Qué evalúo → Por unidad» («+ actividad en esta unidad») y define el examen en ella.'),
       aceptar: 'Sustituir el examen', cancelar: 'No cargar', peligro: corregidos > 0,
     }
@@ -552,7 +555,7 @@ export default function PruebaEditor({
       setGuardando(true)
       try {
         const limpia = normalizarPrueba(def)
-        const nuevoId = await crearActividadDeExamen(instrumentoId, unidadId, nombre)
+        const { id: nuevoId, convertida } = await crearActividadDeExamen(instrumentoId, unidadId, nombre)
         const id = await guardarPrueba(nuevoId, unidadId, limpia)
         const sitio = { instrumentoId: nuevoId, unidadId }
         setInstrumentos(await getInstrumentos(asignaturaId))
@@ -562,8 +565,9 @@ export default function PruebaEditor({
         setCargadaEn(sitio)
         setDestino(sitio)
         setNuevaActividad(false)
+        setPrimeraActividad(false)
         setSucio(false)
-        setMsg({ tipo: 'ok', texto: `Examen guardado como actividad nueva${unidadNombre ? ` en «${unidadNombre}»` : ''}, con los mismos criterios que «${instrumentoNombre}» y su propia columna en el Calificador. El examen que había en «${instrumentoNombre}» sigue como estaba. La actividad nueva entra con el peso medio de las demás: se cambia en «Qué evalúo».` })
+        setMsg({ tipo: 'ok', texto: `Examen guardado como actividad nueva${unidadNombre ? ` en «${unidadNombre}»` : ''}, con los mismos criterios que «${instrumentoNombre}» y su propia columna en el Calificador. ${convertida ? `Lo que «${instrumentoNombre}» tenía a su nombre es ahora la actividad «${convertida.nombre}», con sus notas y su examen.` : `El examen que había en «${instrumentoNombre}» sigue como estaba.`} La actividad nueva entra con el peso medio de las demás: se cambia en «Qué evalúo».` })
       } catch (e) {
         setMsg({ tipo: 'error', texto: `No se pudo crear el examen nuevo: ${e instanceof Error ? e.message : String(e)}` })
       } finally { setGuardando(false) }
@@ -772,6 +776,13 @@ export default function PruebaEditor({
                 <strong>Examen nuevo.</strong> Al guardar se crea una actividad con el título del examen
                 {unidadNombre ? <> en «{unidadNombre}»</> : null}, con los mismos criterios que «{instrumentoNombre}» y
                 su propia columna. El examen que ya había en «{instrumentoNombre}» no se toca.
+                {primeraActividad && (
+                  <div data-examen-nuevo-primera style={{ marginTop: 6 }}>
+                    «{instrumentoNombre}» aún no tiene actividades: al guardar, lo que guarda a su nombre (sus notas y
+                    sus exámenes, de todas las unidades) pasa a ser una actividad dentro de él, con su misma columna.
+                    Las notas no cambian.
+                  </div>
+                )}
                 <div style={{ marginTop: 8 }}>
                   <button type="button" className="btn-secondary" data-examen-nuevo-cancelar style={{ fontSize: 13, minHeight: 44 }}
                     onClick={async () => {
