@@ -992,6 +992,42 @@ edumind_miclase/
   de la app siguen apuntando a `/alumnos`. Donde otra nota de este fichero
   dice «en Alumnado», es esa pestaña. Las pruebas entran con
   `irAlAlumnado(p)` de `pruebas/lib/entorno.mjs`.
+- **Los medios grupos equilibrados son de David Cordones, y se le cita**
+  (dic 2026; `db/mediosGrupos.ts`, puro; `medios-grupos.test.ts` y
+  `medios-grupos-ui.test.mjs`). El motor es una ADAPTACIÓN a TypeScript del
+  algoritmo de su «Generador de Mitjos Grups de Desdoblament» (coste,
+  recocido simulado con reinicios, ciclos impares, azar con semilla), no una
+  reimplementación: ese fichero queda en **AGPL v3 solo**, como la carpeta
+  de AulaMap (`LICENSE`, `NOTICE`). Decisión de Luis: lo irrenunciable es
+  aludir a su propiedad intelectual. La cita con enlace a su programa y a su
+  repositorio (`CreditoMediosGrupos`, `[data-credito-medios-grupos]`) va
+  siempre a la vista en la pestaña «Equipos» y en el diálogo, y la cabecera
+  del fichero dice qué es suyo y qué cambió MiClase; las dos pruebas fallan
+  si se quita. Su repositorio declara la licencia en el README y no trae
+  fichero LICENSE: **antes de publicar en tiendas, o si Luis aún no le ha
+  escrito, confirmarlo con el autor**. Reparte en DOS mitades, no en N
+  equipos. El diálogo es `GenerarMediosGrupos` (`[data-medios-grupos-abrir]`
+  en cada agrupamiento → `[data-medios-grupos]`: `[data-medios-preajuste]`,
+  `[data-medios-anterior]` —otro agrupamiento de dos equipos como reparto
+  anterior—, `[data-medios-neae]`, `[data-medios-generar]`,
+  `[data-medios-resultado]` con `[data-medios-mitad="a"|"b"]`,
+  `[data-medios-imposible]`, `[data-medios-conflictos]`,
+  `[data-medios-usar]`). Proponer no guarda: «Usar este reparto» entrega dos
+  equipos a la pestaña, que pregunta si sustituye a otros. **Los datos para
+  agrupar** (`Alumno.sexo`, `.autonomia`, `.separar_de`, `.juntar_con`, sin
+  índice ni esquema; un par vale lo anote quien lo anote) van tras el
+  interruptor `agrupar` de `DatosSensibles`, apagado de serie
+  (`verAgrupar()`, `[data-sensible="agrupar"]`; decisión de Luis: «con
+  interruptor, como NEAE»): apagado, el diálogo lo dice
+  (`[data-medios-apagado]`), no los enseña ni los usa —solo iguala tamaño y
+  renueva— y la ficha no envía los campos al guardar. Encendido se editan en
+  el diálogo (`[data-medios-datos]`, `[data-medios-pares]`, se escriben al
+  elegir) y en la ficha (`[data-ficha-agrupar]`). No se imprimen. Quien
+  escriba `miclase.sensibles` en una prueba puede omitir `agrupar`. Un
+  aparato sin actualizar no enseña estos campos y no los borra. Textos en
+  `i18n/textos.ts` (`medios.*`, `agrupar.*`). Pendiente: fijar a un alumno
+  en una mitad (el motor lo admite, la pantalla no), retocar la propuesta a
+  mano antes de usarla y traer los pares desde Hilo.
 - **Los equipos son de la clase y viven en su pestaña «Equipos»** (esquema
   v11, tabla `agrupamientos`; `db/equipos.ts`, puro; `equipos.test.ts` y
   `equipos-ui.test.mjs`). Un agrupamiento («Equipos de proyecto») lleva

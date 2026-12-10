@@ -20,6 +20,8 @@ import {
 } from '@/db/equipos'
 import { confirmar } from '@/utils/confirmar'
 import Boton from './comunes/Boton'
+import GenerarMediosGrupos, { CreditoMediosGrupos } from './GenerarMediosGrupos'
+import { useT } from '@/i18n'
 
 const campo = { minHeight: 44, fontSize: 14 } as const
 
@@ -99,12 +101,15 @@ export default function EquiposClase({ grupoId }: { grupoId: number }) {
 
       {lista.map(a => (
         <TarjetaAgrupamiento key={a.id} agrupamiento={a} alumnos={alumnos} areas={areas} unidades={unidades}
+          otros={lista.filter(o => o.id !== a.id && o.equipos.length === 2 && o.equipos.some(e => e.alumnos.length > 0))}
+          onAlumnos={releer}
           onCambiar={(cambio, dicho) => cambiar(a, cambio, dicho)} onBorrar={() => borrar(a)} />
       ))}
 
       <Boton variante="primario" data-agrupamiento-nuevo onClick={crear} disabled={alumnos.length === 0}>
         + Nuevo agrupamiento
       </Boton>
+      {lista.length > 0 && <CreditoMediosGrupos />}
       {alumnos.length === 0 && (
         <p style={{ fontSize: 13, color: 'var(--gris-600)', marginTop: 8 }}>Añade antes al alumnado en la pestaña «Alumnado».</p>
       )}
@@ -112,8 +117,10 @@ export default function EquiposClase({ grupoId }: { grupoId: number }) {
   )
 }
 
-function TarjetaAgrupamiento({ agrupamiento: a, alumnos, areas, unidades, onCambiar, onBorrar }: {
+function TarjetaAgrupamiento({ agrupamiento: a, alumnos, areas, unidades, otros, onAlumnos, onCambiar, onBorrar }: {
   agrupamiento: Agrupamiento
+  otros: Agrupamiento[]
+  onAlumnos: () => void
   alumnos: Alumno[]
   areas: Asignatura[]
   unidades: Unidad[]
@@ -122,6 +129,8 @@ function TarjetaAgrupamiento({ agrupamiento: a, alumnos, areas, unidades, onCamb
 }) {
   const [nombre, setNombre] = useState(a.nombre)
   const [cuantos, setCuantos] = useState(String(a.equipos.length || 4))
+  const [medios, setMedios] = useState(false)
+  const tr = useT()
   useEffect(() => { setNombre(a.nombre) }, [a.nombre])
 
   const ids = alumnos.map(al => al.id!)
@@ -143,6 +152,20 @@ function TarjetaAgrupamiento({ agrupamiento: a, alumnos, areas, unidades, onCamb
     }
     const equipos = repartirAlAzar(ids, n, a.equipos)
     onCambiar({ equipos }, `Repartidos ${ids.length} alumnos en ${equipos.length} equipos.`)
+  }
+
+  /** El reparto en dos mitades sustituye a los equipos que hubiera: se pregunta. */
+  const usarMedios = async (equipos: Equipo[], dicho: string) => {
+    if (colocados > 0 || a.equipos.length > 2) {
+      const ok = await confirmar({
+        titulo: tr('medios.confirmarTitulo', { nombre: a.nombre }),
+        texto: tr('medios.confirmarTexto', { n: a.equipos.length }),
+        aceptar: tr('medios.usar'),
+      })
+      if (!ok) return
+    }
+    setMedios(false)
+    onCambiar({ equipos }, dicho)
   }
 
   const quitarEquipo = async (e: Equipo) => {
@@ -202,6 +225,7 @@ function TarjetaAgrupamiento({ agrupamiento: a, alumnos, areas, unidades, onCamb
             de {t}
           </Boton>
         ))}
+        <Boton data-medios-grupos-abrir onClick={() => setMedios(true)} disabled={ids.length < 2}>{tr('medios.abrir')}</Boton>
         <span style={{ flex: 1 }} />
         <Boton data-equipo-nuevo onClick={() => onCambiar({ equipos: [...a.equipos, equipoNuevo(a.equipos)] })}>+ Equipo</Boton>
         <Boton variante="peligro" data-agrupamiento-borrar onClick={onBorrar}>Borrar</Boton>
@@ -216,6 +240,11 @@ function TarjetaAgrupamiento({ agrupamiento: a, alumnos, areas, unidades, onCamb
             onQuitar={() => quitarEquipo(e)} />
         ))}
       </div>
+
+      {medios && (
+        <GenerarMediosGrupos agrupamiento={a} alumnos={alumnos} otros={otros}
+          onUsar={usarMedios} onAlumnos={onAlumnos} onCerrar={() => setMedios(false)} />
+      )}
 
       {sueltos.length > 0 && (
         <div data-sin-equipo style={{ marginTop: 14 }}>

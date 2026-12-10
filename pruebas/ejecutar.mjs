@@ -407,6 +407,7 @@ async function principal() {
     await suite('sesión de evaluación desde la interfaz', 'node', ['pruebas/sesion-evaluacion-ui.test.mjs'], entorno)
     await suite('traducir una tutoría a galego desde la interfaz', 'node', ['pruebas/traductor-ui.test.mjs'], entorno)
     await suite('equipos de la clase desde la interfaz', 'node', ['pruebas/equipos-ui.test.mjs'], entorno)
+    await suite('medios grupos equilibrados desde la interfaz', 'node', ['pruebas/medios-grupos-ui.test.mjs'], entorno)
     await suite('recuperar notas de una copia sin importarla', 'node', ['pruebas/recuperar-copia-ui.test.mjs'], entorno)
     await suite('equipos: la nota de un alumno a su equipo', 'node', ['pruebas/equipos-nota-ui.test.mjs'], entorno)
     await suite('recuperación por criterio desde la interfaz', 'node', ['pruebas/recuperacion-ui.test.mjs'], entorno)

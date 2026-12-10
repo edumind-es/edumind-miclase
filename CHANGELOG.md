@@ -13,6 +13,22 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Medios grupos equilibrados en «Equipos».** Cada agrupamiento lleva
+  «Medios grupos equilibrados»: propone repartir la clase en dos mitades
+  parejas en tamaño, sexo y autonomía, respeta con quién debe o no coincidir
+  cada alumno, avisa de lo que no se puede cumplir y, si hay otro reparto en
+  dos grupos, renueva compañeros respecto a él. Es una propuesta: nada
+  cambia hasta «Usar este reparto». El reparto es una adaptación del
+  [Generador de Mitjos Grups](https://elcordones.github.io/generador-mitjos-grups/)
+  de **David Cordones** (AGPL v3), citado con enlace a su programa y a su
+  [repositorio](https://github.com/elcordones/generador-mitjos-grups) en la
+  pestaña, en el diálogo, en LICENSE y en NOTICE.
+- **Datos para agrupar, apagados de serie.** Sexo, nivel de autonomía y pares
+  «no con» y «junto a» se guardan en la ficha del alumno tras un interruptor
+  nuevo en «Datos sensibles». Apagado, el reparto solo iguala el tamaño y lo
+  guardado se conserva. No se imprimen.
+
 ## [2.15.0] — 2026-12-10
 
 ### Cambiado
