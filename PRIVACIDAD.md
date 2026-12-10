@@ -11,7 +11,7 @@ ciertos. Todo lo que se afirma aquí es comprobable en el código fuente
 (AGPL-3.0-or-later / EUPL-1.2) y buena parte está cubierto por pruebas
 automáticas en `pruebas/`.
 
-Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno; datos para agrupar; escáner de documentos; traer de Hilo).
+Última revisión: 10 de diciembre de 2026 (el servidor de la instalación oficial ya solo reparte la aplicación y el modelo del traductor; datos personales y de salud en la ficha del alumno; datos para agrupar; escáner de documentos; traer de Hilo).
 
 ---
 
@@ -26,9 +26,17 @@ o una fotografía en claro, ni existe ningún endpoint que los reciba. Ni
 siquiera la programación didáctica en PDF sale del dispositivo: se lee en él
 (punto 3.3).
 
+**En la instalación oficial (miclase.edumind.es) el servidor ya no guarda ni
+recibe nada del aula ni del docente.** Desde el 1 de noviembre de 2026 su
+buzón de sincronización está cerrado, y con él la cuenta EDUmind, que solo
+servía para el buzón. Lo que hace hoy ese servidor es **repartir ficheros**:
+la propia aplicación y, para quien lo pida, el modelo del traductor a galego
+(punto 5.1). El currículo viaja dentro de la aplicación. El detalle, con lo
+poco que queda de reserva, está en el punto 3.2.
+
 Esto tiene una contrapartida que conviene decir en voz alta: **si el docente
-pierde el dispositivo y no tiene copia de seguridad ni sincronización activada,
-los datos se pierden**. Es el precio de que nadie más los tenga. Por eso la
+pierde el dispositivo y no tiene copia de seguridad ni otro aparato
+sincronizado, los datos se pierden**. Es el precio de que nadie más los tenga. Por eso la
 aplicación insiste con las copias de seguridad.
 
 ---
@@ -57,17 +65,21 @@ circunstancia.**
 
 ### 2.2 Datos del docente — mínimos
 
-En **modo local** (sin iniciar sesión) la aplicación no envía ningún dato del
-alumnado: funciona entera contra el almacenamiento del dispositivo y solo
-descarga el currículo, que es información pública.
+La aplicación funciona entera contra el almacenamiento del dispositivo y no
+envía ningún dato del alumnado ni del docente. El currículo, que es
+información pública, viaja dentro de la propia aplicación.
 
-Si el docente decide iniciar sesión con su cuenta EDUmind, el servidor guarda:
+**En la instalación oficial no hay cuenta que iniciar**: con el buzón cerrado
+la aplicación no la ofrece ni restaura sesiones. De cuando el buzón estuvo
+abierto, la tabla de docentes del servidor conserva las pocas cuentas que
+llegaron a iniciar sesión: un identificador numérico interno, el nombre de
+usuario o correo y el identificador en el proveedor de identidad (Authentik).
+No tienen ningún sobre asociado —el buzón se vació antes de cerrarlo— y ya
+no se usan para nada.
 
-- un identificador numérico interno,
-- el nombre de usuario o correo asociado a la cuenta,
-- el identificador de la cuenta en el proveedor de identidad (Authentik).
-
-Se usa para una única cosa: saber de quién es cada buzón de sincronización.
+Un centro que instale su propio servidor y abra en él el buzón (punto 4)
+guardará esos mismos tres datos de cada docente que inicie sesión, para una
+única cosa: saber de quién es cada buzón de sincronización.
 
 ### 2.3 Lo que **no** se recoge
 
@@ -97,7 +109,7 @@ y solo se usan si el docente pulsa expresamente el botón de descargarlo.
 
 ### 3.1 En el dispositivo del docente
 
-- **IndexedDB** (base `miclase_db`): el cuaderno completo. Quince tablas con
+- **IndexedDB** (base `miclase_db`): el cuaderno completo, con
   clases, alumnado, calificaciones, programación, instrumentos, rúbricas,
   evidencias, asistencia y plano de aula. El plano dibujado con AulaMap (de
   Juan José de Haro, copiado dentro de la app en `aulamap/`) se guarda en el
@@ -108,18 +120,43 @@ y solo se usan si el docente pulsa expresamente el botón de descargarlo.
 - **localStorage**: solo preferencias de interfaz (también el idioma y el tema
   de AulaMap) y el rango de identificadores del dispositivo. Ningún dato
   personal.
-- **sessionStorage**: el testigo de sesión mientras dura, si se ha iniciado
-  sesión. Se borra al cerrar el navegador.
+- **sessionStorage**: el testigo de sesión mientras dura, solo en una
+  instalación con el buzón abierto y si se ha iniciado sesión. Se borra al
+  cerrar el navegador. En la instalación oficial no hay sesión.
 
 ### 3.2 En el servidor
 
-- **Currículo LOMLOE** (10.590 criterios de evaluación y sus saberes): datos
-  públicos publicados en los boletines oficiales.
-- **Tabla de docentes**: lo descrito en el punto 2.2.
-- **Buzón de sincronización**: sobres cifrados, solo si el docente activa la
-  sincronización. Ver el punto 4.
-- **El modelo del traductor a galego** (diciembre de 2026): ficheros públicos
-  que el servidor solo reparte. Ver el punto 5.1.
+Lo que el servidor de la instalación oficial **hace hoy**:
+
+- **Repartir la aplicación**: los ficheros de la web (y sus actualizaciones),
+  con el currículo LOMLOE dentro. Una vez abierta, la aplicación funciona sin
+  conexión.
+- **Repartir el modelo del traductor a galego** (diciembre de 2026): ficheros
+  públicos, solo a quien enciende esa ayuda y pide la descarga. Ver el punto
+  5.1.
+- Contestar a dos preguntas que la aplicación hace al abrirse y que no llevan
+  ningún dato: si hay buzón (`/api/sync/disponible`: no) y si hay traductor
+  (`/api/traductor/disponible`: sí).
+
+Lo que **guarda**:
+
+- El **currículo LOMLOE** (criterios de evaluación y saberes de quince
+  comunidades): datos públicos de los boletines oficiales. Es una reserva: la
+  aplicación solo se lo pediría si le faltase el suyo.
+- La **tabla de docentes** descrita en el punto 2.2: restos de cuando hubo
+  buzón, sin uso.
+- **Ningún sobre de sincronización**: el buzón está vacío y cerrado.
+
+Lo que **no hace**: no recibe notas, nombres, evidencias, tutorías ni
+ningún otro dato del cuaderno; no hay inicio de sesión; no hay buzón.
+
+Queda **una sola vía por la que un fichero podría llegar al servidor**, y
+solo si el docente la acepta expresamente en un aviso: la reserva para leer
+un PDF de programación que el dispositivo no consiga leer (punto 3.3).
+
+Lo que sigue en este documento sobre el buzón (punto 4) describe el programa,
+que sigue trayéndolo para quien instale su propio servidor y lo abra; no
+describe el servicio oficial, donde está cerrado.
 
 ### 3.3 La programación en PDF: se lee en el dispositivo
 
@@ -146,13 +183,13 @@ La instalación oficial (miclase.edumind.es) usa dos proveedores:
 
 | Proveedor | Qué hace | Qué ve |
 |---|---|---|
-| **Hetzner Online GmbH** (centro de datos en la UE) | Aloja el servidor | Todo lo que guarda el servidor (puntos 3.2 y 4.2) |
+| **Hetzner Online GmbH** (centro de datos en la UE) | Aloja el servidor | Lo que guarda el servidor (punto 3.2) |
 | **Cloudflare, Inc.** | Red de distribución y protección delante del servidor; termina la conexión TLS | El tráfico en tránsito: direcciones IP, rutas pedidas, cabeceras y cuerpos de las peticiones |
 
-Los sobres de sincronización viajan ya cifrados en el dispositivo (punto 4.1),
-así que Cloudflare tampoco puede leer su contenido. Solo si el docente acepta
-la reserva del punto 3.3, el PDF de la programación pasaría por Cloudflare tal
-cual, como cualquier fichero enviado a una web.
+Por ninguno de los dos pasa hoy ningún dato del aula: lo que circula son los
+ficheros de la aplicación y, en su caso, los del modelo del traductor. Solo si
+el docente acepta la reserva del punto 3.3, el PDF de la programación pasaría
+por Cloudflare tal cual, como cualquier fichero enviado a una web.
 
 El servidor web guarda los registros de acceso ordinarios para la seguridad
 del servicio: dirección IP **anonimizada**, fecha, ruta pedida y navegador. No
@@ -165,10 +202,19 @@ los dos.
 
 ## 4. La sincronización entre dispositivos
 
-Es **opcional** y está desactivada por defecto. La aplicación completa funciona
-sin ella. Quien aloja el servidor puede además **cerrar el buzón** por completo
-(`MICLASE_BUZON=cerrado`): entonces la aplicación no ofrece ni buzón ni cuenta,
-y el servidor solo admite vaciar lo que ya hubiera.
+Es **opcional**. La aplicación completa funciona sin ella, y hay tres caminos
+que **no pasan por ningún servidor**: el enlace directo entre dos aparatos, el
+paquete en un fichero (AirDrop, Quick Share) y la copia en una carpeta. Están
+descritos al final de este documento y son los únicos que ofrece la
+instalación oficial.
+
+El cuarto camino es el **buzón del servidor**. Quien aloja el servidor puede
+cerrarlo por completo (`MICLASE_BUZON=cerrado`): entonces la aplicación no
+ofrece ni buzón ni cuenta, y el servidor solo admite vaciar lo que ya hubiera.
+**Así está la instalación oficial desde el 1 de noviembre de 2026**, y antes
+de cerrarlo se borraron los sobres que guardaba. Los puntos 4.1 a 4.3 valen
+para una instalación propia con el buzón abierto; el cifrado del punto 4.1 es
+además el mismo con el que viajan los datos por los otros tres caminos.
 
 ### 4.1 Cómo se cifra
 
@@ -300,17 +346,17 @@ la activa en la configuración de ese dispositivo.
     centro.
   - El docente decide qué datos introduce y es quien los custodia en su
     dispositivo, dentro de las instrucciones de su centro.
-- **EDUmind** proporciona la herramienta. En modo local no recibe ningún dato
-  personal del alumnado, por lo que no actúa como encargado del tratamiento de
-  esos datos.
-- Si el docente activa la sincronización, EDUmind aloja sobres cifrados cuyo
-  contenido no puede leer ni descifrar. Aun cifrados, pueden seguir siendo
-  datos personales, así que lo prudente es considerar a EDUmind **encargado
-  del tratamiento** de esos sobres, con el contrato del art. 28 del RGPD que
-  corresponda. Cada centro debería valorarlo con su delegado de protección de
-  datos. La aplicación se puede usar indefinidamente sin activarlo: el enlace
-  directo entre dispositivos, el fichero por AirDrop y la copia en una carpeta
-  no pasan por el servidor.
+- **EDUmind** proporciona la herramienta. En la instalación oficial no recibe
+  ni aloja ningún dato personal del alumnado —tampoco cifrado, desde que el
+  buzón está cerrado—, por lo que no actúa como encargado del tratamiento de
+  esos datos. Sincronizar entre aparatos se hace por el enlace directo, el
+  fichero por AirDrop o la copia en una carpeta, que no pasan por el servidor.
+- Quien instale su propio servidor y abra el buzón alojará sobres cifrados
+  cuyo contenido no puede leer ni descifrar. Aun cifrados, pueden seguir
+  siendo datos personales, así que lo prudente es considerar a quien aloja
+  ese servidor **encargado del tratamiento** de esos sobres, con el contrato
+  del art. 28 del RGPD que corresponda. Cada centro debería valorarlo con su
+  delegado de protección de datos.
 - El **indicador de NEAE** y las **evidencias en foto, audio o vídeo** son los
   datos más delicados del cuaderno: el primero puede revelar información de
   salud o discapacidad, y las segundas son imagen y voz de menores. Antes de
@@ -378,8 +424,8 @@ la activa en la configuración de ese dispositivo.
   el mismo interruptor: sin él no se ofrecen, no se enseñan ni salen en los
   informes. La nota del alumno se calcula con ellas en todo caso, porque es la
   nota que le corresponde. Los criterios de otro curso que una adaptación pueda
-  usar se piden al servidor como dato público del currículo; el nombre del
-  alumno nunca va en esa petición.
+  usar salen del currículo que viaja dentro de la aplicación: no se pide nada
+  al servidor.
 - Las **tutorías** (8 de noviembre de 2026) guardan lo que se habla con las
   familias, el alumno o el equipo docente: nombres de los asistentes, temas y
   acuerdos. Son datos personales de menores y de terceros (las familias) y
@@ -415,13 +461,12 @@ la activa en la configuración de ese dispositivo.
 - La **planificación semanal y el calendario** (noviembre de 2026) viven
   también solo en el aparato, como el resto del cuaderno: sesiones previstas
   por clase y eventos. No llevan datos de alumnado. El fichero .md que se
-  vuelca se lee en el aparato y no sale de él; para comprobar los códigos de
-  criterio se piden al servidor los criterios del área, que son dato público
-  del currículo.
+  vuelca se lee en el aparato y no sale de él; los códigos de criterio se
+  comprueban con el currículo que viaja dentro de la aplicación.
 - Los **equipos y agrupamientos** (noviembre de 2026) son listas de alumnado
   de la clase repartido en equipos con nombre. Viven solo en el aparato y
-  viajan, como el resto del cuaderno, cifrados de extremo a extremo; el
-  servidor no ve quién va con quién. No guardan por qué se agrupa a nadie.
+  viajan entre aparatos, como el resto del cuaderno, cifrados de extremo a
+  extremo. No guardan por qué se agrupa a nadie.
 - Un centro puede además **instalar su propio servidor**: el código es libre y
   la aplicación permite apuntar a otra dirección sin recompilarla. En ese caso
   EDUmind no interviene en absoluto.
@@ -439,10 +484,13 @@ intermediarios y sin plazos de espera:
 | Rectificación | Editar la ficha, la nota o la observación |
 | Supresión | Eliminar al alumno, la clase o cada evidencia |
 | Portabilidad | Copia de seguridad en JSON y exportación CSV |
-| Limitación | Desactivar la sincronización; los datos quedan solo en el dispositivo |
+| Limitación | No sincronizar: los datos quedan solo en ese dispositivo |
 
-Para borrar todo rastro en el servidor basta con vaciar el buzón de
-sincronización, lo que elimina los sobres cifrados de forma inmediata.
+En el servidor de la instalación oficial no hay nada del alumnado que borrar.
+Quien inició sesión cuando el buzón estuvo abierto puede pedir que se borre su
+cuenta de la tabla de docentes escribiendo al contacto del final. En una
+instalación propia con buzón, vaciarlo elimina los sobres cifrados de forma
+inmediata.
 
 ---
 
@@ -465,12 +513,14 @@ por completo.
 ## 9. Medidas técnicas
 
 - Cifrado en tránsito con TLS y certificado válido.
-- Cifrado extremo a extremo del buzón de sincronización (punto 4.1).
+- Cifrado extremo a extremo de todo lo que viaja entre aparatos —enlace
+  directo, paquete en fichero, copia en carpeta— y del buzón donde lo haya
+  (punto 4.1).
 - Los códigos QR de las mesas llevan **solo el código de anonimización**, nunca
   el nombre: la hoja puede estar a la vista en el aula.
 - **Modo anonimizar** para proyectar en clase, que oculta los nombres.
-- Aislamiento entre docentes verificado por pruebas automáticas: un docente no
-  puede leer ni escribir en el buzón de otro.
+- Donde hay buzón, aislamiento entre docentes verificado por pruebas
+  automáticas: un docente no puede leer ni escribir en el buzón de otro.
 - Sin acceso a la cámara ni al micrófono salvo cuando el docente pulsa
   expresamente el botón de capturar una evidencia.
 - Código fuente abierto y auditable.
@@ -479,8 +529,10 @@ por completo.
 
 ## 10. Recomendaciones para el centro
 
-1. **Activar la sincronización o hacer copias de seguridad periódicas.** El
-   mayor riesgo real de esta aplicación no es la fuga de datos: es la pérdida.
+1. **Activar la copia automática en una carpeta, sincronizar con otro aparato
+   o hacer copias de seguridad periódicas.** El mayor riesgo real de esta
+   aplicación no es la fuga de datos: es la pérdida, y el servidor no guarda
+   ninguna copia.
 2. **Proteger el dispositivo** con código de acceso o contraseña. Es donde están
    los datos.
 3. **Imprimir los QR sin nombres** (la aplicación lo pregunta y es la opción
@@ -514,7 +566,7 @@ escribir **una copia incremental en una carpeta del propio docente**:
 Lo que se escribe son **los mismos sobres cifrados** que viajan por el buzón o
 por AirDrop (`PaqueteSync`), con la contraseña de sincronización que nunca sale
 del aparato. Un manifiesto sin cifrar (`MiClase.copia.json`) guarda la sal y el
-verificador —los mismos que ve el servidor— para que un aparato nuevo pueda
+verificador —los mismos que vería un buzón— para que un aparato nuevo pueda
 desbloquear con la contraseña. Quien acceda a la carpeta ve tabla, id y fecha de
 cada registro, y nada más. Restaurar aplica los paquetes en orden con la misma
 fusión de la sincronización: no borra lo que ya haya.
