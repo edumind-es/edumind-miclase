@@ -21,6 +21,12 @@ sitios y sella esa sección con la versión y la fecha.
   área; y cada pregunta fallada con lo que se preguntaba, de qué examen es,
   cuánto la acierta la clase y a qué criterios va. Es la primera fase del
   expediente del alumno.
+- **El expediente del alumno.** Cada alumno tiene una página propia con todo
+  lo suyo: sus notas de todas las áreas, el análisis de cada área frente al
+  grupo con sus respuestas, las tutorías y acuerdos, las medidas, las
+  evidencias y sus datos. Se abre con «Expediente» en el alumnado de la
+  clase y desde la ficha rápida del Calificador, y se pasa de un alumno al
+  siguiente sin volver a la lista.
 
 ## [2.13.0] — 2026-12-09
 

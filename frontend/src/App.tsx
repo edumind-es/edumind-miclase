@@ -23,6 +23,7 @@ import CopiaAutomatica from '@/components/CopiaAutomatica'
 import NoEncontrada from '@/pages/NoEncontrada'
 import InstalarPage from '@/pages/Instalar/InstalarPage'
 import HubAreas from '@/pages/Areas/HubAreas'
+import ExpedientePage from '@/pages/Expediente/ExpedientePage'
 import ElegirIdioma, { SelectorIdioma } from '@/components/ElegirIdioma'
 import { useT, type Clave } from '@/i18n'
 import { VERSION } from '@/version'
@@ -131,6 +132,7 @@ function Layout() {
       <Route path="/"              element={<Dashboard />} />
       <Route path="/grupos/*"      element={<GruposPage />} />
       <Route path="/alumnos/*"     element={<IrAlAlumnado />} />
+      <Route path="/expediente/:alumnoId" element={<ExpedientePage />} />
       {/* El hub de áreas es de Lámina; con el aspecto de siempre lleva al Calificador */}
       <Route path="/areas"         element={aspecto === 'lamina' ? <HubAreas /> : <Navigate to="/evaluacion" replace />} />
       <Route path="/evaluacion/*"  element={<EvaluacionPage />} />

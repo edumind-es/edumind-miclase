@@ -1135,6 +1135,30 @@ edumind_miclase/
   `[data-respuesta-criterios]`. Sus textos están en `i18n/textos.ts`
   (`respuestas.*`); el resto del diálogo sigue a mano. La hoja del examen
   para el alumnado y los documentos que ya había no cambian todavía.
+- **El expediente del alumno es una página, y no calcula ni guarda nada**
+  (dic 2026, fase 2; `pages/Expediente/ExpedientePage.tsx`, ruta
+  `/expediente/<alumno>?grupo_id=<clase>`; `expediente-ui.test.mjs`). Reúne
+  lo que estaba en tres diálogos. La clase es la de `?grupo_id=` o la activa
+  (como la pestaña «Alumnado», puede no ser la de la barra) y el alumno se
+  busca en ella: si no está, `[data-expediente-vacio]`. Secciones, cada una
+  `<section data-expediente-seccion>` (la fase de imprimir las recorrerá):
+  `notas` (todas las áreas con `getResumenCurso`, fila
+  `[data-expediente-area]`, `[data-expediente-final]`,
+  `[data-expediente-ver-area]`), `area` (`AnalisisAlumno` con `enPagina`:
+  sin diálogo, sin historial de tutorías y siguiendo el área que le dan),
+  `tutorias` (`HistorialTutorias`, `[data-expediente-preparar]`), `medidas`
+  (solo con NEAE a la vista), `evidencias` (solo encendidas) y `datos`
+  (`[data-expediente-observaciones]`, `[data-expediente-editar]`). Editar
+  abre lo de siempre (`EditarAlumno`, `MedidasAlumno`, `EvidenciasGaleria`)
+  y al cerrar se relee. `[data-expediente-anterior]` y `-siguiente` recorren
+  la clase; `[data-expediente-volver]` va a su alumnado. Se entra por
+  `[data-expediente-abrir]` (tarjeta del alumno en `AlumnadoClase`; no sale
+  en modo anónimo) y `[data-ficha-rapida-expediente]` («Todas las áreas» de
+  la ficha rápida). El marco Lámina la marca en «Mis clases»
+  (`tambien: ['/expediente']`). Es pantalla del docente: todas las
+  comparativas. Textos en `i18n/textos.ts` (`expediente.*`). Pendiente:
+  imprimir por secciones y por destinatario, calificar solo a ese alumno y
+  los datos personales y médicos (sin decidir).
 - **El informe de una prueba tiene dos lecturas: «El grupo» y «Un alumno»**
   (nov 2026, `PROPUESTA_EXAMENES_E_INSTRUMENTOS.html`, fase 5).
   `InformePrueba` lleva `[data-informe-de="grupo"|"alumno"]`; con un alumno

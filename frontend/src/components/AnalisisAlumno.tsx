@@ -36,6 +36,12 @@ interface Props {
   /** Área con la que abrir; sin ella, la primera de la clase. */
   asignaturaId?: number | null
   onCerrar: () => void
+  /**
+   * Dentro de una página (el expediente) en vez de en su diálogo: sin velo,
+   * sin el historial de tutorías —la página lo lleva aparte— y siguiendo el
+   * área que le digan.
+   */
+  enPagina?: boolean
 }
 
 const formato = (n: number | null | undefined) => n == null ? '—' : String(Math.round(n * 10) / 10).replace('.', ',')
@@ -134,7 +140,7 @@ function TablaRespuestas({ filas, primera, eje, etiqueta }: {
 
 const tituloSeccion = { fontSize: 14, fontWeight: 700, margin: '18px 0 6px', color: 'var(--azul-900)' } as const
 
-export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar }: Props) {
+export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar, enPagina }: Props) {
   const [grupo, setGrupo] = useState<Grupo | null>(null)
   const [areas, setAreas] = useState<Asignatura[]>([])
   const [areaId, setAreaId] = useState<number | null>(asignaturaId ?? null)
@@ -157,6 +163,9 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
     }).catch(e => { if (vigente) { setAviso(`No se pudo leer la clase: ${(e as Error).message}`); setCargando(false) } })
     return () => { vigente = false }
   }, [grupoId])
+
+  // En una página, el área la puede cambiar quien lo monta (la tabla de notas del expediente).
+  useEffect(() => { if (enPagina && asignaturaId) setAreaId(asignaturaId) }, [enPagina, asignaturaId])
 
   useEffect(() => {
     if (!areaId) return
@@ -215,8 +224,8 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
     setAviso(hecho ? null : 'No se ha impreso nada.')
   }
 
-  return (
-    <Dialogo anidado ancho={860} antetitulo="ANÁLISIS FRENTE AL GRUPO" titulo={nombre} onCerrar={onCerrar} data-analisis-alumno>
+  const contenido = (
+    <>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', margin: '12px 0 4px' }}>
           <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -231,7 +240,7 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
         </div>
         {aviso && <div role="alert" style={{ padding: '8px 12px', borderRadius: 8, fontSize: 12.5, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)' }}>{aviso}</div>}
 
-        <div style={{ marginTop: 10 }}><HistorialTutorias alumnoId={alumno.id!} grupoId={grupoId} /></div>
+        {!enPagina && <div style={{ marginTop: 10 }}><HistorialTutorias alumnoId={alumno.id!} grupoId={grupoId} /></div>}
 
         {cargando && <p style={{ color: 'var(--gris-600)' }}>Calculando…</p>}
         {!cargando && !areas.length && <p style={{ color: 'var(--gris-600)' }}>La clase todavía no tiene áreas.</p>}
@@ -433,6 +442,12 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
           onCerrar={() => setInformeDe(null)}
         />
       )}
+    </>
+  )
+  if (enPagina) return <div data-analisis-alumno>{contenido}</div>
+  return (
+    <Dialogo anidado ancho={860} antetitulo="ANÁLISIS FRENTE AL GRUPO" titulo={nombre} onCerrar={onCerrar} data-analisis-alumno>
+      {contenido}
     </Dialogo>
   )
 }

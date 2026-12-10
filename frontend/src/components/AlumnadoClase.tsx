@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useT } from '@/i18n'
 import { useAppStore } from '@/store/useAppStore'
 import {
   crearAlumno as dbCrearAlumno, getAlumnosByGrupo,
@@ -107,6 +109,7 @@ export default function AlumnadoClase({ grupoId, modoAnon = false, onToggleAnon,
     alCambiar?.()
   }
 
+  const tr = useT()
   return (
     <div data-alumnado-clase>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
@@ -183,6 +186,12 @@ export default function AlumnadoClase({ grupoId, modoAnon = false, onToggleAnon,
             ) : (<>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{a.apellidos}</div>
               <div style={{ fontSize: 14, color: 'var(--gris-600)' }}>{a.nombre}</div>
+              {/* Todo lo del alumno en una página: notas, análisis, tutorías, medidas y datos */}
+              <Link className="btn-secondary" to={`/expediente/${a.id}?grupo_id=${grupoId}`} data-expediente-abrir={a.id}
+                aria-label={tr('expediente.abrirDe', { nombre: `${a.nombre} ${a.apellidos}` })}
+                style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, marginTop: 8, fontSize: 13, textDecoration: 'none' }}>
+                {tr('expediente.abrir')}
+              </Link>
             </>)}
             <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               {a.neae && sensibles.neae ? <span className="badge" style={{ background: 'var(--ambar-100)', color: 'var(--ambar-500)', fontSize: 11 }}>NEAE</span> : null}
