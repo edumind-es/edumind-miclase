@@ -214,6 +214,9 @@ async function principal() {
     const equipos = join(scratch, 'equipos.mjs')
     await paquete('pruebas/equipos.test.ts', equipos, ['--platform=node', '--format=esm'])
     await suite('equipos y agrupamientos: reparto y alcance', 'node', [equipos])
+    const mediosGrupos = join(scratch, 'medios-grupos.mjs')
+    await paquete('pruebas/medios-grupos.test.ts', mediosGrupos, ['--platform=node', '--format=esm'])
+    await suite('medios grupos equilibrados: motor adaptado de David Cordones', 'node', [mediosGrupos])
 
     const recuperacion = join(scratch, 'recuperacion.mjs')
     await paquete('pruebas/recuperacion.test.ts', recuperacion, ['--platform=node', '--format=esm'])

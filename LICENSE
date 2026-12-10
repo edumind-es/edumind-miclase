@@ -17,5 +17,10 @@ bundled with his permission. That folder is licensed under the GNU AGPL v3
 only (text in frontend/public/aulamap/LICENSE); the EUPL-1.2 option does not
 apply to it. See NOTICE.
 
+Exception: frontend/src/db/mediosGrupos.ts is a TypeScript adaptation of the
+algorithm of "Generador de Mitjos Grups de Desdoblament", (c) 2026 David
+Cordones, published under the GNU AGPL v3. That file is licensed under the
+GNU AGPL v3 only; the EUPL-1.2 option does not apply to it. See NOTICE.
+
 Trademarks, logos and brand assets are not licensed under the software
 license. See TRADEMARKS.md.
