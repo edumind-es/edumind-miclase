@@ -13,6 +13,15 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Documentación
+- **PRIVACIDAD.md dice lo que el servidor hace hoy.** En la instalación
+  oficial el buzón está cerrado desde el 1/11/2026 y el currículo viaja
+  dentro de la app: el servidor solo reparte la aplicación y el modelo del
+  traductor a galego. El documento separa lo que hace el servicio oficial de
+  lo que trae el programa para quien instale su propio servidor con buzón, y
+  nombra lo único que queda de reserva (leer un PDF de programación, solo si
+  el docente lo acepta) y las cuentas de docente de antes del cierre.
+
 ## [2.16.0] — 2026-12-10
 
 ### Añadido
