@@ -234,9 +234,10 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
               {areas.map(a => <option key={a.id} value={a.id}>{a.nombre_display || a.nombre}</option>)}
             </select>
           </label>
-          <button className="btn-secondary" data-analisis-imprimir disabled={!analisis || sinDatos} onClick={imprimirInforme} style={{ fontSize: 13 }}>
+          {/* En el expediente se imprime desde la sección, eligiendo para quién */}
+          {!enPagina && <button className="btn-secondary" data-analisis-imprimir disabled={!analisis || sinDatos} onClick={imprimirInforme} style={{ fontSize: 13 }}>
             Imprimir informe
-          </button>
+          </button>}
         </div>
         {aviso && <div role="alert" style={{ padding: '8px 12px', borderRadius: 8, fontSize: 12.5, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)' }}>{aviso}</div>}
 

@@ -1159,6 +1159,32 @@ edumind_miclase/
   comparativas. Textos en `i18n/textos.ts` (`expediente.*`). Pendiente:
   imprimir por secciones y por destinatario, calificar solo a ese alumno y
   los datos personales y médicos (sin decidir).
+- **El expediente se imprime eligiendo primero para quién** (dic 2026,
+  fase 3; `expediente.test.ts` y el paso 2b de `expediente-ui.test.mjs`).
+  `db/expediente.ts` (puro) decide qué SECCIONES (`notas`, `analisis`,
+  `respuestas`, `tutorias`, `medidas`, `datos`) se ofrecen a cada
+  destinatario y cuáles salen marcadas (`seccionesPara`; `seccionesValidas`
+  descarta lo que no le toca aunque se pida) y cuándo se dan las cifras del
+  grupo de una nota (`comparaCon`: alumnado nunca; familia con
+  `MINIMO_GRUPO`; docente y acta siempre). Al alumnado, notas y respuestas;
+  a la familia todo menos `datos` (las observaciones son notas del docente),
+  con `medidas` sin marcar; docente todo; acta lo académico marcado.
+  `informes/expediente.ts` (`documentoExpediente`, Lámina, puro) monta el
+  documento con lo que reúne `informes/expedienteDatos.ts`
+  (`reunirExpediente`: todas las áreas de la clase) y pasa las respuestas
+  por `paraDestinatario`; marca `data-expediente-para` y
+  `data-expediente-doc="<sección>"`. El diálogo es `ImprimirExpediente`
+  (`[data-imprimir-expediente]`: `[data-imprimir-exp-para]`,
+  `[data-imprimir-exp-explica]`, `[data-imprimir-exp-seccion]`,
+  `[data-imprimir-exp-imprimir]`, `[data-imprimir-exp-guardar]`); abre
+  «para mí». Se abre con `[data-expediente-imprimir]` (entero) o con
+  `[data-expediente-imprimir-seccion]` de cada sección (solo esa; la del
+  área trae `analisis` y `respuestas`). Dentro del expediente,
+  `AnalisisAlumno` no enseña su «Imprimir informe»: ese documento no sabe
+  de destinatarios. **`documentoAnalisisAlumno` y los informes de examen y
+  de actividad siguen con su regla de antes** (con nombre → `MINIMO_GRUPO`
+  para todos); pasarlos por destinatario está pendiente. Las medidas solo
+  salen con NEAE encendido en el aparato.
 - **El informe de una prueba tiene dos lecturas: «El grupo» y «Un alumno»**
   (nov 2026, `PROPUESTA_EXAMENES_E_INSTRUMENTOS.html`, fase 5).
   `InformePrueba` lleva `[data-informe-de="grupo"|"alumno"]`; con un alumno

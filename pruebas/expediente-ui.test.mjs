@@ -74,6 +74,41 @@ try {
     await p.setViewportSize({ width: 1440, height: 900 })
   }
 
+  console.log('\n2b. Imprimir: primero para quién, después qué entra')
+  {
+    await exp.locator('[data-expediente-imprimir]').click()
+    const dlg = p.locator('[data-imprimir-expediente]')
+    await dlg.waitFor({ timeout: 5000 })
+    const secciones = () => dlg.locator('[data-imprimir-exp-seccion]').evaluateAll(els => els.map(e => `${e.getAttribute('data-imprimir-exp-seccion')}:${e.checked ? 1 : 0}`).join())
+    ok(await dlg.locator('[data-imprimir-exp-para="docente"]').getAttribute('aria-pressed') === 'true', 'abre «para mí»')
+    ok(await secciones() === 'notas:1,analisis:1,respuestas:1,tutorias:1,datos:1', 'con todo marcado (sin medidas: NEAE está apagado)', await secciones())
+    await dlg.locator('[data-imprimir-exp-para="familia"]').click()
+    ok(await secciones() === 'notas:1,analisis:1,respuestas:1,tutorias:1', 'a la familia no se le ofrecen las observaciones del docente', await secciones())
+    await dlg.locator('[data-imprimir-exp-para="alumnado"]').click()
+    ok(await secciones() === 'notas:1,respuestas:1', 'al alumno, sus notas y sus respuestas', await secciones())
+    ok(/sin ninguna comparaci/i.test(await dlg.locator('[data-imprimir-exp-explica]').innerText()), 'y se dice que va sin comparar con la clase')
+    const [fichero] = await Promise.all([p.waitForEvent('download'), dlg.locator('[data-imprimir-exp-guardar]').click()])
+    ok(/^expediente-.+-alumnado\.html$/.test(fichero.suggestedFilename()), 'se guarda con su nombre y para quién es', fichero.suggestedFilename())
+    const html = (await import('node:fs')).readFileSync(await fichero.path(), 'utf8')
+    ok(html.includes('data-expediente-para="alumnado"') && html.includes('data-expediente-doc="notas"') && !html.includes('med. '), 'el documento del alumno lleva sus notas y ninguna mediana del grupo')
+    await dlg.locator('[data-imprimir-exp-seccion="notas"]').uncheck()
+    await dlg.locator('[data-imprimir-exp-seccion="respuestas"]').uncheck()
+    ok(await dlg.locator('[data-imprimir-exp-imprimir]').isDisabled(), 'sin ninguna sección no se puede imprimir')
+    await dlg.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await dlg.waitFor({ state: 'detached', timeout: 5000 })
+
+    // Desde una sección: sale solo esa.
+    await exp.locator('[data-expediente-imprimir-seccion="tutorias"]').click()
+    await dlg.waitFor({ timeout: 5000 })
+    ok(await secciones() === 'notas:0,analisis:0,respuestas:0,tutorias:1,datos:0', '«Imprimir» en una sección la trae sola marcada', await secciones())
+    const [suelta] = await Promise.all([p.waitForEvent('download'), dlg.locator('[data-imprimir-exp-guardar]').click()])
+    const htmlSuelta = (await import('node:fs')).readFileSync(await suelta.path(), 'utf8')
+    ok(htmlSuelta.includes('Tutorías y acuerdos') && !htmlSuelta.includes('data-expediente-doc="notas"') && htmlSuelta.includes('data-expediente-para="docente"'), 'y el documento lleva solo las tutorías')
+    await p.screenshot({ path: `${TIROS}/expediente-03-imprimir.png` })
+    await dlg.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await dlg.waitFor({ state: 'detached', timeout: 5000 })
+  }
+
   console.log('\n3. Editar la ficha sin salir')
   await exp.locator('[data-expediente-editar]').click()
   const ficha = p.getByRole('dialog', { name: 'Editar alumno' })

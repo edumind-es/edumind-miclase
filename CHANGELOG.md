@@ -27,6 +27,12 @@ sitios y sella esa sección con la versión y la fecha.
   evidencias y sus datos. Se abre con «Expediente» en el alumnado de la
   clase y desde la ficha rápida del Calificador, y se pasa de un alumno al
   siguiente sin volver a la lista.
+- **Imprimir el expediente, por partes o entero, eligiendo para quién.** Al
+  imprimir se elige primero el destinatario —el alumno, la familia, tú o la
+  sesión de evaluación— y después qué secciones entran. Lo que se entrega al
+  alumno no compara con la clase; el de la familia compara con la clase; el
+  tuyo y el de la sesión de evaluación llevan además a los compañeros de
+  media parecida. Cada sección tiene su propio «Imprimir».
 
 ## [2.13.0] — 2026-12-09
 

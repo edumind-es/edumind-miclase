@@ -29,6 +29,8 @@ import HistorialTutorias from '@/components/HistorialTutorias'
 import MedidasAlumno from '@/components/MedidasAlumno'
 import EvidenciasGaleria from '@/components/EvidenciasGaleria'
 import { EditarAlumno } from '@/components/AlumnadoClase'
+import ImprimirExpediente from '@/components/ImprimirExpediente'
+import type { SeccionExpediente } from '@/db/expediente'
 
 const TRIMESTRES = [1, 2, 3] as const
 const cifra = (v: number | null | undefined) => v == null ? '—' : v.toFixed(2).replace('.', ',')
@@ -40,10 +42,18 @@ const tituloSeccion = { fontSize: 17, fontWeight: 700, margin: '0 0 10px' } as c
 type Abierto = 'ficha' | 'medidas' | 'evidencias' | null
 
 /** Una sección del expediente, con su ancla: la fase de imprimir las recorre por `data-expediente-seccion`. */
-function Seccion({ id, titulo, children }: { id: string; titulo: string; children: React.ReactNode }) {
+function Seccion({ id, titulo, alImprimir, children }: { id: string; titulo: string; alImprimir?: () => void; children: React.ReactNode }) {
+  const tr = useT()
   return (
     <section className="card" id={`expediente-${id}`} data-expediente-seccion={id} style={{ padding: '16px 18px', marginBottom: 14 }}>
-      <h2 style={tituloSeccion}>{titulo}</h2>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+        <h2 style={{ ...tituloSeccion, margin: 0, flex: '1 1 200px' }}>{titulo}</h2>
+        {alImprimir && (
+          <button type="button" className="btn-secondary" data-expediente-imprimir-seccion={id} style={{ ...boton, fontSize: 13 }} onClick={alImprimir}>
+            <Icono nombre="informes" lado={16} /> {tr('imprimirExp.abrirSeccion')}
+          </button>
+        )}
+      </div>
       {children}
     </section>
   )
@@ -68,6 +78,8 @@ export default function ExpedientePage() {
   const [evidencias, setEvidencias] = useState<number | null>(null)
   const [areaId, setAreaId] = useState<number | null>(null)
   const [abierto, setAbierto] = useState<Abierto>(null)
+  // undefined: cerrado · null: el expediente entero · una lista: solo esas secciones
+  const [imprimiendo, setImprimiendo] = useState<SeccionExpediente[] | null | undefined>(undefined)
   const [aviso, setAviso] = useState<string | null>(null)
   // Sube al cerrar un editor: el nombre, las notas o las medidas pueden haber cambiado.
   const [vuelta, setVuelta] = useState(0)
@@ -138,6 +150,9 @@ export default function ExpedientePage() {
             {alumno.neae && sensibles.neae ? <span className="badge" style={{ marginLeft: 10, fontSize: 11, verticalAlign: 'middle' }}>NEAE</span> : null}
           </h1>
         </div>
+        <button type="button" className="btn-primary" data-expediente-imprimir style={boton} onClick={() => setImprimiendo(null)}>
+          <Icono nombre="informes" lado={16} /> {tr('imprimirExp.abrir')}
+        </button>
         <Link className="btn-secondary" to={alAlumnado} data-expediente-volver style={boton}>
           <Icono nombre="alumnado" lado={16} /> {tr('expediente.volver')}
         </Link>
@@ -151,7 +166,7 @@ export default function ExpedientePage() {
 
       {aviso && <div role="alert" style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--mal-tinta)' }}>{aviso}</div>}
 
-      <Seccion id="notas" titulo={tr('expediente.notas')}>
+      <Seccion id="notas" titulo={tr('expediente.notas')} alImprimir={() => setImprimiendo(['notas'])}>
         {areas.length === 0 ? <p style={{ margin: 0, color: 'var(--gris-600)' }}>{tr('expediente.sinAreas')}</p> : (
           <>
             <div style={{ overflowX: 'auto' }}>
@@ -194,12 +209,12 @@ export default function ExpedientePage() {
       </Seccion>
 
       {areaId != null && (
-        <Seccion id="area" titulo={tr('expediente.porArea')}>
+        <Seccion id="area" titulo={tr('expediente.porArea')} alImprimir={() => setImprimiendo(['analisis', 'respuestas'])}>
           <AnalisisAlumno key={`${alumno.id}:${vuelta}`} enPagina alumno={alumno} grupoId={grupoId} asignaturaId={areaId} onCerrar={() => {}} />
         </Seccion>
       )}
 
-      <Seccion id="tutorias" titulo={tr('expediente.tutorias')}>
+      <Seccion id="tutorias" titulo={tr('expediente.tutorias')} alImprimir={() => setImprimiendo(['tutorias'])}>
         <HistorialTutorias key={alumno.id} alumnoId={alumno.id!} grupoId={grupoId} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
           <Link className="btn-secondary" to={`/tutorias?alumno=${alumno.id}`} data-expediente-tutorias style={boton}>{tr('expediente.verTutorias')}</Link>
@@ -208,7 +223,7 @@ export default function ExpedientePage() {
       </Seccion>
 
       {sensibles.neae && (
-        <Seccion id="medidas" titulo={tr('expediente.medidas')}>
+        <Seccion id="medidas" titulo={tr('expediente.medidas')} alImprimir={() => setImprimiendo(['medidas'])}>
           {conMedidas.length === 0
             ? <p style={{ margin: '0 0 10px', color: 'var(--gris-600)' }}>{tr('expediente.sinMedidas')}</p>
             : (
@@ -237,7 +252,7 @@ export default function ExpedientePage() {
         </Seccion>
       )}
 
-      <Seccion id="datos" titulo={tr('expediente.datos')}>
+      <Seccion id="datos" titulo={tr('expediente.datos')} alImprimir={() => setImprimiendo(['datos'])}>
         <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: '0 0 12px', fontSize: 14 }}>
           <dt style={{ color: 'var(--gris-600)' }}>{tr('expediente.clase')}</dt><dd style={{ margin: 0 }}>{grupo.nombre}</dd>
           {alumno.codigo_cifrado && <><dt style={{ color: 'var(--gris-600)' }}>{tr('expediente.codigo')}</dt><dd style={{ margin: 0, fontFamily: 'var(--f-mono, monospace)' }}>{alumno.codigo_cifrado}</dd></>}
@@ -256,6 +271,9 @@ export default function ExpedientePage() {
         <EditarAlumno alumno={alumno} grupoId={grupoId} onCerrar={() => setAbierto(null)} onGuardado={cerrarEditor} />
       )}
       {abierto === 'medidas' && <MedidasAlumno alumno={alumno} grupo={grupo} onCerrar={cerrarEditor} onCambio={() => setVuelta(v => v + 1)} />}
+      {imprimiendo !== undefined && (
+        <ImprimirExpediente alumno={alumno} grupo={grupo} areas={areas} soloSecciones={imprimiendo} onCerrar={() => setImprimiendo(undefined)} />
+      )}
       {abierto === 'evidencias' && <EvidenciasGaleria alumno={alumno} onClose={cerrarEditor} />}
     </div>
   )
