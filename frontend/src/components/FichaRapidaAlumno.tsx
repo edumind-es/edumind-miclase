@@ -13,6 +13,8 @@
  */
 import HistorialTutorias from '@/components/HistorialTutorias'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useT } from '@/i18n'
 import { getAsignaturas, getResumenCurso } from '@/db/queries'
 import type { NotaArea } from '@/db/calculo'
 import type { Alumno, Asignatura, Grupo, Medida } from '@/db/localDb'
@@ -46,6 +48,7 @@ const cifra = (v: number | null | undefined) => v == null ? '—' : v.toFixed(2)
 
 export default function FichaRapidaAlumno({ alumno, grupo, asignaturaId, onCerrar, onCambio }: Props) {
   const sensibles = useDatosSensibles()
+  const tr = useT()
   const [pestana, setPestana] = useState<Pestana>('area')
   const [abierto, setAbierto] = useState<Abierto>(null)
   const [areas, setAreas] = useState<Asignatura[]>([])
@@ -191,6 +194,10 @@ export default function FichaRapidaAlumno({ alumno, grupo, asignaturaId, onCerra
             <button type="button" className="btn-secondary" style={boton} data-ficha-rapida-editar onClick={() => setAbierto('ficha')}>
               Editar la ficha…
             </button>
+            <Link className="btn-secondary" to={`/expediente/${alumno.id}?grupo_id=${grupo.id}`} data-ficha-rapida-expediente
+              style={{ ...boton, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+              {tr('expediente.abrir')}
+            </Link>
             {sensibles.neae && (
               <button type="button" className="btn-secondary" style={boton} data-ficha-rapida-medidas-todas onClick={() => setAbierto('medidas-todas')}>
                 Medidas en todas las áreas…

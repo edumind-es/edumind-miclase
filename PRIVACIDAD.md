@@ -11,7 +11,7 @@ ciertos. Todo lo que se afirma aquí es comprobable en el código fuente
 (AGPL-3.0-or-later / EUPL-1.2) y buena parte está cubierto por pruebas
 automáticas en `pruebas/`.
 
-Última revisión: 8 de noviembre de 2026 (seguimiento de tutorías).
+Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno).
 
 ---
 
@@ -48,7 +48,8 @@ aplicación insiste con las copias de seguridad.
 | Evidencias: fotografías, audio y vídeo de producciones | Justificar la calificación |
 | Asistencia | Control de faltas |
 | Tutorías: fecha, tipo, alumnado, asistentes y su relación (madre, orientadora…), temas tratados, acuerdos y su seguimiento, próxima cita | Registro de las tutorías y sus actas |
-| Fecha de nacimiento *(campo opcional, no se pide en la interfaz)* | — |
+| Fecha de nacimiento y contacto de la familia *(opcionales; se escriben en la ficha, no se piden en el alta)* | Conocer al alumno y saber con quién hablar |
+| Salud: alergias y pautas de actuación *(opcional; apagado de serie)* | Saber cómo actuar en el aula |
 
 **Ninguno de estos datos se transmite a EDUmind en claro, en ninguna
 circunstancia.**
@@ -319,6 +320,24 @@ la activa en la configuración de ese dispositivo.
   sensibles», con un aviso. Un aparato que ya los tenía en uso al actualizar
   los conserva encendidos. Apagarlos no borra nada: dejan de ofrecerse y de
   mostrarse, también en los informes.
+- Los **datos de salud** del alumno (10 de diciembre de 2026) son un campo de
+  texto libre en su ficha, pensado para alergias y pautas de actuación, no
+  para diagnósticos. Son categoría especial (art. 9 RGPD) y van tras su
+  propio interruptor en «Datos sensibles», **apagado de serie**: sin él no se
+  ofrecen ni se enseñan, y lo que hubiera guardado se conserva sin tocar. Al
+  imprimir el expediente solo se ofrecen en el documento del docente y en el
+  de la sesión de evaluación, **nunca salen marcados** y no se ofrecen en lo
+  que se entrega al alumnado o a la familia. Como el resto de la ficha,
+  viven en el dispositivo; si se usa algún camino de sincronización viajan
+  cifrados de extremo a extremo. Antes de usarlos conviene valorarlo con el
+  delegado de protección de datos.
+- El **expediente impreso** de un alumno (10 de diciembre de 2026) se saca
+  eligiendo para quién es. Lo que se entrega al alumnado no lleva ninguna
+  comparación con la clase; el de la familia compara solo con la clase y
+  calla sus cifras cuando salen de menos de cinco notas; el del docente y el
+  de la sesión de evaluación llevan además a los compañeros de media
+  parecida y no son para entregar. Las observaciones del docente y el
+  contacto de la familia solo salen en estos dos últimos.
 - Las **medidas de atención a la diversidad** (adaptación curricular y refuerzo
   educativo, por alumno y área; noviembre de 2026) son dato de NEAE y van tras
   el mismo interruptor: sin él no se ofrecen, no se enseñan ni salen en los

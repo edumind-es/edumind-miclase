@@ -36,8 +36,16 @@ export interface Alumno extends Sincronizable {
   apellidos: string
   /** Reservado: no hay interfaz que lo escriba todavía (falta foto de alumno). */
   foto_path?: string
-  /** Reservado: no se pide en el alta. */
+  /** 'AAAA-MM-DD'. No se pide en el alta: se escribe en la ficha. */
   fecha_nacimiento?: string
+  /** Con quién hablar de la familia y cómo: texto libre, sin índice. */
+  contacto_familia?: string
+  /**
+   * Salud: alergias y pautas de actuación (art. 9 RGPD). Texto libre, sin
+   * índice. Solo se enseña y se edita con el interruptor de salud encendido
+   * en el aparato (`db/datosSensibles.ts`); apagado, se conserva tal cual.
+   */
+  salud?: string
   neae: number
   etiquetas: string   // JSON array string
   observaciones?: string

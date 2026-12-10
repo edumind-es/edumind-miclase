@@ -24,7 +24,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5173'
 const nav = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
 const ctx = await nav.newContext({ permissions: ['camera'], viewport: { width: 1100, height: 800 } })
 // Quitar el detector nativo antes de que cargue nada: así se comporta como WKWebView
-await ctx.addInitScript(() => { delete window.BarcodeDetector })
+await ctx.addInitScript(() => { delete window.BarcodeDetector; performance.setResourceTimingBufferSize(5000) })
 const p = await ctx.newPage()
 const errores = []
 p.on('pageerror', e => errores.push(e.message))
@@ -104,6 +104,9 @@ console.log('\n  — con play() rechazado, como en iOS —')
   const ctx2 = await nav.newContext({ permissions: ['camera'], viewport: { width: 1100, height: 800 } })
   await ctx2.addInitScript(() => {
     delete window.BarcodeDetector
+    // El navegador solo recuerda 250 recursos; el servidor de desarrollo sirve
+    // un fichero por módulo y la app ya pasa de ahí antes de pedir jsQR.
+    performance.setResourceTimingBufferSize(5000)
     HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('NotAllowedError'))
   })
   const p2 = await ctx2.newPage()

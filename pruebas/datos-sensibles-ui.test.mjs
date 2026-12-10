@@ -47,7 +47,7 @@ try {
   console.log('\n1. Aparato nuevo: los dos apagados')
   {
     const { ctx, p } = await aparato({ conNeae: false })
-    ok(JSON.stringify(await eleccion(p)) === JSON.stringify({ neae: false, evidencias: false }), 'la elección queda escrita: apagados')
+    ok(JSON.stringify(await eleccion(p)) === JSON.stringify({ neae: false, evidencias: false, salud: false }), 'la elección queda escrita: apagados, también la salud')
     ok(await p.getByRole('button', { name: /Evidencias de/ }).count() === 0, 'no se ofrece la galería de evidencias')
     await p.getByRole('button', { name: /Editar Brais Outeiro/ }).click()
     ok(await p.getByText(/Necesidades específicas de apoyo educativo/).count() === 0, 'la ficha no ofrece marcar NEAE')
@@ -61,7 +61,7 @@ try {
       await p.locator(`[data-sensible="${clave}"]:checked`).waitFor({ timeout: 5000 })
       await p.locator('[data-confirmar]').waitFor({ state: 'detached', timeout: 5000 })
     }
-    ok(JSON.stringify(await eleccion(p)) === JSON.stringify({ neae: true, evidencias: true }), 'la elección se guarda')
+    ok(JSON.stringify(await eleccion(p)) === JSON.stringify({ neae: true, evidencias: true, salud: false }), 'la elección se guarda, y la salud sigue apagada')
     ok(await p.getByRole('button', { name: /Evidencias de/ }).count() === 2, 'la galería vuelve en cada alumno')
     await p.getByRole('button', { name: /Editar Brais Outeiro/ }).click()
     ok(await p.getByText(/Necesidades específicas de apoyo educativo/).count() === 1, 'y la ficha ofrece marcar NEAE')

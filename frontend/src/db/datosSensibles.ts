@@ -1,7 +1,8 @@
 /**
- * Datos sensibles: el indicador NEAE y las evidencias en foto, audio y vídeo.
+ * Datos sensibles: el indicador NEAE, las evidencias en foto, audio y vídeo,
+ * y los datos de salud del alumno (alergias, pautas de actuación).
  *
- * Los dos vienen APAGADOS en un aparato nuevo. El indicador NEAE puede revelar
+ * Los tres vienen APAGADOS en un aparato nuevo. El indicador NEAE puede revelar
  * salud o discapacidad (art. 9 RGPD) y las evidencias son imagen y voz de
  * menores; el anteproyecto de Lei de educación dixital (arts. 17.4 y 31.5)
  * pide autorización y «extremar precauciones». Quien los necesite los
@@ -19,16 +20,16 @@
 import { useEffect, useState } from 'react'
 import { db } from './localDb'
 
-export type DatosSensibles = { neae: boolean; evidencias: boolean }
+export type DatosSensibles = { neae: boolean; evidencias: boolean; salud: boolean }
 
 const CLAVE = 'miclase.sensibles'
 const EVENTO = 'miclase:sensibles'
-const APAGADOS: DatosSensibles = { neae: false, evidencias: false }
+const APAGADOS: DatosSensibles = { neae: false, evidencias: false, salud: false }
 
 function leer(): DatosSensibles | null {
   try {
     const v = JSON.parse(localStorage.getItem(CLAVE) || 'null')
-    return v && typeof v === 'object' ? { neae: v.neae === true, evidencias: v.evidencias === true } : null
+    return v && typeof v === 'object' ? { neae: v.neae === true, evidencias: v.evidencias === true, salud: v.salud === true } : null
   } catch { return null }
 }
 
@@ -54,13 +55,18 @@ export function verEvidencias(): boolean {
   return datosSensiblesAhora().evidencias
 }
 
+export function verSalud(): boolean {
+  return datosSensiblesAhora().salud
+}
+
 /** Lo que hay guardado en este aparato, para decir qué se esconde al apagar. */
-export async function contarDatosSensibles(): Promise<{ neae: number; evidencias: number }> {
-  const [neae, evidencias] = await Promise.all([
+export async function contarDatosSensibles(): Promise<{ neae: number; evidencias: number; salud: number }> {
+  const [neae, evidencias, salud] = await Promise.all([
     db.alumnos.filter(a => !a.deleted_at && !!a.neae).count(),
     db.evidencias.filter(e => !e.deleted_at).count(),
+    db.alumnos.filter(a => !a.deleted_at && !!a.salud?.trim()).count(),
   ])
-  return { neae, evidencias }
+  return { neae, evidencias, salud }
 }
 
 /**
@@ -73,7 +79,7 @@ export async function resolverDatosSensibles(): Promise<DatosSensibles> {
   let d = APAGADOS
   try {
     const n = await contarDatosSensibles()
-    d = { neae: n.neae > 0, evidencias: n.evidencias > 0 }
+    d = { neae: n.neae > 0, evidencias: n.evidencias > 0, salud: n.salud > 0 }
   } catch { /* sin base todavía: apagados */ }
   escribir(d)
   return d

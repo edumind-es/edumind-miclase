@@ -1108,6 +1108,115 @@ edumind_miclase/
   **no da cifras del grupo con menos de `MINIMO_GRUPO` (5) notas**: de tres
   se deducen las de los compañeros. El informe de una prueba sigue siendo
   del grupo y sin nombres.
+- **Las respuestas de un alumno se cruzan entre exámenes, y la comparativa
+  depende de a quién va el documento** (dic 2026, fase 1 del expediente del
+  alumno; `db/respuestasAlumno.ts`, puro, `respuestas-alumno.test.ts`).
+  `respuestasDeAlumno(examenes, alumno, notasArea?)` da cada pregunta
+  corregida de los exámenes de un área (`examenesDeArea`) con su acierto de
+  la clase y de los de media parecida (`{ pct, n }`), y los criterios a los
+  que va: el suyo si el examen lo evalúa (`criterioPropio`) o, si no, todos
+  los del examen. No calcula nada: es `analizarExamen` pasado dos veces
+  (`PreguntaAnalizada.nGrupo` dice de cuántos exámenes sale el índice).
+  `resumenPorCriterio` y `resumenPorAspecto` agrupan a través de los
+  exámenes, ponderando por los puntos de cada pregunta; las preguntas sin
+  criterio propio van juntas (`clave: null`) para no inflar cada criterio.
+  `flojo` es menos de la mitad; `bajoLaClase`, `MARGEN_BAJO_CLASE` (20)
+  puntos o más bajo la clase. **Decisión de Luis (10/12/2026): lo que se
+  entrega al alumnado no compara; el informe para la familia, el del docente
+  y el acta de evaluación sí.** Lo aplica una sola función,
+  `paraDestinatario(respuestas, 'alumnado'|'familia'|'docente'|'acta')`:
+  alumnado sin comparativas; familia solo frente a la clase y sin cifra con
+  menos de `MINIMO_GRUPO` exámenes; docente y acta, todo. Un documento nuevo
+  sobre un alumno pasa por ella, no decide por su cuenta. La pantalla es la
+  sección `[data-analisis-respuestas]` de `AnalisisAlumno` (docente):
+  `[data-respuestas-criterio]` (con `data-flojo`, `data-bajo-clase`),
+  `[data-respuestas-aspecto]`, `[data-respuestas-falladas-toggle]` y
+  `[data-respuesta-fallada]` con `[data-respuesta-grupo]` y
+  `[data-respuesta-criterios]`. Sus textos están en `i18n/textos.ts`
+  (`respuestas.*`); el resto del diálogo sigue a mano. La hoja del examen
+  para el alumnado y los documentos que ya había no cambian todavía.
+- **El expediente del alumno es una página, y no calcula ni guarda nada**
+  (dic 2026, fase 2; `pages/Expediente/ExpedientePage.tsx`, ruta
+  `/expediente/<alumno>?grupo_id=<clase>`; `expediente-ui.test.mjs`). Reúne
+  lo que estaba en tres diálogos. La clase es la de `?grupo_id=` o la activa
+  (como la pestaña «Alumnado», puede no ser la de la barra) y el alumno se
+  busca en ella: si no está, `[data-expediente-vacio]`. Secciones, cada una
+  `<section data-expediente-seccion>` (la fase de imprimir las recorrerá):
+  `notas` (todas las áreas con `getResumenCurso`, fila
+  `[data-expediente-area]`, `[data-expediente-final]`,
+  `[data-expediente-ver-area]`), `area` (`AnalisisAlumno` con `enPagina`:
+  sin diálogo, sin historial de tutorías y siguiendo el área que le dan),
+  `tutorias` (`HistorialTutorias`, `[data-expediente-preparar]`), `medidas`
+  (solo con NEAE a la vista), `evidencias` (solo encendidas) y `datos`
+  (`[data-expediente-observaciones]`, `[data-expediente-editar]`). Editar
+  abre lo de siempre (`EditarAlumno`, `MedidasAlumno`, `EvidenciasGaleria`)
+  y al cerrar se relee. `[data-expediente-anterior]` y `-siguiente` recorren
+  la clase; `[data-expediente-volver]` va a su alumnado. Se entra por
+  `[data-expediente-abrir]` (tarjeta del alumno en `AlumnadoClase`; no sale
+  en modo anónimo) y `[data-ficha-rapida-expediente]` («Todas las áreas» de
+  la ficha rápida). El marco Lámina la marca en «Mis clases»
+  (`tambien: ['/expediente']`). Es pantalla del docente: todas las
+  comparativas. Textos en `i18n/textos.ts` (`expediente.*`). Pendiente:
+  imprimir por secciones y por destinatario, calificar solo a ese alumno y
+  los datos personales y médicos (sin decidir).
+- **El expediente se imprime eligiendo primero para quién** (dic 2026,
+  fase 3; `expediente.test.ts` y el paso 2b de `expediente-ui.test.mjs`).
+  `db/expediente.ts` (puro) decide qué SECCIONES (`notas`, `analisis`,
+  `respuestas`, `tutorias`, `medidas`, `datos`) se ofrecen a cada
+  destinatario y cuáles salen marcadas (`seccionesPara`; `seccionesValidas`
+  descarta lo que no le toca aunque se pida) y cuándo se dan las cifras del
+  grupo de una nota (`comparaCon`: alumnado nunca; familia con
+  `MINIMO_GRUPO`; docente y acta siempre). Al alumnado, notas y respuestas;
+  a la familia todo menos `datos` (las observaciones son notas del docente),
+  con `medidas` sin marcar; docente todo; acta lo académico marcado.
+  `informes/expediente.ts` (`documentoExpediente`, Lámina, puro) monta el
+  documento con lo que reúne `informes/expedienteDatos.ts`
+  (`reunirExpediente`: todas las áreas de la clase) y pasa las respuestas
+  por `paraDestinatario`; marca `data-expediente-para` y
+  `data-expediente-doc="<sección>"`. El diálogo es `ImprimirExpediente`
+  (`[data-imprimir-expediente]`: `[data-imprimir-exp-para]`,
+  `[data-imprimir-exp-explica]`, `[data-imprimir-exp-seccion]`,
+  `[data-imprimir-exp-imprimir]`, `[data-imprimir-exp-guardar]`); abre
+  «para mí». Se abre con `[data-expediente-imprimir]` (entero) o con
+  `[data-expediente-imprimir-seccion]` de cada sección (solo esa; la del
+  área trae `analisis` y `respuestas`). Dentro del expediente,
+  `AnalisisAlumno` no enseña su «Imprimir informe»: ese documento no sabe
+  de destinatarios. **`documentoAnalisisAlumno` y los informes de examen y
+  de actividad siguen con su regla de antes** (con nombre → `MINIMO_GRUPO`
+  para todos); pasarlos por destinatario está pendiente. Las medidas solo
+  salen con NEAE encendido en el aparato.
+- **El Calificador puede quedarse en un solo alumno** (dic 2026, fase 4 del
+  expediente; paso 4b de `expediente-ui.test.mjs`). `/evaluacion?alumno=<id>`
+  (se lee una vez, al montar `EvaluacionPage`) deja `alumnos` en esa fila;
+  como todas las vistas y pasadas reciben `alumnos` de ahí, valen sin tocar
+  («Todo el curso» recibe `resumen` con `alumnos` filtrado). Es solo un
+  filtro de lo que se ve: no hay otra forma de calificar ni se guarda nada
+  distinto. Aviso a la vista, no plegado: `[data-solo-alumno]` con
+  `[data-solo-alumno-quitar]` («Ver toda la clase») y
+  `[data-solo-alumno-expediente]`. **Vaciar, mover y pegar columna siguen
+  siendo de toda la clase**, y el aviso lo dice: esas funciones no miran la
+  lista de la pantalla. Un alumno que no es de la clase enseña la clase
+  entera. Se llega con `[data-expediente-calificar]` (fila de cada área en
+  el expediente); abre en la unidad que el Calificador recuerde para esa
+  área. Textos en `i18n/textos.ts` (`soloAlumno.*`).
+- **La salud del alumno va tras su propio interruptor, apagado de serie, y
+  no se imprime sola** (dic 2026, fase 5 del expediente; decisión de Luis:
+  «como NEAE»). `Alumno.salud` (texto libre: alergias y pautas, no
+  diagnósticos), `Alumno.contacto_familia` y `Alumno.fecha_nacimiento` van
+  sin índice ni esquema y se escriben en `EditarAlumno`
+  (`[data-ficha-nacimiento]`, `[data-ficha-contacto]`, `[data-ficha-salud]`
+  con `[data-aviso-salud]`). `DatosSensibles` gana `salud`
+  (`verSalud()`, `[data-sensible="salud"]` en `AjustesDatosSensibles`, con
+  `confirmar`): apagada, la ficha no la ofrece, el expediente no la enseña
+  (`[data-expediente-salud]`) y guardar la ficha NO envía el campo, así que
+  lo guardado se conserva. La primera resolución la enciende si el aparato
+  ya tenía alguna anotada. En el expediente impreso es la sección `salud`:
+  solo se ofrece al docente y al acta, nunca sale marcada y exige el
+  interruptor (`reunirExpediente` con `verSalud`); nacimiento y contacto
+  salen en `datos`, que tampoco va al alumnado ni a la familia. Quien
+  escriba `miclase.sensibles` en una prueba puede omitir `salud` (cuenta
+  como apagada). `PRIVACIDAD.md` lo describe. Un aparato sin actualizar no
+  enseña estos campos y, como `actualizarAlumno` es parcial, no los borra.
 - **El informe de una prueba tiene dos lecturas: «El grupo» y «Un alumno»**
   (nov 2026, `PROPUESTA_EXAMENES_E_INSTRUMENTOS.html`, fase 5).
   `InformePrueba` lleva `[data-informe-de="grupo"|"alumno"]`; con un alumno
@@ -1657,6 +1766,24 @@ edumind_miclase/
   nombres y notas: no es para familias y no aplica `MINIMO_GRUPO`. **Un
   aparato sin actualizar no conoce el tipo**: si vuelve a guardar la sesión
   la deja como tutoría de familia; hay que actualizar todos antes de usarla.
+- **El borrador de la sesión dice también en qué falla cada alumno en sus
+  pruebas, frente a la clase** (dic 2026, fase 6 del expediente; apartado 7
+  de `acta-evaluacion.test.ts`). `AreaDeSesion.examenes` (los de
+  `examenesDeArea`, que `areasDeSesion` reúne) y, por área con nota, una
+  línea «Área — en las pruebas: CE1.1 0 % de acierto en 2 preguntas (la
+  clase, 80 %)… Por aspecto: …» detrás de los criterios flojos: hasta
+  `RESPUESTAS_POR_AREA` (3) criterios y 3 aspectos en los que consigue menos
+  de la mitad de los puntos o queda `MARGEN_BAJO_CLASE` bajo la clase,
+  primero lo que más lo separa de ella. No calcula nada: es
+  `respuestasDeAlumno` → `paraDestinatario` → `resumenPorCriterio` y
+  `resumenPorAspecto`; las preguntas sin criterio propio no se nombran. Cada
+  examen cuenta en el trimestre de su unidad (`ExamenDeArea.trimestre`; sin
+  él —el general—, en todos) y en la final cuentan todos, cruzados.
+  `borradorDeSesion(…, { destinatario })`: `'acta'` si no se dice (todas las
+  cifras); «Preparar tutoría» pasa `'familia'`, porque ese texto acaba en un
+  acta que firma la familia (la clase solo con `MINIMO_GRUPO` exámenes). Sin
+  exámenes el borrador es el de antes. En pantalla solo se ha probado sin
+  exámenes corregidos; con ellos, en la prueba pura.
 - **NEAE y evidencias vienen apagados** (`db/datosSensibles.ts`): un aparato
   nuevo no ofrece marcar NEAE ni capturar foto, audio o vídeo hasta que el
   docente los enciende en Alumnado (`AjustesDatosSensibles`,

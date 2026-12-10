@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useT } from '@/i18n'
 import { useAppStore } from '@/store/useAppStore'
 import {
   crearAlumno as dbCrearAlumno, getAlumnosByGrupo,
@@ -107,6 +109,7 @@ export default function AlumnadoClase({ grupoId, modoAnon = false, onToggleAnon,
     alCambiar?.()
   }
 
+  const tr = useT()
   return (
     <div data-alumnado-clase>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
@@ -183,6 +186,12 @@ export default function AlumnadoClase({ grupoId, modoAnon = false, onToggleAnon,
             ) : (<>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{a.apellidos}</div>
               <div style={{ fontSize: 14, color: 'var(--gris-600)' }}>{a.nombre}</div>
+              {/* Todo lo del alumno en una página: notas, análisis, tutorías, medidas y datos */}
+              <Link className="btn-secondary" to={`/expediente/${a.id}?grupo_id=${grupoId}`} data-expediente-abrir={a.id}
+                aria-label={tr('expediente.abrirDe', { nombre: `${a.nombre} ${a.apellidos}` })}
+                style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, marginTop: 8, fontSize: 13, textDecoration: 'none' }}>
+                {tr('expediente.abrir')}
+              </Link>
             </>)}
             <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               {a.neae && sensibles.neae ? <span className="badge" style={{ background: 'var(--ambar-100)', color: 'var(--ambar-500)', fontSize: 11 }}>NEAE</span> : null}
@@ -441,7 +450,11 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
     apellidos: alumno.apellidos,
     neae: !!alumno.neae,
     observaciones: alumno.observaciones || '',
+    fecha_nacimiento: alumno.fecha_nacimiento || '',
+    contacto_familia: alumno.contacto_familia || '',
+    salud: alumno.salud || '',
   })
+  const tr = useT()
   const [guardando, setGuardando] = useState(false)
 
   useEffect(() => {
@@ -458,6 +471,10 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
       apellidos: form.apellidos.trim(),
       neae: form.neae ? 1 : 0,
       observaciones: form.observaciones.trim() || undefined,
+      fecha_nacimiento: form.fecha_nacimiento || undefined,
+      contacto_familia: form.contacto_familia.trim() || undefined,
+      // Con la salud escondida no se toca: se conserva lo que hubiera
+      ...(sensibles.salud ? { salud: form.salud.trim() || undefined } : {}),
     })
     onGuardado()
   }
@@ -478,7 +495,7 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
   return (
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Editar alumno"
       onClick={e => { if (e.target === e.currentTarget) onCerrar() }}>
-      <div className="card" style={{ width: 'min(430px, 94vw)', padding: 24 }}>
+      <div className="card" style={{ width: 'min(430px, 94vw)', maxHeight: '92dvh', overflowY: 'auto', padding: 24 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Editar alumno</h2>
 
         <label htmlFor="ed-apellidos" style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 4 }}>Apellidos</label>
@@ -520,6 +537,25 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
 
         {/* Historial de tutorías: datos de tutoría, no de NEAE; van siempre a la vista */}
         <HistorialTutorias alumnoId={alumno.id!} grupoId={grupoId} />
+
+        <label htmlFor="ed-nacimiento" style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 4 }}>{tr('ficha.nacimiento')}</label>
+        <input id="ed-nacimiento" type="date" value={form.fecha_nacimiento} data-ficha-nacimiento
+          onChange={e => setForm({ ...form, fecha_nacimiento: e.target.value })}
+          style={{ marginBottom: 12 }} />
+
+        <label htmlFor="ed-contacto" style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 4 }}>{tr('ficha.contacto')}</label>
+        <textarea id="ed-contacto" value={form.contacto_familia} rows={2} data-ficha-contacto placeholder={tr('ficha.contactoEjemplo')}
+          onChange={e => setForm({ ...form, contacto_familia: e.target.value })}
+          style={{ width: '100%', marginBottom: 12 }} />
+
+        {/* Salud: categoría especial (art. 9 RGPD). Apagada no se ofrece, y lo guardado se conserva */}
+        {sensibles.salud && (<>
+          <label htmlFor="ed-salud" style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 4 }}>{tr('ficha.salud')}</label>
+          <p data-aviso-salud style={{ fontSize: 12, color: 'var(--aviso-tinta)', margin: '0 0 4px', lineHeight: 1.45 }}>{tr('ficha.saludAviso')}</p>
+          <textarea id="ed-salud" value={form.salud} rows={3} data-ficha-salud
+            onChange={e => setForm({ ...form, salud: e.target.value })}
+            style={{ width: '100%', marginBottom: 12 }} />
+        </>)}
 
         <label htmlFor="ed-obs" style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 4 }}>Observaciones</label>
         <textarea id="ed-obs" value={form.observaciones} rows={3}

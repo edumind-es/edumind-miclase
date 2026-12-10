@@ -11,10 +11,18 @@
  * Son frases de plantilla, en castellano o galego: no hay IA ni traducción,
  * y cada frase se comprueba contra las notas. Es un BORRADOR para el equipo
  * docente; el docente lo corrige antes de imprimir el acta.
+ *
+ * Con los exámenes del área (`AreaDeSesion.examenes`) añade, por área, en qué
+ * criterios y aspectos falla el alumno EN SUS PRUEBAS y cuánto acierta la
+ * clase en esas mismas preguntas. Tampoco calcula nada: es
+ * `respuestasDeAlumno` pasado por `paraDestinatario`, que decide qué
+ * comparativa lleva cada documento (el acta, todas; lo que firma una
+ * familia, solo frente a la clase y con `MINIMO_GRUPO` exámenes).
  */
 import type { NotaArea } from './calculo'
 import type { Medida } from './localDb'
-import { analizarAlumno, puntosEnPeriodo, type Periodo } from './analisisAlumno'
+import { analizarAlumno, puntosEnPeriodo, type Periodo, type ExamenDeArea } from './analisisAlumno'
+import { respuestasDeAlumno, paraDestinatario, resumenPorCriterio, resumenPorAspecto, type ResumenDeRespuestas } from './respuestasAlumno'
 import { medidasVigentes } from './medidas'
 
 export const EVALUACIONES = ['inicial', '1', '2', '3', 'final'] as const
@@ -37,6 +45,8 @@ export function periodoDeEvaluacion(e: Evaluacion): Periodo {
 export const CRITERIOS_POR_AREA = 3
 /** A cuántos caracteres se corta la descripción de un criterio. */
 const LARGO_DESCRIPCION = 70
+/** Cuántos criterios, y cuántos aspectos, de las pruebas se nombran por área. */
+export const RESPUESTAS_POR_AREA = 3
 
 /** Las notas de un área para toda la clase, con lo que hace falta para nombrarla. */
 export type AreaDeSesion = {
@@ -48,6 +58,12 @@ export type AreaDeSesion = {
   medidas?: Map<number, Medida[]>
   /** criterio_id → descripción del currículo. */
   descripciones?: Map<string, string>
+  /**
+   * Los exámenes corregidos del área (`examenesDeArea`). Sin ellos, el
+   * borrador no dice nada de las pruebas. Cada uno cuenta en el trimestre de
+   * su unidad (`ExamenDeArea.trimestre`); sin trimestre, en todos.
+   */
+  examenes?: ExamenDeArea[]
 }
 
 const T = {
@@ -59,6 +75,8 @@ const T = {
     noSupera: 'No supera', destaca: 'Destaca en', bajo: 'Aprobada, pero por debajo del grupo',
     flojos: 'criterios más flojos', medidas: 'Con medidas', aci: 'adaptación curricular', refuerzo: 'refuerzo',
     en: 'en', media: 'media', aprueban: 'aprueban', de: 'de',
+    pruebas: 'en las pruebas', acierto: 'de acierto', pregunta: 'pregunta', preguntas: 'preguntas',
+    laClase: 'la clase', porAspecto: 'Por aspecto',
     porArea: 'Por áreas', reparto: 'Alumnado con calificación',
     cero: 'con todas las áreas superadas', una: 'con un área sin superar', dos: 'con dos', tres: 'con tres o más',
   },
@@ -70,6 +88,8 @@ const T = {
     noSupera: 'Non supera', destaca: 'Destaca en', bajo: 'Aprobada, pero por debaixo do grupo',
     flojos: 'criterios máis frouxos', medidas: 'Con medidas', aci: 'adaptación curricular', refuerzo: 'reforzo',
     en: 'en', media: 'media', aprueban: 'aproban', de: 'de',
+    pruebas: 'nas probas', acierto: 'de acerto', pregunta: 'pregunta', preguntas: 'preguntas',
+    laClase: 'a clase', porAspecto: 'Por aspecto',
     porArea: 'Por áreas', reparto: 'Alumnado con cualificación',
     cero: 'con todas as áreas superadas', una: 'cunha área sen superar', dos: 'con dúas', tres: 'con tres ou máis',
   },
@@ -82,6 +102,18 @@ const deArea = (n: NotaArea | undefined, p: Periodo): number | null =>
 function recortar(texto: string): string {
   const t = texto.replace(/\s+/g, ' ').trim()
   return t.length <= LARGO_DESCRIPCION ? t : t.slice(0, LARGO_DESCRIPCION - 1).replace(/[\s,;:.]+\S*$/, '') + '…'
+}
+
+/**
+ * De un resumen de respuestas, lo que merece nombrarse: donde consigue menos
+ * de la mitad de los puntos o queda claramente bajo la clase. Primero lo que
+ * más lo separa de la clase; sin cifra de la clase, lo que menos acierta.
+ */
+function loQueFalla(resumen: ResumenDeRespuestas[]): ResumenDeRespuestas[] {
+  const distancia = (r: ResumenDeRespuestas) => r.pctClase == null ? null : r.pctClase - r.pctAlumno
+  return resumen.filter(r => r.clave != null && (r.flojo || r.bajoLaClase))
+    .sort((a, b) => (distancia(b) ?? -Infinity) - (distancia(a) ?? -Infinity) || a.pctAlumno - b.pctAlumno)
+    .slice(0, RESPUESTAS_POR_AREA)
 }
 
 export type ValoracionDeAlumno = {
@@ -105,15 +137,20 @@ export type BorradorDeSesion = {
  * El borrador de la sesión.
  *
  * @param alumnos  ids del alumnado de la clase, en el orden en que se quiere
- * @param opciones `verNeae`: nombrar las medidas de atención a la diversidad
+ * @param opciones `verNeae`: nombrar las medidas de atención a la diversidad.
+ *                 `destinatario`: para quién es el texto ('acta' si no se
+ *                 dice); decide qué cifras de la clase lleva lo de las pruebas
  */
 export function borradorDeSesion(
   areas: AreaDeSesion[], alumnos: number[], evaluacion: Evaluacion, idioma: Idioma = 'es',
-  opciones: { verNeae?: boolean } = {},
+  opciones: { verNeae?: boolean; destinatario?: 'acta' | 'familia' } = {},
 ): BorradorDeSesion {
   const t = T[idioma]
   const periodo = periodoDeEvaluacion(evaluacion)
   const trimestres = periodo === 'final' ? [1, 2, 3] : [Number(periodo)]
+  const enPruebas = (r: ResumenDeRespuestas) =>
+    `${r.clave} ${r.pctAlumno} % ${t.acierto} ${t.en} ${r.preguntas} ${r.preguntas === 1 ? t.pregunta : t.preguntas}`
+    + (r.pctClase != null ? ` (${t.laClase}, ${r.pctClase} %)` : '')
 
   const valoraciones: ValoracionDeAlumno[] = alumnos.map(alumno_id => {
     const suspensas: string[] = []
@@ -146,6 +183,19 @@ export function borradorDeSesion(
         }
       } else if (diferencia != null && diferencia >= 1) destaca.push(conCifra)
       else if (diferencia != null && diferencia <= -1) bajo.push(conCifra)
+      // Sus pruebas del periodo: en qué criterios y aspectos falla, frente a la clase
+      const examenes = (area.examenes ?? []).filter(e => e.trimestre == null || trimestres.includes(e.trimestre))
+      if (examenes.length) {
+        const respuestas = paraDestinatario(respuestasDeAlumno(examenes, alumno_id), opciones.destinatario ?? 'acta')
+        const criterios = loQueFalla(resumenPorCriterio(respuestas))
+        const aspectos = loQueFalla(resumenPorAspecto(respuestas))
+        if (criterios.length || aspectos.length) {
+          detalle.push(`${area.nombre} — ${t.pruebas}: ${[
+            ...(criterios.length ? [criterios.map(enPruebas).join('; ')] : []),
+            ...(aspectos.length ? [`${t.porAspecto}: ${aspectos.map(enPruebas).join('; ')}`] : []),
+          ].join('. ')}.`)
+        }
+      }
     }
     const lineas: string[] = []
     if (!conNota) lineas.push(t.sinNotas)

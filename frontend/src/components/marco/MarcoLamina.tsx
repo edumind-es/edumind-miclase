@@ -45,7 +45,8 @@ const ENTRADAS: Entrada[] = [
   // Una sola entrada: las tutorías y sus actas se abren desde el hub de Seguimiento
   { to: '/seguimiento',   clave: 'menu.seguimiento',   corto: 'marco.corto.seguimiento',   icono: 'seguimiento', tambien: ['/tutorias'] },
   { to: '/informes',      clave: 'menu.informes',      corto: 'marco.corto.informes',      icono: 'informes' },
-  { to: '/grupos',        clave: 'menu.clases',        corto: 'marco.corto.clases',        icono: 'clases', bloque: 'menu.configuracion' },
+  // El expediente de un alumno se abre desde el alumnado de su clase
+  { to: '/grupos',        clave: 'menu.clases',        corto: 'marco.corto.clases',        icono: 'clases', bloque: 'menu.configuracion', tambien: ['/expediente'] },
   { to: '/sincronizar',   clave: 'menu.sincronizar',   corto: 'marco.corto.sincronizar',   icono: 'sincronizar' },
 ]
 /** Lo que cabe en la barra inferior del móvil; el resto va en «Más». */

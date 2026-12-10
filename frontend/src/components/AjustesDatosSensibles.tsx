@@ -7,24 +7,29 @@ import { useEffect, useState } from 'react'
 import { contarDatosSensibles, fijarDatosSensibles, useDatosSensibles } from '@/db/datosSensibles'
 
 import { confirmar } from '@/utils/confirmar'
+
+type Clave = 'neae' | 'evidencias' | 'salud'
+
 export default function AjustesDatosSensibles() {
   const d = useDatosSensibles()
   const [abierta, setAbierta] = useState(false)
-  const [n, setN] = useState<{ neae: number; evidencias: number } | null>(null)
+  const [n, setN] = useState<{ neae: number; evidencias: number; salud: number } | null>(null)
 
   useEffect(() => { if (abierta) contarDatosSensibles().then(setN).catch(() => setN(null)) }, [abierta, d])
 
-  const cambiar = async (clave: 'neae' | 'evidencias', valor: boolean) => {
+  const cambiar = async (clave: Clave, valor: boolean) => {
     if (valor) {
       const que = clave === 'neae'
         ? 'El indicador NEAE puede revelar datos de salud o discapacidad del alumnado.'
-        : 'Las evidencias son imagen y voz de menores, y se guardan en este aparato.'
+        : clave === 'salud'
+          ? 'Los datos de salud son de la categoría más protegida. Anota solo lo necesario para actuar en el aula (alergias, pautas), no diagnósticos.'
+          : 'Las evidencias son imagen y voz de menores, y se guardan en este aparato.'
       if (!await confirmar(`${que}\n\nÚsalo solo si tu centro lo autoriza. ¿Encender?`)) return
     }
     fijarDatosSensibles({ [clave]: valor })
   }
 
-  const fila = (clave: 'neae' | 'evidencias', titulo: string, explicacion: string, guardados?: number) => (
+  const fila = (clave: Clave, titulo: string, explicacion: string, guardados?: number) => (
     <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, marginBottom: 10, cursor: 'pointer' }}>
       <input type="checkbox" data-sensible={clave} checked={d[clave]}
         onChange={e => cambiar(clave, e.target.checked)} style={{ marginTop: 3 }} />
@@ -43,7 +48,7 @@ export default function AjustesDatosSensibles() {
     <div className="card" data-datos-sensibles style={{ marginTop: 24, padding: '12px 16px' }}>
       <button type="button" data-datos-sensibles-toggle onClick={() => setAbierta(a => !a)}
         style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>
-        🔒 Datos sensibles: NEAE {d.neae ? 'encendido' : 'apagado'} · evidencias {d.evidencias ? 'encendidas' : 'apagadas'} {abierta ? '▴' : '▾'}
+        🔒 Datos sensibles: NEAE {d.neae ? 'encendido' : 'apagado'} · evidencias {d.evidencias ? 'encendidas' : 'apagadas'} · salud {d.salud ? 'encendida' : 'apagada'} {abierta ? '▴' : '▾'}
       </button>
       {abierta && (
         <div style={{ marginTop: 12 }}>
@@ -54,6 +59,7 @@ export default function AjustesDatosSensibles() {
           </p>
           {fila('neae', 'Indicador NEAE', 'marcar al alumnado con necesidades específicas de apoyo educativo.', n?.neae)}
           {fila('evidencias', 'Evidencias', 'fotos, audio y vídeo del alumnado al calificar.', n?.evidencias)}
+          {fila('salud', 'Datos de salud', 'alergias y pautas de actuación en la ficha de cada alumno. No se imprimen salvo que lo marques.', n?.salud)}
         </div>
       )}
     </div>

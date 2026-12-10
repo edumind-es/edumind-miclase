@@ -13,6 +13,42 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.14.0] — 2026-12-10
+
+### Añadido
+- **Las respuestas de un alumno en todas sus pruebas.** El análisis del alumno
+  lleva «Lo que dicen sus respuestas»: por criterio y por aspecto, cuántas
+  preguntas se le han hecho, cuántas falla y su acierto frente al de la clase
+  y al de los compañeros de media parecida, cruzando todos los exámenes del
+  área; y cada pregunta fallada con lo que se preguntaba, de qué examen es,
+  cuánto la acierta la clase y a qué criterios va. Es la primera fase del
+  expediente del alumno.
+- **El expediente del alumno.** Cada alumno tiene una página propia con todo
+  lo suyo: sus notas de todas las áreas, el análisis de cada área frente al
+  grupo con sus respuestas, las tutorías y acuerdos, las medidas, las
+  evidencias y sus datos. Se abre con «Expediente» en el alumnado de la
+  clase y desde la ficha rápida del Calificador, y se pasa de un alumno al
+  siguiente sin volver a la lista.
+- **Imprimir el expediente, por partes o entero, eligiendo para quién.** Al
+  imprimir se elige primero el destinatario —el alumno, la familia, tú o la
+  sesión de evaluación— y después qué secciones entran. Lo que se entrega al
+  alumno no compara con la clase; el de la familia compara con la clase; el
+  tuyo y el de la sesión de evaluación llevan además a los compañeros de
+  media parecida. Cada sección tiene su propio «Imprimir».
+- **Calificar solo a un alumno.** Desde su expediente, «Calificar» en la fila
+  de un área abre el Calificador con solo su fila. Un aviso dice a quién se
+  está calificando, con «Ver toda la clase» y «Volver a su expediente».
+- **Datos personales y de salud en la ficha del alumno.** La ficha admite
+  fecha de nacimiento y contacto de la familia. Y, si se enciende en
+  Alumnado → «Datos sensibles», un campo de salud para alergias y pautas de
+  actuación: viene apagado, no se imprime salvo que se marque y no se ofrece
+  en lo que se entrega al alumnado o a la familia.
+- **El borrador de la sesión de evaluación mira también las pruebas.** Además
+  de las áreas y los criterios flojos, dice de cada alumno en qué criterios y
+  aspectos falla en sus exámenes del periodo y cuánto acierta la clase en
+  esas mismas preguntas. «Preparar tutoría» lo trae igual, con la cifra de la
+  clase solo si hay cinco exámenes corregidos o más.
+
 ## [2.13.0] — 2026-12-09
 
 ### Añadido

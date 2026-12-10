@@ -22,6 +22,7 @@ import { calificativo } from '@/db/calculo'
 import { agruparPorCompetencia, calcularCobertura, mediaDe } from '@/db/cobertura'
 import { miniTendencia } from '@/db/diario'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
+import { useT } from '@/i18n'
 import { useParametrosClase } from '@/contexto/useParametrosClase'
 import { abreviatura } from '@/ia/instrumentosConfig'
 import * as curriculo from '@/curriculo'
@@ -160,6 +161,10 @@ function claseNota(v: number | null | undefined) {
 
 export default function EvaluacionPage() {
   const [params] = useSearchParams()
+  const tr = useT()
+  // «Calificar solo a este alumno», desde su expediente (`?alumno=`): la tabla
+  // se queda en su fila. Se lee una vez; quitarlo devuelve a toda la clase.
+  const [soloAlumnoId, setSoloAlumnoId] = useState<number | null>(() => Number(params.get('alumno')) || null)
 
   // La clase, el área y el trimestre son del contexto: la barra de arriba y
   // las pestañas de área de esta pantalla mueven lo mismo.
@@ -357,7 +362,10 @@ export default function EvaluacionPage() {
     return criterios
   }, [criterios, matriz])
 
-  const alumnos: Alumno[] = matriz?.alumnos ?? []
+  const todosLosAlumnos: Alumno[] = matriz?.alumnos ?? []
+  // Si el alumno pedido no es de esta clase, se enseña la clase entera.
+  const soloAlumno = soloAlumnoId != null ? todosLosAlumnos.find(a => a.id === soloAlumnoId) ?? null : null
+  const alumnos: Alumno[] = soloAlumno ? [soloAlumno] : todosLosAlumnos
   const unidadActual = unidades.find(u => u.id === unidadId)
   /** Abrir una unidad (o «Todo el curso») desde las pestañas: se recuerda. */
   const elegirUnidad = (id: number | null) => {
@@ -585,6 +593,23 @@ export default function EvaluacionPage() {
 
   return (
     <>
+      {/* A la vista, no plegado: con un solo alumno en la tabla hay que saber por qué y cómo volver */}
+      {soloAlumno && (
+        <div data-solo-alumno={soloAlumno.id} role="status"
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', margin: '14px 0 0', padding: '10px 14px', background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', fontSize: 14 }}>
+          <span style={{ flex: '1 1 260px' }}>
+            <strong>{tr('soloAlumno.titulo', { nombre: `${soloAlumno.nombre} ${soloAlumno.apellidos}` })}</strong>{' '}
+            {tr('soloAlumno.columnas')}
+          </span>
+          <button type="button" className="btn-secondary" data-solo-alumno-quitar style={{ minHeight: 44, padding: '0 14px' }} onClick={() => setSoloAlumnoId(null)}>
+            {tr('soloAlumno.todaLaClase')}
+          </button>
+          <Link className="btn-secondary" to={`/expediente/${soloAlumno.id}${grupoId ? `?grupo_id=${grupoId}` : ''}`} data-solo-alumno-expediente
+            style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', textDecoration: 'none' }}>
+            {tr('soloAlumno.expediente')}
+          </Link>
+        </div>
+      )}
       {/* Cabecera: la unidad y lo poco que no es la matriz, en una sola fila */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0', flexWrap: 'wrap', gap: 10 }}>
         {/* El título no ocupa fila: la barra de arriba ya dice clase y área, y lo
@@ -901,7 +926,7 @@ export default function EvaluacionPage() {
               <ResumenCurso
                 onMedidas={al => setMedidasDe(al)}
                 onAlumno={al => setFichaDe(al)}
-                datos={resumen}
+                datos={soloAlumno && resumen ? { ...resumen, alumnos: resumen.alumnos.filter(a => a.id === soloAlumno.id) } : resumen}
                 criterios={columnas}
                 vista={vista}
                 plegadas={plegadasCursoEfectivas}

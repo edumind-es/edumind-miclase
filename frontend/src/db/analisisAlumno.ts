@@ -161,6 +161,8 @@ export type ExamenDeArea = {
   instrumento: string
   unidad_id: number | null
   unidad: string | null
+  /** El trimestre de su unidad; null si es general o la unidad no lo dice. */
+  trimestre?: number | null
   def: PruebaDef
   /** Criterios en los que el examen pone nota. */
   destinos: string[]
@@ -179,6 +181,8 @@ export type PreguntaAnalizada = {
   pctAlumno: number
   /** Índice de acierto del grupo en la pregunta, 0-100. */
   pctGrupo: number
+  /** De cuántos exámenes corregidos sale ese índice (sin aquellos a quienes la pregunta no les cuenta). */
+  nGrupo: number
   /** La falló (menos de la mitad) y la mayoría del grupo la acertó (60 % o más). */
   falloDestacado: boolean
   /** ¿Se anotó? Una pregunta sin anotar cuenta como cero, pero no es lo mismo. */
@@ -256,7 +260,7 @@ export function analizarExamen(examen: ExamenDeArea, alumno_id: number, opciones
     const pctGrupo = Math.round(grupo.preguntas[i].pctAcierto)
     return {
       numero: i + 1, enunciado: p.enunciado, criterio_id: p.criterio_id ?? null, aspecto: p.aspecto ?? null, max: p.max,
-      obtenido, pctAlumno, pctGrupo, falloDestacado: pctAlumno < 50 && pctGrupo >= 60,
+      obtenido, pctAlumno, pctGrupo, nGrupo: grupo.preguntas[i].n, falloDestacado: pctAlumno < 50 && pctGrupo >= 60,
       anotada: typeof suyas.respuestas[p.id] === 'number',
       nivel: nivelAlcanzado(def, p, suyas.respuestas[p.id]),
       clave: p.clave?.trim() || (def.tipo === 'test' && p.correcta != null && p.opciones?.[p.correcta] != null

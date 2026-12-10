@@ -1,6 +1,6 @@
 {
   "name": "edumind-miclase-backend",
-  "version": "2.13.0",
+  "version": "2.14.0",
   "description": "Backend API para EDUmind MiClase",
   "type": "module",
   "main": "src/index.js",
