@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.14.0] — 2026-12-10
+
 ### Añadido
 - **Las respuestas de un alumno en todas sus pruebas.** El análisis del alumno
   lleva «Lo que dicen sus respuestas»: por criterio y por aspecto, cuántas
