@@ -191,7 +191,13 @@ export default function ExpedientePage() {
                         <td style={{ padding: '8px 10px' }}>{a.nombre_display || a.nombre}</td>
                         {TRIMESTRES.map(t => <td key={t} style={td}>{nota(n?.trimestres[t])}</td>)}
                         <td style={td} data-expediente-final>{nota(n?.final)}</td>
-                        <td style={td}>
+                        <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                          <Link className="btn-secondary" to={`/evaluacion?grupo_id=${grupoId}&asignatura_id=${a.id}&alumno=${alumno.id}`}
+                            data-expediente-calificar={a.id} title={tr('expediente.calificarNota')}
+                            aria-label={tr('expediente.calificarEn', { area: a.nombre_display || a.nombre })}
+                            style={{ ...boton, fontSize: 13, marginRight: 6 }}>
+                            {tr('expediente.calificar')}
+                          </Link>
                           <button type="button" className="btn-secondary" data-expediente-ver-area={a.id} style={{ ...boton, fontSize: 13 }}
                             onClick={() => { setAreaId(a.id!); document.getElementById('expediente-area')?.scrollIntoView({ block: 'start' }) }}>
                             {tr('expediente.verArea')}

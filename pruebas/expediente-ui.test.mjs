@@ -129,6 +129,25 @@ try {
   await p.locator('[data-alumnado-clase]').waitFor({ timeout: 8000 })
   ok(true, '«Alumnado de la clase» vuelve a la lista')
 
+  console.log('\n4b. Calificar solo a ese alumno')
+  {
+    await p.goto(`${BASE}/expediente/${primero}?grupo_id=${base.grupo}`, { waitUntil: 'networkidle' })
+    await exp.locator(`[data-expediente-calificar="${base.asig}"]`).click()
+    const solo = p.locator('[data-solo-alumno]')
+    await solo.waitFor({ timeout: 10000 })
+    ok(await solo.getAttribute('data-solo-alumno') === primero && /solo a/i.test(await solo.innerText()), 'el Calificador se abre diciendo a quién se califica', (await solo.innerText()).replace(/\s+/g, ' ').slice(0, 80))
+    await p.locator('[data-alumno-abrir]').first().waitFor({ timeout: 10000 })
+    ok(await p.locator('[data-alumno-abrir]').count() === 1 && await p.locator(`[data-alumno-abrir="${primero}"]`).count() === 1, 'con solo su fila en la tabla')
+    await p.screenshot({ path: `${TIROS}/expediente-04-solo.png` })
+    await solo.locator('[data-solo-alumno-quitar]').click()
+    await p.waitForFunction(() => document.querySelectorAll('[data-alumno-abrir]').length === 3, null, { timeout: 8000 }).catch(() => {})
+    ok(await p.locator('[data-alumno-abrir]').count() === 3 && await solo.count() === 0, '«Ver toda la clase» devuelve a los tres y quita el aviso')
+    await p.goto(`${BASE}/evaluacion?alumno=${primero}`, { waitUntil: 'networkidle' })
+    await solo.locator('[data-solo-alumno-expediente]').click()
+    await exp.waitFor({ timeout: 8000 })
+    ok(new URL(p.url()).pathname === `/expediente/${primero}`, 'y «Volver a su expediente» vuelve a su página')
+  }
+
   console.log('\n5. Desde la ficha rápida del Calificador')
   await p.goto(`${BASE}/evaluacion?grupo_id=${base.grupo}&asignatura_id=${base.asig}&unidad_id=${base.unidad}`, { waitUntil: 'networkidle' })
   await p.locator('[data-alumno-abrir]').first().click()

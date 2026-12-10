@@ -1185,6 +1185,20 @@ edumind_miclase/
   de actividad siguen con su regla de antes** (con nombre → `MINIMO_GRUPO`
   para todos); pasarlos por destinatario está pendiente. Las medidas solo
   salen con NEAE encendido en el aparato.
+- **El Calificador puede quedarse en un solo alumno** (dic 2026, fase 4 del
+  expediente; paso 4b de `expediente-ui.test.mjs`). `/evaluacion?alumno=<id>`
+  (se lee una vez, al montar `EvaluacionPage`) deja `alumnos` en esa fila;
+  como todas las vistas y pasadas reciben `alumnos` de ahí, valen sin tocar
+  («Todo el curso» recibe `resumen` con `alumnos` filtrado). Es solo un
+  filtro de lo que se ve: no hay otra forma de calificar ni se guarda nada
+  distinto. Aviso a la vista, no plegado: `[data-solo-alumno]` con
+  `[data-solo-alumno-quitar]` («Ver toda la clase») y
+  `[data-solo-alumno-expediente]`. **Vaciar, mover y pegar columna siguen
+  siendo de toda la clase**, y el aviso lo dice: esas funciones no miran la
+  lista de la pantalla. Un alumno que no es de la clase enseña la clase
+  entera. Se llega con `[data-expediente-calificar]` (fila de cada área en
+  el expediente); abre en la unidad que el Calificador recuerde para esa
+  área. Textos en `i18n/textos.ts` (`soloAlumno.*`).
 - **El informe de una prueba tiene dos lecturas: «El grupo» y «Un alumno»**
   (nov 2026, `PROPUESTA_EXAMENES_E_INSTRUMENTOS.html`, fase 5).
   `InformePrueba` lleva `[data-informe-de="grupo"|"alumno"]`; con un alumno

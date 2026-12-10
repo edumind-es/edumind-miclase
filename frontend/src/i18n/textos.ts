@@ -453,7 +453,7 @@ const es = {
   'expediente.trimestre': '{n}.º trim.',
   'expediente.final': 'Final',
   'expediente.verArea': 'Ver el área',
-  'expediente.notasNota': 'Son las notas del boletín. «Ver el área» abre debajo su análisis frente al grupo.',
+  'expediente.notasNota': 'Son las notas del boletín. «Calificar» abre el Calificador con solo su fila; «Ver el área», debajo, su análisis frente al grupo.',
   'expediente.sinAreas': 'La clase todavía no tiene áreas.',
   'expediente.porArea': 'Análisis por área',
   'expediente.tutorias': 'Tutorías y acuerdos',
@@ -496,6 +496,14 @@ const es = {
   'imprimirExp.noImpreso': 'No se ha impreso nada.',
   'imprimirExp.abrir': 'Imprimir el expediente',
   'imprimirExp.abrirSeccion': 'Imprimir',
+  // Calificar solo a un alumno, desde su expediente
+  'soloAlumno.titulo': 'Calificando solo a {nombre}.',
+  'soloAlumno.columnas': 'Vaciar, mover o pegar una columna sigue siendo de toda la clase.',
+  'soloAlumno.todaLaClase': 'Ver toda la clase',
+  'soloAlumno.expediente': 'Volver a su expediente',
+  'expediente.calificar': 'Calificar',
+  'expediente.calificarEn': 'Calificar solo a este alumno en {area}',
+  'expediente.calificarNota': 'Abre el Calificador con solo su fila, en la última unidad que miraste de esa área.',
 } as const
 
 export type Clave = keyof typeof es
@@ -924,7 +932,7 @@ const gl: Record<Clave, string> = {
   'expediente.trimestre': '{n}.º trim.',
   'expediente.final': 'Final',
   'expediente.verArea': 'Ver a área',
-  'expediente.notasNota': 'Son as notas do boletín. «Ver a área» abre debaixo a súa análise fronte ao grupo.',
+  'expediente.notasNota': 'Son as notas do boletín. «Cualificar» abre o Cualificador con só a súa fila; «Ver a área», debaixo, a súa análise fronte ao grupo.',
   'expediente.sinAreas': 'A clase aínda non ten áreas.',
   'expediente.porArea': 'Análise por área',
   'expediente.tutorias': 'Titorías e acordos',
@@ -967,6 +975,14 @@ const gl: Record<Clave, string> = {
   'imprimirExp.noImpreso': 'Non se imprimiu nada.',
   'imprimirExp.abrir': 'Imprimir o expediente',
   'imprimirExp.abrirSeccion': 'Imprimir',
+  // Cualificar só a un alumno, desde o seu expediente
+  'soloAlumno.titulo': 'Cualificando só a {nombre}.',
+  'soloAlumno.columnas': 'Baleirar, mover ou pegar unha columna segue sendo de toda a clase.',
+  'soloAlumno.todaLaClase': 'Ver toda a clase',
+  'soloAlumno.expediente': 'Volver ao seu expediente',
+  'expediente.calificar': 'Cualificar',
+  'expediente.calificarEn': 'Cualificar só a este alumno en {area}',
+  'expediente.calificarNota': 'Abre o Cualificador con só a súa fila, na última unidade que miraches desa área.',
 }
 
 export const TEXTOS: Record<Idioma, Record<Clave, string>> = { es, gl }

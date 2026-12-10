@@ -33,6 +33,9 @@ sitios y sella esa sección con la versión y la fecha.
   alumno no compara con la clase; el de la familia compara con la clase; el
   tuyo y el de la sesión de evaluación llevan además a los compañeros de
   media parecida. Cada sección tiene su propio «Imprimir».
+- **Calificar solo a un alumno.** Desde su expediente, «Calificar» en la fila
+  de un área abre el Calificador con solo su fila. Un aviso dice a quién se
+  está calificando, con «Ver toda la clase» y «Volver a su expediente».
 
 ## [2.13.0] — 2026-12-09
 
