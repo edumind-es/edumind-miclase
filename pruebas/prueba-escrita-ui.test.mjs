@@ -514,6 +514,33 @@ try {
     await informe.waitFor({ state: 'detached', timeout: 5000 })
   }
 
+  console.log('\n7a2. Las respuestas del alumno en todas sus pruebas, en su análisis')
+  {
+    // El nombre abre la ficha rápida y de ahí el análisis: sin salir del Calificador.
+    await p.locator('[data-alumno-abrir]').first().click()
+    const ficha = p.locator('[data-ficha-rapida]')
+    await ficha.locator('[data-ficha-rapida-analisis]').click()
+    const analisis = p.locator('[data-analisis-alumno]')
+    const seccion = analisis.locator('[data-analisis-respuestas]')
+    ok(await aparece(seccion), 'el análisis lleva «Lo que dicen sus respuestas»')
+    ok(await seccion.locator('[data-respuestas-criterio]').count() >= 1, 'con el resumen por criterio de sus preguntas')
+    const verFalladas = seccion.locator('[data-respuestas-falladas-toggle]')
+    if (await verFalladas.count()) {
+      await verFalladas.click()
+      const fallada = seccion.locator('[data-respuesta-fallada]').first()
+      ok(await aparece(fallada), 'las preguntas falladas se despliegan')
+      ok((await fallada.locator('[data-respuesta-criterios]').getAttribute('data-respuesta-criterios')).trim().length > 0, 'cada una dice a qué criterios va')
+      ok(/%/.test(await fallada.locator('[data-respuesta-grupo]').textContent()), 'y cuánto la acierta la clase', await fallada.locator('[data-respuesta-grupo]').textContent())
+    } else {
+      ok(await aparece(seccion.getByText('No ha fallado ninguna pregunta.')), 'sin falladas, lo dice')
+    }
+    await foto('prueba-05c-respuestas')
+    await analisis.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await analisis.waitFor({ state: 'detached', timeout: 5000 })
+    await p.locator('[data-ficha-rapida]').getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await p.locator('[data-ficha-rapida]').waitFor({ state: 'detached', timeout: 5000 })
+  }
+
   console.log('\n7b. Mover el examen a otra unidad desde la cabecera de la columna')
   {
     const toggle = p.locator('[data-cabeceras-toggle]')

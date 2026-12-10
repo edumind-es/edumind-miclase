@@ -13,6 +13,15 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Las respuestas de un alumno en todas sus pruebas.** El análisis del alumno
+  lleva «Lo que dicen sus respuestas»: por criterio y por aspecto, cuántas
+  preguntas se le han hecho, cuántas falla y su acierto frente al de la clase
+  y al de los compañeros de media parecida, cruzando todos los exámenes del
+  área; y cada pregunta fallada con lo que se preguntaba, de qué examen es,
+  cuánto la acierta la clase y a qué criterios va. Es la primera fase del
+  expediente del alumno.
+
 ## [2.13.0] — 2026-12-09
 
 ### Añadido

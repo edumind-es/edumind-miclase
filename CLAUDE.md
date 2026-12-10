@@ -1108,6 +1108,33 @@ edumind_miclase/
   **no da cifras del grupo con menos de `MINIMO_GRUPO` (5) notas**: de tres
   se deducen las de los compañeros. El informe de una prueba sigue siendo
   del grupo y sin nombres.
+- **Las respuestas de un alumno se cruzan entre exámenes, y la comparativa
+  depende de a quién va el documento** (dic 2026, fase 1 del expediente del
+  alumno; `db/respuestasAlumno.ts`, puro, `respuestas-alumno.test.ts`).
+  `respuestasDeAlumno(examenes, alumno, notasArea?)` da cada pregunta
+  corregida de los exámenes de un área (`examenesDeArea`) con su acierto de
+  la clase y de los de media parecida (`{ pct, n }`), y los criterios a los
+  que va: el suyo si el examen lo evalúa (`criterioPropio`) o, si no, todos
+  los del examen. No calcula nada: es `analizarExamen` pasado dos veces
+  (`PreguntaAnalizada.nGrupo` dice de cuántos exámenes sale el índice).
+  `resumenPorCriterio` y `resumenPorAspecto` agrupan a través de los
+  exámenes, ponderando por los puntos de cada pregunta; las preguntas sin
+  criterio propio van juntas (`clave: null`) para no inflar cada criterio.
+  `flojo` es menos de la mitad; `bajoLaClase`, `MARGEN_BAJO_CLASE` (20)
+  puntos o más bajo la clase. **Decisión de Luis (10/12/2026): lo que se
+  entrega al alumnado no compara; el informe para la familia, el del docente
+  y el acta de evaluación sí.** Lo aplica una sola función,
+  `paraDestinatario(respuestas, 'alumnado'|'familia'|'docente'|'acta')`:
+  alumnado sin comparativas; familia solo frente a la clase y sin cifra con
+  menos de `MINIMO_GRUPO` exámenes; docente y acta, todo. Un documento nuevo
+  sobre un alumno pasa por ella, no decide por su cuenta. La pantalla es la
+  sección `[data-analisis-respuestas]` de `AnalisisAlumno` (docente):
+  `[data-respuestas-criterio]` (con `data-flojo`, `data-bajo-clase`),
+  `[data-respuestas-aspecto]`, `[data-respuestas-falladas-toggle]` y
+  `[data-respuesta-fallada]` con `[data-respuesta-grupo]` y
+  `[data-respuesta-criterios]`. Sus textos están en `i18n/textos.ts`
+  (`respuestas.*`); el resto del diálogo sigue a mano. La hoja del examen
+  para el alumnado y los documentos que ya había no cambian todavía.
 - **El informe de una prueba tiene dos lecturas: «El grupo» y «Un alumno»**
   (nov 2026, `PROPUESTA_EXAMENES_E_INSTRUMENTOS.html`, fase 5).
   `InformePrueba` lleva `[data-informe-de="grupo"|"alumno"]`; con un alumno

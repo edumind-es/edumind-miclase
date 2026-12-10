@@ -27,6 +27,8 @@ import Dialogo from '@/components/comunes/Dialogo'
 import InformePrueba from '@/components/InformePrueba'
 import InformeActividad from '@/components/InformeActividad'
 import { analizarActividad, type ActividadDeUnidad } from '@/db/informeActividad'
+import { respuestasDeAlumno, resumenPorCriterio, resumenPorAspecto, falladasDe, type ResumenDeRespuestas } from '@/db/respuestasAlumno'
+import { useT } from '@/i18n'
 
 interface Props {
   alumno: Alumno
@@ -73,6 +75,55 @@ function Tabla({ filas, primera, periodos, etiqueta }: {
             <tr key={f.id} data-analisis-fila={f.id} style={{ borderTop: '1px solid var(--gris-300)' }}>
               <td style={{ padding: '6px 8px' }}>{etiqueta(f)}</td>
               {periodos.map(p => <Celda key={p} c={f.periodos[p]} />)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const pct = (n: number | null) => n == null ? '—' : `${n} %`
+
+/** Por criterio o por aspecto: cuánto acierta él y cuánto la clase y los de media parecida. */
+function TablaRespuestas({ filas, primera, eje, etiqueta }: {
+  filas: ResumenDeRespuestas[]; primera: string; eje: 'criterio' | 'aspecto'; etiqueta: (f: ResumenDeRespuestas) => React.ReactNode
+}) {
+  const tr = useT()
+  const th = { padding: '6px 8px' } as const
+  const td = { padding: '6px 8px', textAlign: 'center' } as const
+  return (
+    <div style={{ overflowX: 'auto', marginBottom: 8 }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
+        <thead>
+          <tr style={{ background: 'var(--gris-100)' }}>
+            <th style={{ ...th, textAlign: 'left' }}>{primera}</th>
+            <th style={th}>{tr('respuestas.preguntas')}</th>
+            <th style={th}>{tr('respuestas.falladas')}</th>
+            <th style={th}>{tr('respuestas.examenes')}</th>
+            <th style={th}>{tr('respuestas.suAcierto')}</th>
+            <th style={th}>{tr('respuestas.clase')}</th>
+            <th style={th}>{tr('respuestas.parecidos')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map(f => (
+            <tr key={f.clave ?? ''} {...{ [`data-respuestas-${eje}`]: f.clave ?? 'todos' }} data-flojo={f.flojo || undefined} data-bajo-clase={f.bajoLaClase || undefined}
+              style={{ borderTop: '1px solid var(--gris-300)' }}>
+              <td style={{ padding: '6px 8px' }}>
+                {etiqueta(f)}
+                {(f.flojo || f.bajoLaClase) && (
+                  <div style={{ fontSize: 11.5, color: 'var(--mal-fuerte)' }}>
+                    {[f.flojo && tr('respuestas.flojo'), f.bajoLaClase && tr('respuestas.bajoClase')].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+              </td>
+              <td style={td}>{f.preguntas}</td>
+              <td style={td}>{f.falladas}</td>
+              <td style={td}>{f.examenes}</td>
+              <td style={{ ...td, fontWeight: 700, color: f.flojo ? 'var(--mal-fuerte)' : undefined }}>{pct(f.pctAlumno)}</td>
+              <td style={td}>{pct(f.pctClase)}</td>
+              <td style={td}>{pct(f.pctParecidos)}</td>
             </tr>
           ))}
         </tbody>
@@ -135,6 +186,17 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
     .filter((x): x is { examen: ExamenDeArea; a: NonNullable<ReturnType<typeof analizarExamen>> } => !!x.a), [examenes, alumno.id])
   const deExamenes = useMemo(() => conExamen.map(x => x.a), [conExamen])
   const [informeDe, setInformeDe] = useState<ExamenDeArea | null>(null)
+  // Sus respuestas en todos los exámenes del área, cruzadas por criterio y por aspecto.
+  // Los de media parecida salen de la nota final del área, como en el informe de la prueba.
+  const respuestas = useMemo(() => respuestasDeAlumno(
+    conExamen.map(x => x.examen), alumno.id!,
+    new Map([...(resumen?.notas ?? new Map())].map(([id, n]) => [id, n.final])),
+  ), [conExamen, resumen, alumno.id])
+  const porCriterio = useMemo(() => resumenPorCriterio(respuestas), [respuestas])
+  const porAspecto = useMemo(() => resumenPorAspecto(respuestas), [respuestas])
+  const falladas = useMemo(() => falladasDe(respuestas), [respuestas])
+  const [verFalladas, setVerFalladas] = useState(false)
+  const tr = useT()
   // Sus actividades con rúbrica o diario: la lectura corta aquí, y el informe entero aparte.
   const deActividades = useMemo(() => actividades.map(act => ({ act, a: analizarActividad(act, alumno.id!) }))
     .filter((x): x is { act: ActividadDeUnidad; a: NonNullable<ReturnType<typeof analizarActividad>> } => !!x.a), [actividades, alumno.id])
@@ -228,6 +290,53 @@ export default function AnalisisAlumno({ alumno, grupoId, asignaturaId, onCerrar
             {verCriterios && (
               <Tabla filas={analisis.criterios} primera="Criterio" periodos={PERIODOS}
                 etiqueta={f => <span title={descripciones.get(f.id)}><strong>{f.id}</strong>{f.adaptado ? <span style={{ fontSize: 11, color: 'var(--gris-500)' }}> · no se compara</span> : null}</span>} />
+            )}
+
+            {respuestas.length > 0 && (
+              <section data-analisis-respuestas>
+                <h3 style={tituloSeccion}>{tr('respuestas.titulo')}</h3>
+                <p style={{ fontSize: 12.5, color: 'var(--gris-600)', margin: '0 0 8px' }}>
+                  {tr('respuestas.intro', { preguntas: respuestas.length, examenes: conExamen.length })}
+                </p>
+                <TablaRespuestas filas={porCriterio} primera={tr('respuestas.criterio')} eje="criterio"
+                  etiqueta={f => f.clave == null ? <em>{tr('respuestas.sinCriterio')}</em>
+                    : <span title={descripciones.get(f.clave)}><strong>{f.clave}</strong></span>} />
+                {porAspecto.length > 0 && (
+                  <TablaRespuestas filas={porAspecto} primera={tr('respuestas.aspecto')} eje="aspecto" etiqueta={f => <strong>{f.clave}</strong>} />
+                )}
+                {falladas.length === 0
+                  ? <p style={{ fontSize: 13, color: 'var(--gris-600)', margin: 0 }}>{tr('respuestas.ningunaFallada')}</p>
+                  : (
+                    <button type="button" className="btn-secondary" data-respuestas-falladas-toggle aria-expanded={verFalladas}
+                      onClick={() => setVerFalladas(v => !v)} style={{ minHeight: 44, fontSize: 13 }}>
+                      {tr('respuestas.verFalladas', { n: falladas.length })}
+                    </button>
+                  )}
+                {verFalladas && (
+                  <ul data-respuestas-falladas style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, fontSize: 13, lineHeight: 1.5 }}>
+                    {falladas.map(r => (
+                      <li key={`${r.examen}:${r.numero}`} data-respuesta-fallada data-destacada={r.falloDestacado || undefined}
+                        style={{ borderTop: '1px solid var(--gris-300)', padding: '8px 0' }}>
+                        <div><strong>{r.enunciado || tr('respuestas.sinEnunciado')}</strong></div>
+                        <div style={{ color: 'var(--gris-600)' }}>
+                          {tr('respuestas.pregunta', { numero: r.numero, examen: r.titulo })}{r.unidad ? ` · ${r.unidad}` : ''}
+                          {' · '}{tr('respuestas.suResultado', { obtenido: formato(r.obtenido), max: formato(r.max) })}
+                        </div>
+                        {r.clase && (
+                          <div data-respuesta-grupo>
+                            {tr('respuestas.aciertoClase', { pct: r.clase.pct })}
+                            {r.parecidos ? `; ${tr('respuestas.aciertoParecidos', { pct: r.parecidos.pct })}` : ''}.
+                          </div>
+                        )}
+                        <div data-respuesta-criterios={r.criterios.join(' ')} style={{ color: 'var(--gris-600)' }}>
+                          {tr(r.criterioPropio ? 'respuestas.vinculada' : 'respuestas.deTodos', { criterios: r.criterios.join(' · ') })}
+                          {r.criterioPropio && descripciones.get(r.criterios[0]) ? `: ${descripciones.get(r.criterios[0])}` : ''}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             )}
 
             <h3 style={tituloSeccion}>Exámenes</h3>
