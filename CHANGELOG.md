@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.15.0] — 2026-12-10
+
 ### Cambiado
 - **Los expedientes del alumnado se abren desde Seguimiento.** El hub lleva
   la casilla «Expedientes», con la lista de la clase; cada alumno abre su
