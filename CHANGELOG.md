@@ -13,6 +13,13 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Corregido
+- **Importar de PROENS ya no pierde una unidad cuya vecina no acaba en
+  punto.** En la tabla 3.1 centrada, si la descripción de una unidad no
+  terminaba en punto, la anterior se quedaba con sus líneas: salía «UD 2: no
+  aparece en la tabla 3.1» y la UD 1 tomaba el peso de la UD 2. Ahora el
+  límite entre dos unidades nunca pasa del número de la siguiente.
+
 ## [2.15.0] — 2026-12-10
 
 ### Cambiado

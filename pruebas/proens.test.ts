@@ -104,6 +104,25 @@ ok(p.avisos.length === 0, 'sin avisos con un PDF completo', p.avisos.join(' | ')
   ok(vacio.avisos.length > 0 && vacio.unidades.length === 0, 'un texto ajeno avisa y no inventa unidades')
 }
 
+console.log('\n7b. Tabla 3.1 centrada con una descripción sin punto final')
+// La tabla 3.1 de Valores Cívicos e Éticos 6º (dic 2026): filas centradas en
+// su número y la descripción de la UD 1 acaba en «…de nós mesmas», sin punto.
+// El límite entre la UD 1 y la UD 2 se encajaba en el siguiente final de
+// frase, el de la UD 2, y la UD 2 desaparecía («no aparece en la tabla 3.1»)
+// dejando su 17 % en la UD 1. Se monta sobre el gemelo cambiando su 3.1.
+{
+  const centrada = readFileSync(join(process.cwd(), 'pruebas/fixtures/proens_31_centrada.txt'), 'utf8')
+  const ini = texto.indexOf('3.1. Relación de unidades')
+  const fin = texto.indexOf('3.2. Distribución')
+  const c = parsearProens(texto.slice(0, ini) + centrada + '\n\n' + texto.slice(fin))
+  const cud = (n: number) => c.unidades.find(u => u.numero === n)!
+  ok(!c.avisos.some(a => a.startsWith('UD 2:')), 'la UD 2 aparece en la tabla 3.1', c.avisos.join(' | '))
+  ok(cud(1).peso === 16 && cud(2).peso === 17, 'cada una con su peso, no el de la vecina', `${cud(1).peso}/${cud(2).peso}`)
+  ok(cud(1).trimestre === 1 && cud(2).trimestre === 1, 'y su trimestre', `${cud(1).trimestre}/${cud(2).trimestre}`)
+  ok(cud(2).descripcion.endsWith('as nosas accións.') && !cud(1).descripcion.includes('accións'),
+    'la descripción de la UD 2 no se la queda la UD 1', cud(1).descripcion + ' || ' + cud(2).descripcion)
+}
+
 console.log('\n8. Títulos')
 ok(capitalizar('ºO CLIMA E A PAISAXE') === 'O clima e a paisaxe', 'capitaliza y quita el ordinal')
 ok(capitalizar('Xa legible') === 'Xa legible', 'respeta lo que no va en mayúsculas')
