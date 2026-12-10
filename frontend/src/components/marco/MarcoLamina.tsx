@@ -42,11 +42,10 @@ const ENTRADAS: Entrada[] = [
   { to: '/areas',         clave: 'menu.calificador',   corto: 'marco.corto.calificador',   icono: 'calificador', tambien: ['/evaluacion'] },
   { to: '/escanear',      clave: 'menu.examenes',      corto: 'marco.corto.examenes',      icono: 'examenes' },
   { to: '/sesiones',      clave: 'menu.asistencia',    corto: 'marco.corto.asistencia',    icono: 'asistencia' },
-  // Una sola entrada: las tutorías y sus actas se abren desde el hub de Seguimiento
-  { to: '/seguimiento',   clave: 'menu.seguimiento',   corto: 'marco.corto.seguimiento',   icono: 'seguimiento', tambien: ['/tutorias'] },
+  // Una sola entrada: las tutorías, sus actas y el expediente de cada alumno se abren desde el hub de Seguimiento
+  { to: '/seguimiento',   clave: 'menu.seguimiento',   corto: 'marco.corto.seguimiento',   icono: 'seguimiento', tambien: ['/tutorias', '/expediente'] },
   { to: '/informes',      clave: 'menu.informes',      corto: 'marco.corto.informes',      icono: 'informes' },
-  // El expediente de un alumno se abre desde el alumnado de su clase
-  { to: '/grupos',        clave: 'menu.clases',        corto: 'marco.corto.clases',        icono: 'clases', bloque: 'menu.configuracion', tambien: ['/expediente'] },
+  { to: '/grupos',        clave: 'menu.clases',        corto: 'marco.corto.clases',        icono: 'clases', bloque: 'menu.configuracion' },
   { to: '/sincronizar',   clave: 'menu.sincronizar',   corto: 'marco.corto.sincronizar',   icono: 'sincronizar' },
 ]
 /** Lo que cabe en la barra inferior del móvil; el resto va en «Más». */

@@ -1,6 +1,7 @@
 /**
  * La entrada de Seguimiento con Lámina: un hub como el de «Exámenes y
- * pruebas». Arriba, las cuatro miradas de las notas del área; debajo, las
+ * pruebas». Arriba, las cuatro miradas de las notas del área; después, los
+ * expedientes del alumnado (todo lo de cada alumno en una página); debajo, las
  * tutorías, las sesiones de evaluación y los modelos de acta; y al final lo
  * que está pendiente (acuerdos sin revisar y próximas citas), con un botón
  * que abre su tutoría.
@@ -18,7 +19,7 @@ import type { NombreIcono } from '@/iconos'
 import { useT } from '@/i18n'
 import type { Clave } from '@/i18n/textos'
 
-export type VistaSeguimiento = 'criterios' | 'competencias' | 'clave' | 'alumnado'
+export type VistaSeguimiento = 'criterios' | 'competencias' | 'clave' | 'alumnado' | 'expedientes'
 
 const NOTAS: { vista: VistaSeguimiento; nombre: Clave; dato: Clave }[] = [
   { vista: 'criterios', nombre: 'seguimiento.porCriterio', dato: 'seguimiento.porCriterioDato' },
@@ -86,6 +87,17 @@ export default function HubSeguimiento({ grupoId, area, alAbrir }: {
           </ol>
         </>
       )}
+
+      <p className="hub-rotulo"><span>{tr('seguimiento.alumnado')}</span><span>{tr('seguimiento.alumnadoAyuda')}</span></p>
+      <ol className="hub-mosaico">
+        <li className="hub-casilla" data-seguimiento-ir="expedientes" style={color('var(--mundo-interior)')}>
+          <button type="button" className="hub-abre" onClick={() => alAbrir('expedientes')}>
+            <Icono nombre="alumnado" lado={28} />
+            <span className="hub-nombre"><b>{tr('seguimiento.expedientes')}</b>
+              <span className="hub-dato">{alumnos.length ? `${alumnos.length} · ` : ''}{tr('seguimiento.expedientesDato')}</span></span>
+          </button>
+        </li>
+      </ol>
 
       <p className="hub-rotulo"><span>{tr('seguimiento.actas')}</span><span>{tr('seguimiento.actasAyuda')}</span></p>
       <ol className="hub-mosaico">
