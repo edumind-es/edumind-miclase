@@ -18,6 +18,8 @@ export async function reunirExpediente(o: {
   destinatario: Destinatario; secciones: SeccionExpediente[]
   /** ¿Se enseñan las medidas en este aparato? Sin esto no salen aunque se pidan. */
   verNeae: boolean
+  /** Lo mismo para los datos de salud. */
+  verSalud: boolean
 }): Promise<DatosExpediente> {
   const id = o.alumno.id!
   const conExamenes = o.secciones.includes('respuestas')
@@ -43,12 +45,15 @@ export async function reunirExpediente(o: {
     alumno: `${o.alumno.apellidos}, ${o.alumno.nombre}`,
     clase: o.grupo.nombre, cursoEscolar: o.grupo.curso_escolar,
     destinatario: o.destinatario,
-    secciones: o.verNeae ? o.secciones : o.secciones.filter(s => s !== 'medidas'),
+    secciones: o.secciones.filter(s => (s !== 'medidas' || o.verNeae) && (s !== 'salud' || o.verSalud)),
     areas,
     tutorias: tutorias.map(t => ({
       fecha: fechaLegible(t.fecha.slice(0, 10)), tipo: nombreTipo(t.tipo),
       acuerdos: (t.acuerdos ?? []).map(ac => ({ texto: ac.texto, estado: nombreEstado(ac.estado) })),
     })),
     observaciones: o.alumno.observaciones,
+    nacimiento: o.alumno.fecha_nacimiento ? fechaLegible(o.alumno.fecha_nacimiento) : undefined,
+    contacto: o.alumno.contacto_familia,
+    salud: o.verSalud ? o.alumno.salud : undefined,
   }
 }

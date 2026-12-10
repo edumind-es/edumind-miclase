@@ -118,6 +118,62 @@ try {
   await exp.locator('[data-expediente-observaciones]', { hasText: 'Se sienta delante.' }).waitFor({ timeout: 5000 }).catch(() => {})
   ok((await exp.locator('[data-expediente-observaciones]').innerText()).includes('Se sienta delante.'), 'la observación nueva sale en sus datos')
 
+  console.log('\n3b. Datos personales y de salud')
+  {
+    await exp.locator('[data-expediente-editar]').click()
+    ok(await ficha.locator('[data-ficha-salud]').count() === 0 && await ficha.locator('[data-ficha-contacto]').count() === 1, 'con la salud apagada, la ficha no la ofrece; el contacto sí')
+    await ficha.locator('[data-ficha-nacimiento]').fill('2015-03-04')
+    await ficha.locator('[data-ficha-contacto]').fill('Su abuela, por las tardes')
+    await ficha.getByRole('button', { name: 'Guardar' }).click()
+    await ficha.waitFor({ state: 'detached', timeout: 5000 })
+    await exp.locator('[data-expediente-contacto]').waitFor({ timeout: 5000 })
+    ok((await exp.locator('[data-expediente-contacto]').innerText()).includes('Su abuela') && /2015/.test(await exp.locator('[data-expediente-nacimiento]').innerText()), 'el contacto y la fecha de nacimiento salen en sus datos')
+    ok(await exp.locator('[data-expediente-salud]').count() === 0, 'y de salud no se enseña nada')
+
+    // Se enciende la salud en el aparato, como desde «Datos sensibles».
+    await p.evaluate(() => {
+      const d = { neae: false, evidencias: false, salud: true }
+      localStorage.setItem('miclase.sensibles', JSON.stringify(d))
+      window.dispatchEvent(new CustomEvent('miclase:sensibles', { detail: d }))
+    })
+    await exp.locator('[data-expediente-salud]').waitFor({ timeout: 5000 })
+    await exp.locator('[data-expediente-editar]').click()
+    ok(await ficha.locator('[data-aviso-salud]').count() === 1, 'encendida, la ficha la ofrece pidiendo anotar solo lo necesario')
+    await ficha.locator('[data-ficha-salud]').fill('Alergia a los frutos secos')
+    await ficha.getByRole('button', { name: 'Guardar' }).click()
+    await ficha.waitFor({ state: 'detached', timeout: 5000 })
+    await exp.locator('[data-expediente-salud]', { hasText: 'Alergia' }).waitFor({ timeout: 5000 }).catch(() => {})
+    ok((await exp.locator('[data-expediente-salud]').innerText()).includes('Alergia a los frutos secos'), 'y sale en sus datos')
+
+    await exp.locator('[data-expediente-imprimir]').click()
+    const dlg = p.locator('[data-imprimir-expediente]')
+    const salud = dlg.locator('[data-imprimir-exp-seccion="salud"]')
+    ok(await salud.count() === 1 && !(await salud.isChecked()), 'al imprimir se ofrece la salud, sin marcar')
+    const [sin] = await Promise.all([p.waitForEvent('download'), dlg.locator('[data-imprimir-exp-guardar]').click()])
+    const fs = await import('node:fs')
+    ok(!fs.readFileSync(await sin.path(), 'utf8').includes('Alergia') && fs.readFileSync(await sin.path(), 'utf8').includes('Su abuela'), 'sin marcarla, el documento no dice nada de salud')
+    await salud.check()
+    const [con] = await Promise.all([p.waitForEvent('download'), dlg.locator('[data-imprimir-exp-guardar]').click()])
+    ok(fs.readFileSync(await con.path(), 'utf8').includes('Alergia a los frutos secos'), 'marcándola, sí')
+    await dlg.locator('[data-imprimir-exp-para="familia"]').click()
+    ok(await salud.count() === 0, 'y a la familia no se le ofrece')
+    await dlg.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await dlg.waitFor({ state: 'detached', timeout: 5000 })
+
+    // Apagar esconde, no borra: guardar la ficha con la salud escondida la conserva.
+    await p.evaluate(() => {
+      const d = { neae: false, evidencias: false, salud: false }
+      localStorage.setItem('miclase.sensibles', JSON.stringify(d))
+      window.dispatchEvent(new CustomEvent('miclase:sensibles', { detail: d }))
+    })
+    await exp.locator('[data-expediente-salud]').waitFor({ state: 'detached', timeout: 5000 })
+    await exp.locator('[data-expediente-editar]').click()
+    await ficha.getByRole('button', { name: 'Guardar' }).click()
+    await ficha.waitFor({ state: 'detached', timeout: 5000 })
+    const guardada = await p.evaluate(async id => (await import('/src/db/localDb.ts')).db.alumnos.get(Number(id)).then(a => a?.salud), primero)
+    ok(guardada === 'Alergia a los frutos secos', 'apagada y vuelta a guardar la ficha, la salud se conserva', String(guardada))
+  }
+
   console.log('\n4. De un alumno a otro')
   ok(await exp.locator('[data-expediente-anterior]').count() === 0, 'el primero de la lista no tiene anterior')
   await exp.locator('[data-expediente-siguiente]').click()

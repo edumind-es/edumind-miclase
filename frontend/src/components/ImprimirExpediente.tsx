@@ -31,7 +31,7 @@ interface Props {
 export default function ImprimirExpediente({ alumno, grupo, areas, soloSecciones, onCerrar }: Props) {
   const tr = useT()
   const sensibles = useDatosSensibles()
-  const disponibles = useMemo(() => SECCIONES.filter(s => s !== 'medidas' || sensibles.neae), [sensibles.neae])
+  const disponibles = useMemo(() => SECCIONES.filter(s => (s !== 'medidas' || sensibles.neae) && (s !== 'salud' || sensibles.salud)), [sensibles.neae, sensibles.salud])
   const marcadasDe = (d: Destinatario) => {
     const r = seccionesPara(d, disponibles)
     return soloSecciones ? r.ofrecidas.filter(s => soloSecciones.includes(s)) : r.marcadas
@@ -49,7 +49,7 @@ export default function ImprimirExpediente({ alumno, grupo, areas, soloSecciones
   const sacar = async (como: 'imprimir' | 'guardar') => {
     setTrabajando(true); setAviso(null)
     try {
-      const html = documentoExpediente(await reunirExpediente({ alumno, grupo, areas, destinatario, secciones: marcadas, verNeae: sensibles.neae }))
+      const html = documentoExpediente(await reunirExpediente({ alumno, grupo, areas, destinatario, secciones: marcadas, verNeae: sensibles.neae, verSalud: sensibles.salud }))
       const nombre = `expediente-${alumno.apellidos}-${alumno.nombre}-${destinatario}`.replace(/\s+/g, '-').toLowerCase()
       if (como === 'guardar') { await descargarHTML(html, nombre); setAviso(tr('imprimirExp.guardado')) }
       else setAviso(await imprimir(html, nombre) ? null : tr('imprimirExp.noImpreso'))

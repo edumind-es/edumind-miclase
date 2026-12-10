@@ -36,6 +36,11 @@ sitios y sella esa sección con la versión y la fecha.
 - **Calificar solo a un alumno.** Desde su expediente, «Calificar» en la fila
   de un área abre el Calificador con solo su fila. Un aviso dice a quién se
   está calificando, con «Ver toda la clase» y «Volver a su expediente».
+- **Datos personales y de salud en la ficha del alumno.** La ficha admite
+  fecha de nacimiento y contacto de la familia. Y, si se enciende en
+  Alumnado → «Datos sensibles», un campo de salud para alergias y pautas de
+  actuación: viene apagado, no se imprime salvo que se marque y no se ofrece
+  en lo que se entrega al alumnado o a la familia.
 
 ## [2.13.0] — 2026-12-09
 

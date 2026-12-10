@@ -504,6 +504,14 @@ const es = {
   'expediente.calificar': 'Calificar',
   'expediente.calificarEn': 'Calificar solo a este alumno en {area}',
   'expediente.calificarNota': 'Abre el Calificador con solo su fila, en la última unidad que miraste de esa área.',
+  // Datos personales y de salud en la ficha del alumno
+  'ficha.nacimiento': 'Fecha de nacimiento',
+  'ficha.contacto': 'Contacto de la familia',
+  'ficha.contactoEjemplo': 'Con quién hablar y cómo: nombre, teléfono…',
+  'ficha.salud': 'Salud: alergias y pautas',
+  'ficha.saludAviso': 'Anota solo lo necesario para actuar en el aula (alergias, qué hacer y a quién avisar), no diagnósticos. No se imprime salvo que lo marques.',
+  'ficha.saludNada': 'Nada anotado.',
+  'imprimirExp.seccion.salud': 'Salud: alergias y pautas de actuación',
 } as const
 
 export type Clave = keyof typeof es
@@ -983,6 +991,14 @@ const gl: Record<Clave, string> = {
   'expediente.calificar': 'Cualificar',
   'expediente.calificarEn': 'Cualificar só a este alumno en {area}',
   'expediente.calificarNota': 'Abre o Cualificador con só a súa fila, na última unidade que miraches desa área.',
+  // Datos persoais e de saúde na ficha do alumno
+  'ficha.nacimiento': 'Data de nacemento',
+  'ficha.contacto': 'Contacto da familia',
+  'ficha.contactoEjemplo': 'Con quen falar e como: nome, teléfono…',
+  'ficha.salud': 'Saúde: alerxias e pautas',
+  'ficha.saludAviso': 'Anota só o necesario para actuar na aula (alerxias, que facer e a quen avisar), non diagnósticos. Non se imprime salvo que o marques.',
+  'ficha.saludNada': 'Nada anotado.',
+  'imprimirExp.seccion.salud': 'Saúde: alerxias e pautas de actuación',
 }
 
 export const TEXTOS: Record<Idioma, Record<Clave, string>> = { es, gl }

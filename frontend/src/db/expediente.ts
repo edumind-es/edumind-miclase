@@ -5,13 +5,14 @@
  * `paraDestinatario` (`db/respuestasAlumno.ts`); aquí se decide qué
  * SECCIONES se ofrecen a cada destinatario y cuáles salen marcadas. Lo que
  * no se ofrece no se puede imprimir para ese destinatario: las observaciones
- * del docente son notas para él y no van ni al alumnado ni a la familia.
+ * del docente son notas para él y no van ni al alumnado ni a la familia, y
+ * los datos de salud no se imprimen para nadie salvo que se marquen.
  */
 import type { Comparacion } from './analisisAlumno'
 import { grupoPublicable } from './analisisAlumno'
 import type { Destinatario } from './respuestasAlumno'
 
-export const SECCIONES = ['notas', 'analisis', 'respuestas', 'tutorias', 'medidas', 'datos'] as const
+export const SECCIONES = ['notas', 'analisis', 'respuestas', 'tutorias', 'medidas', 'salud', 'datos'] as const
 export type SeccionExpediente = typeof SECCIONES[number]
 
 const REPARTO: Record<Destinatario, { ofrecidas: SeccionExpediente[]; marcadas: SeccionExpediente[] }> = {
@@ -19,7 +20,8 @@ const REPARTO: Record<Destinatario, { ofrecidas: SeccionExpediente[]; marcadas: 
   alumnado: { ofrecidas: ['notas', 'respuestas'], marcadas: ['notas', 'respuestas'] },
   // Todo salvo las observaciones del docente; las medidas, solo si se piden.
   familia: { ofrecidas: ['notas', 'analisis', 'respuestas', 'tutorias', 'medidas'], marcadas: ['notas', 'analisis', 'respuestas', 'tutorias'] },
-  docente: { ofrecidas: [...SECCIONES], marcadas: [...SECCIONES] },
+  // Los datos de salud no salen nunca solos: hay que marcarlos, y solo se ofrecen al docente y al acta.
+  docente: { ofrecidas: [...SECCIONES], marcadas: SECCIONES.filter(s => s !== 'salud') },
   // Para la sesión de evaluación: lo académico. Tutorías y observaciones, si se piden.
   acta: { ofrecidas: [...SECCIONES], marcadas: ['notas', 'analisis', 'respuestas', 'medidas'] },
 }

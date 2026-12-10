@@ -46,6 +46,11 @@ export type DatosExpediente = {
   areas: AreaDeExpediente[]
   tutorias: TutoriaDeExpediente[]
   observaciones?: string
+  /** Fecha de nacimiento ya legible, y con quién hablar de la familia. */
+  nacimiento?: string
+  contacto?: string
+  /** Alergias y pautas de actuación. Solo sale en la sección `salud`, si se pide. */
+  salud?: string
 }
 
 const PARA: Record<Destinatario, string> = {
@@ -154,10 +159,17 @@ export function documentoExpediente(datos: DatosExpediente): string {
       ? `<ul data-expediente-doc="medidas" style="margin:0 0 0 5mm;font-size:9.5pt;line-height:1.6">${con.map(a => `<li><b>${esc(a.nombre)}</b>: ${esc(a.medidas.join(' · '))}</li>`).join('')}</ul>`
       : '<p class="vacio">No tiene ninguna medida.</p>'))
   }
+  if (lleva('salud')) {
+    resto.push(seccion(num(), 'Salud: alergias y pautas de actuación', datos.salud?.trim()
+      ? `<p data-expediente-doc="salud" style="font-size:9.5pt;white-space:pre-wrap">${esc(datos.salud.trim())}</p>`
+      : '<p class="vacio">No hay nada anotado.</p>'))
+  }
   if (lleva('datos')) {
-    resto.push(seccion(num(), 'Observaciones del docente', datos.observaciones?.trim()
-      ? `<p data-expediente-doc="datos" style="font-size:9.5pt;white-space:pre-wrap">${esc(datos.observaciones.trim())}</p>`
-      : '<p class="vacio">Ninguna.</p>'))
+    const filas = [['Fecha de nacimiento', datos.nacimiento], ['Contacto de la familia', datos.contacto], ['Observaciones', datos.observaciones]]
+      .filter(([, v]) => v?.trim())
+    resto.push(seccion(num(), 'Datos y observaciones del docente', filas.length
+      ? `<div data-expediente-doc="datos">${filas.map(([k, v]) => `<p style="font-size:9.5pt;white-space:pre-wrap;margin-top:1.5mm"><b>${esc(k)}:</b> ${esc(v!.trim())}</p>`).join('')}</div>`
+      : '<p class="vacio">Ninguno.</p>'))
   }
 
   const contenido = `<div data-expediente-para="${d}">

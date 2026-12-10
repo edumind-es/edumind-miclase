@@ -1199,6 +1199,24 @@ edumind_miclase/
   entera. Se llega con `[data-expediente-calificar]` (fila de cada área en
   el expediente); abre en la unidad que el Calificador recuerde para esa
   área. Textos en `i18n/textos.ts` (`soloAlumno.*`).
+- **La salud del alumno va tras su propio interruptor, apagado de serie, y
+  no se imprime sola** (dic 2026, fase 5 del expediente; decisión de Luis:
+  «como NEAE»). `Alumno.salud` (texto libre: alergias y pautas, no
+  diagnósticos), `Alumno.contacto_familia` y `Alumno.fecha_nacimiento` van
+  sin índice ni esquema y se escriben en `EditarAlumno`
+  (`[data-ficha-nacimiento]`, `[data-ficha-contacto]`, `[data-ficha-salud]`
+  con `[data-aviso-salud]`). `DatosSensibles` gana `salud`
+  (`verSalud()`, `[data-sensible="salud"]` en `AjustesDatosSensibles`, con
+  `confirmar`): apagada, la ficha no la ofrece, el expediente no la enseña
+  (`[data-expediente-salud]`) y guardar la ficha NO envía el campo, así que
+  lo guardado se conserva. La primera resolución la enciende si el aparato
+  ya tenía alguna anotada. En el expediente impreso es la sección `salud`:
+  solo se ofrece al docente y al acta, nunca sale marcada y exige el
+  interruptor (`reunirExpediente` con `verSalud`); nacimiento y contacto
+  salen en `datos`, que tampoco va al alumnado ni a la familia. Quien
+  escriba `miclase.sensibles` en una prueba puede omitir `salud` (cuenta
+  como apagada). `PRIVACIDAD.md` lo describe. Un aparato sin actualizar no
+  enseña estos campos y, como `actualizarAlumno` es parcial, no los borra.
 - **El informe de una prueba tiene dos lecturas: «El grupo» y «Un alumno»**
   (nov 2026, `PROPUESTA_EXAMENES_E_INSTRUMENTOS.html`, fase 5).
   `InformePrueba` lleva `[data-informe-de="grupo"|"alumno"]`; con un alumno

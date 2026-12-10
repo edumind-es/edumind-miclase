@@ -21,6 +21,7 @@ import { calificativo } from '@/db/calculo'
 import { getAlumnosByGrupo, getAsignaturas, getEvidenciasAlumno, getGrupo, getResumenCurso } from '@/db/queries'
 import { etiquetaMedida, medidasDelAlumno } from '@/db/medidas'
 import { useDatosSensibles } from '@/db/datosSensibles'
+import { fechaLegible } from '@/db/tutorias'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
 import { useT } from '@/i18n'
 import Icono from '@/components/comunes/Icono'
@@ -262,6 +263,14 @@ export default function ExpedientePage() {
         <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: '0 0 12px', fontSize: 14 }}>
           <dt style={{ color: 'var(--gris-600)' }}>{tr('expediente.clase')}</dt><dd style={{ margin: 0 }}>{grupo.nombre}</dd>
           {alumno.codigo_cifrado && <><dt style={{ color: 'var(--gris-600)' }}>{tr('expediente.codigo')}</dt><dd style={{ margin: 0, fontFamily: 'var(--f-mono, monospace)' }}>{alumno.codigo_cifrado}</dd></>}
+          {alumno.fecha_nacimiento && <><dt style={{ color: 'var(--gris-600)' }}>{tr('ficha.nacimiento')}</dt><dd style={{ margin: 0 }} data-expediente-nacimiento>{fechaLegible(alumno.fecha_nacimiento)}</dd></>}
+          {alumno.contacto_familia?.trim() && <><dt style={{ color: 'var(--gris-600)' }}>{tr('ficha.contacto')}</dt><dd style={{ margin: 0, whiteSpace: 'pre-wrap' }} data-expediente-contacto>{alumno.contacto_familia}</dd></>}
+          {sensibles.salud && <>
+            <dt style={{ color: 'var(--gris-600)' }}>{tr('ficha.salud')}</dt>
+            <dd style={{ margin: 0, whiteSpace: 'pre-wrap' }} data-expediente-salud>
+              {alumno.salud?.trim() || <span style={{ color: 'var(--gris-600)' }}>{tr('ficha.saludNada')}</span>}
+            </dd>
+          </>}
           <dt style={{ color: 'var(--gris-600)' }}>{tr('expediente.observaciones')}</dt>
           <dd style={{ margin: 0, whiteSpace: 'pre-wrap' }} data-expediente-observaciones>
             {alumno.observaciones?.trim() || <span style={{ color: 'var(--gris-600)' }}>{tr('expediente.sinObservaciones')}</span>}
