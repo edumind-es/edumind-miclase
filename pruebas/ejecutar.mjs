@@ -217,6 +217,9 @@ async function principal() {
     const mediosGrupos = join(scratch, 'medios-grupos.mjs')
     await paquete('pruebas/medios-grupos.test.ts', mediosGrupos, ['--platform=node', '--format=esm'])
     await suite('medios grupos equilibrados: motor adaptado de David Cordones', 'node', [mediosGrupos])
+    const documento = join(scratch, 'documento.mjs')
+    await paquete('pruebas/documento.test.ts', documento, ['--platform=node', '--format=esm'])
+    await suite('escáner de documentos: detectar, enderezar y tapar', 'node', [documento])
 
     const recuperacion = join(scratch, 'recuperacion.mjs')
     await paquete('pruebas/recuperacion.test.ts', recuperacion, ['--platform=node', '--format=esm'])
@@ -397,6 +400,7 @@ async function principal() {
     await suite('expediente del alumno: una página con todo lo suyo', 'node', ['pruebas/expediente-ui.test.mjs'], entorno)
     await suite('datos sensibles (NEAE y evidencias) apagados por defecto', 'node', ['pruebas/datos-sensibles-ui.test.mjs'], entorno)
     await suite('evidencias desde una pasada de clase', 'node', ['pruebas/evidencias-pasada-ui.test.mjs'], entorno)
+    await suite('escanear un documento como evidencia', 'node', ['pruebas/escaner-documento-ui.test.mjs'], entorno)
     await suite('plegado por competencia y cobertura', 'node', ['pruebas/cobertura-ui.test.mjs'], entorno)
     await suite('importar backup reconoce un paquete', 'node', ['pruebas/importar-paquete-ui.test.mjs'], entorno)
     await suite('«Todo el curso»: los tres trimestres a la vez', 'node', ['pruebas/resumen-curso-ui.test.mjs'], entorno)

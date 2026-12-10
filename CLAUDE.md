@@ -992,6 +992,38 @@ edumind_miclase/
   de la app siguen apuntando a `/alumnos`. Donde otra nota de este fichero
   dice «en Alumnado», es esa pestaña. Las pruebas entran con
   `irAlAlumnado(p)` de `pruebas/lib/entorno.mjs`.
+- **Una hoja se escanea como evidencia: se busca sola, se endereza y se
+  tapa antes de guardar** (dic 2026; `utils/documento.ts`, puro;
+  `documento.test.ts` y `escaner-documento-ui.test.mjs`). `CapturaEvidencia`
+  lleva «Escanear» (`[data-escanear-documento]`) → `EscanerDocumento`
+  (`[data-escaner-doc]`, con `data-paso` = foto · esquinas · revisar). La
+  foto entra por `<input capture>` (`[data-escaner-doc-foto]`) o un fichero
+  (`[data-escaner-doc-fichero]`); no hay cámara en directo. `detectarDocumento`
+  es sencillo a propósito, sin modelos: hoja clara sobre mesa más oscura
+  (Otsu, la mancha clara más grande, sus extremos en las dos diagonales) y
+  solo vale si ocupa el 12 % de la foto y llena su cuadrilátero contando lo
+  oscuro de dentro (fila a fila, del primer píxel al último: una hoja
+  escrita lo llena, una L no). **Una detección dudosa no se aplica sola**:
+  devuelve null, la pantalla lo dice (`[data-escaner-doc-deteccion="manual"]`)
+  y deja las esquinas en los márgenes; encontrada (`"auto"`), salen puestas.
+  Las esquinas (`[data-escaner-doc-esquina]`, 44 px, arrastre o flechas) se
+  corrigen siempre a mano; `[data-escaner-doc-enderezar]` o
+  `[data-escaner-doc-entera]` pasan a revisar, donde arrastrar sobre el
+  lienzo (`[data-escaner-doc-lienzo]`) pixela la zona (`pixelar`: tres
+  bloques por el lado corto como mucho, porque un pixelado fino se lee),
+  con `[data-escaner-doc-deshacer]` y la cuenta en `[data-escaner-doc-tapadas]`.
+  `[data-escaner-doc-guardar]` entrega UN JPEG (lado máximo `LADO_SALIDA`,
+  1800) por el `entregar` de siempre, como evidencia `foto`: la foto
+  original no se guarda y el pixelado va en los píxeles. Enderezar y tapar
+  vienen del Depurador LOPD de EDUmind (`perspectiva.js`, `canvas.js`), que
+  es de Luis y sigue siendo una app aparte; reutilizan `aGris`, `umbralOtsu`,
+  `homografia` y `aplicar` de `lectorHoja.ts`. Pendiente: detección de caras
+  (el Depurador ya usa YuNet con onnxruntime-web; aquí no), cámara en
+  directo, varias páginas y mejorar el contraste. Probado con fotos
+  sintéticas en Chromium; **con la cámara del iPad y hojas reales, todavía
+  no**: una hoja sobre una mesa clara o con sombras fuertes no se detectará
+  y habrá que poner las esquinas a mano. Textos en `i18n/textos.ts`
+  (`escaner.*`).
 - **Los medios grupos equilibrados son de David Cordones, y se le cita**
   (dic 2026; `db/mediosGrupos.ts`, puro; `medios-grupos.test.ts` y
   `medios-grupos-ui.test.mjs`). El motor es una ADAPTACIÓN a TypeScript del

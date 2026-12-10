@@ -15,6 +15,8 @@ import { comprimirImagen, revisarTamano, LIMITE_EVIDENCIA, type AvisoEvidencia }
 import type { TipoEvidencia } from '@/db/localDb'
 import { verEvidencias } from '@/db/datosSensibles'
 import GrabadorVideo, { puedeGrabarVideo } from './GrabadorVideo'
+import EscanerDocumento from './EscanerDocumento'
+import { useT } from '@/i18n'
 
 export type EvidenciaCapturada = {
   tipo: TipoEvidencia
@@ -65,6 +67,8 @@ export default function CapturaEvidencia({ onCapturada, compacto, deshabilitado 
   const [aviso, setAviso] = useState<AvisoEvidencia | null>(null)
   const [trabajando, setTrabajando] = useState(false)
   const [grabandoVideo, setGrabandoVideo] = useState(false)
+  const [escaneando, setEscaneando] = useState(false)
+  const tr = useT()
 
   const fotoRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
@@ -200,6 +204,10 @@ export default function CapturaEvidencia({ onCapturada, compacto, deshabilitado 
           onClick={() => fotoRef.current?.click()} title="Fotografiar la producción">
           📸 {compacto ? 'Foto' : 'Foto'}
         </button>
+        <button className="btn-secondary" style={btn} disabled={deshabilitado || trabajando} data-escanear-documento
+          onClick={() => { setAviso(null); setEscaneando(true) }} title={tr('escaner.boton.titulo')}>
+          {tr('escaner.boton')}
+        </button>
         <button className="btn-secondary" style={btn}
           disabled={deshabilitado || trabajando || !puedeGrabarAudio}
           onClick={empezarAudio}
@@ -224,6 +232,10 @@ export default function CapturaEvidencia({ onCapturada, compacto, deshabilitado 
           onCerrar={() => setGrabandoVideo(false)}
           onCamaraDelSistema={() => videoRef.current?.click()}
         />
+      )}
+
+      {escaneando && (
+        <EscanerDocumento onGuardar={blob => entregar(blob, 'foto')} onCerrar={() => setEscaneando(false)} />
       )}
 
       {aviso && (

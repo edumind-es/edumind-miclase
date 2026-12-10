@@ -24,6 +24,14 @@ sitios y sella esa sección con la versión y la fecha.
   de **David Cordones** (AGPL v3), citado con enlace a su programa y a su
   [repositorio](https://github.com/elcordones/generador-mitjos-grups) en la
   pestaña, en el diálogo, en LICENSE y en NOTICE.
+- **Escanear un documento como evidencia.** Junto a foto, audio y vídeo hay
+  ahora «Escanear»: se hace la foto de la hoja, la app busca sus bordes,
+  deja corregir las cuatro esquinas arrastrándolas y la endereza. Si no
+  encuentra la hoja con seguridad lo dice y las esquinas se ponen a mano.
+- **Tapar antes de guardar.** Ya enderezada, se arrastra sobre lo que no
+  deba verse (el nombre de otro alumno, una cara) y queda pixelado, con
+  «Deshacer». Viene del Depurador LOPD de EDUmind. La foto original no se
+  guarda: solo la hoja enderezada y tapada.
 - **Datos para agrupar, apagados de serie.** Sexo, nivel de autonomía y pares
   «no con» y «junto a» se guardan en la ficha del alumno tras un interruptor
   nuevo en «Datos sensibles». Apagado, el reparto solo iguala el tamaño y lo

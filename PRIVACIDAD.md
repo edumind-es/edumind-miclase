@@ -11,7 +11,7 @@ ciertos. Todo lo que se afirma aquí es comprobable en el código fuente
 (AGPL-3.0-or-later / EUPL-1.2) y buena parte está cubierto por pruebas
 automáticas en `pruebas/`.
 
-Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno; datos para agrupar).
+Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno; datos para agrupar; escáner de documentos).
 
 ---
 
@@ -321,6 +321,16 @@ la activa en la configuración de ese dispositivo.
   sensibles», con un aviso. Un aparato que ya los tenía en uso al actualizar
   los conserva encendidos. Apagarlos no borra nada: dejan de ofrecerse y de
   mostrarse, también en los informes.
+- El **escáner de documentos** (10 de diciembre de 2026) es otra forma de
+  capturar una evidencia de tipo foto, así que va tras el mismo interruptor
+  de evidencias. La hoja se busca, se endereza y se tapa **en el aparato**,
+  sobre la imagen en memoria, sin modelos ni servicios externos y sin
+  ninguna petición de red. La foto original no se guarda: solo la hoja ya
+  enderezada, con lo que el docente haya tapado. Tapar es un pixelado grueso
+  hecho sobre los propios píxeles antes de guardar: lo tapado no se puede
+  recuperar desde la evidencia. La imagen guardada se genera de nuevo y no
+  conserva los metadatos de la cámara (EXIF, posición). No hay detección
+  automática de caras ni de nombres: qué se tapa lo decide el docente.
 - Los **datos para agrupar** (10 de diciembre de 2026) son el sexo, un nivel
   de autonomía de cuatro escalones y los pares «no con» y «junto a» de cada
   alumno. Sirven solo para repartir la clase en dos medios grupos
