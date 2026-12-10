@@ -70,16 +70,17 @@ envía ningún dato del alumnado ni del docente. El currículo, que es
 información pública, viaja dentro de la propia aplicación.
 
 **En la instalación oficial no hay cuenta que iniciar**: con el buzón cerrado
-la aplicación no la ofrece ni restaura sesiones. De cuando el buzón estuvo
-abierto, la tabla de docentes del servidor conserva las pocas cuentas que
-llegaron a iniciar sesión: un identificador numérico interno, el nombre de
-usuario o correo y el identificador en el proveedor de identidad (Authentik).
-No tienen ningún sobre asociado —el buzón se vació antes de cerrarlo— y ya
-no se usan para nada.
+la aplicación no la ofrece ni restaura sesiones, y **el servidor no guarda
+ningún dato de ningún docente**. Las pocas cuentas que llegaron a iniciar
+sesión cuando el buzón estuvo abierto se borraron de su base de datos el 10
+de diciembre de 2026, junto con las copias de esa base anteriores al cierre,
+que aún conservaban esas cuentas y los sobres cifrados del buzón.
 
 Un centro que instale su propio servidor y abra en él el buzón (punto 4)
-guardará esos mismos tres datos de cada docente que inicie sesión, para una
-única cosa: saber de quién es cada buzón de sincronización.
+guardará de cada docente que inicie sesión un identificador numérico interno,
+el nombre de usuario o correo y el identificador en el proveedor de identidad
+(Authentik), para una única cosa: saber de quién es cada buzón de
+sincronización.
 
 ### 2.3 Lo que **no** se recoge
 
@@ -143,9 +144,8 @@ Lo que **guarda**:
 - El **currículo LOMLOE** (criterios de evaluación y saberes de quince
   comunidades): datos públicos de los boletines oficiales. Es una reserva: la
   aplicación solo se lo pediría si le faltase el suyo.
-- La **tabla de docentes** descrita en el punto 2.2: restos de cuando hubo
-  buzón, sin uso.
-- **Ningún sobre de sincronización**: el buzón está vacío y cerrado.
+- **Ninguna cuenta de docente y ningún sobre de sincronización**: las tablas
+  existen, porque el programa las trae, y están vacías (punto 2.2).
 
 Lo que **no hace**: no recibe notas, nombres, evidencias, tutorías ni
 ningún otro dato del cuaderno; no hay inicio de sesión; no hay buzón.
@@ -211,8 +211,9 @@ instalación oficial.
 El cuarto camino es el **buzón del servidor**. Quien aloja el servidor puede
 cerrarlo por completo (`MICLASE_BUZON=cerrado`): entonces la aplicación no
 ofrece ni buzón ni cuenta, y el servidor solo admite vaciar lo que ya hubiera.
-**Así está la instalación oficial desde el 1 de noviembre de 2026**, y antes
-de cerrarlo se borraron los sobres que guardaba. Los puntos 4.1 a 4.3 valen
+**Así está la instalación oficial desde el 1 de noviembre de 2026**: antes de
+cerrarlo se borraron los sobres que guardaba, y el 10 de diciembre la copia
+de seguridad que aún los conservaba. Los puntos 4.1 a 4.3 valen
 para una instalación propia con el buzón abierto; el cifrado del punto 4.1 es
 además el mismo con el que viajan los datos por los otros tres caminos.
 
@@ -486,11 +487,9 @@ intermediarios y sin plazos de espera:
 | Portabilidad | Copia de seguridad en JSON y exportación CSV |
 | Limitación | No sincronizar: los datos quedan solo en ese dispositivo |
 
-En el servidor de la instalación oficial no hay nada del alumnado que borrar.
-Quien inició sesión cuando el buzón estuvo abierto puede pedir que se borre su
-cuenta de la tabla de docentes escribiendo al contacto del final. En una
-instalación propia con buzón, vaciarlo elimina los sobres cifrados de forma
-inmediata.
+En el servidor de la instalación oficial no hay nada que borrar, ni del
+alumnado ni de los docentes (punto 2.2). En una instalación propia con buzón,
+vaciarlo elimina los sobres cifrados de forma inmediata.
 
 ---
 

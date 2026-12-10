@@ -20,7 +20,11 @@ sitios y sella esa sección con la versión y la fecha.
   traductor a galego. El documento separa lo que hace el servicio oficial de
   lo que trae el programa para quien instale su propio servidor con buzón, y
   nombra lo único que queda de reserva (leer un PDF de programación, solo si
-  el docente lo acepta) y las cuentas de docente de antes del cierre.
+  el docente lo acepta).
+- **El servidor oficial ya no guarda ninguna cuenta de docente.** Las que
+  quedaban de cuando hubo buzón, y las copias antiguas de la base que aún
+  las conservaban junto con los sobres cifrados, se borraron el 10/12/2026.
+  PRIVACIDAD.md y DESPLIEGUE.md lo dicen.
 
 ## [2.16.0] — 2026-12-10
 
