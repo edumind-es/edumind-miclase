@@ -11,7 +11,7 @@ ciertos. Todo lo que se afirma aquí es comprobable en el código fuente
 (AGPL-3.0-or-later / EUPL-1.2) y buena parte está cubierto por pruebas
 automáticas en `pruebas/`.
 
-Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno; datos para agrupar; escáner de documentos).
+Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno; datos para agrupar; escáner de documentos; traer de Hilo).
 
 ---
 
@@ -331,6 +331,17 @@ la activa en la configuración de ese dispositivo.
   recuperar desde la evidencia. La imagen guardada se genera de nuevo y no
   conserva los metadatos de la cámara (EXIF, posición). No hay detección
   automática de caras ni de nombres: qué se tapa lo decide el docente.
+- **Traer de EDUmind Hilo** (10 de diciembre de 2026). Hilo, el sociograma,
+  es otra app con su propia base; MiClase no se conecta a ella. El docente
+  exporta su copia en Hilo y la abre en la pestaña «Equipos». El fichero se
+  lee **en memoria, en el aparato, y no se guarda** (si va cifrado, se abre
+  con su contraseña, que tampoco se guarda). De él solo se miran grupos,
+  alumnado, tomas y elecciones, y a MiClase pasa únicamente lo que el
+  docente pulse: los pares «junto a» y «no con» que marque uno a uno —van a
+  la ficha del alumno como datos para agrupar, tras su interruptor— y un
+  agrupamiento con los equipos propuestos, que no dice por qué se formaron.
+  Las elecciones y rechazos de cada alumno, su posición en el sociograma y
+  las notas de Hilo no entran en MiClase.
 - Los **datos para agrupar** (10 de diciembre de 2026) son el sexo, un nivel
   de autonomía de cuatro escalones y los pares «no con» y «junto a» de cada
   alumno. Sirven solo para repartir la clase en dos medios grupos

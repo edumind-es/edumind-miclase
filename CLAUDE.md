@@ -1024,6 +1024,41 @@ edumind_miclase/
   no**: una hoja sobre una mesa clara o con sombras fuertes no se detectará
   y habrá que poner las esquinas a mano. Textos en `i18n/textos.ts`
   (`escaner.*`).
+- **Con Hilo se habla por un fichero, y de él solo entra lo que se marca**
+  (dic 2026; `hilo/copiaHilo.ts`, puro salvo descifrar; `hilo.test.ts` y
+  `hilo-ui.test.mjs`, con la copia inventada de
+  `pruebas/lib/copiaHiloInventada.mjs`). Hilo (el sociograma de EDUmind) es
+  otra app, otro repositorio y otra base: MiClase no importa su código ni se
+  conecta; lee la copia que el docente exporta allí (`formato:
+  'edumind-hilo'`, o `'edumind-hilo-cifrado'`: PBKDF2 210.000 → AES-GCM,
+  `descifrarCopiaHilo`). **Si Hilo cambia el formato de su copia, hay que
+  cambiar el lector**: no comparten esquema. «Traer de Hilo»
+  (`[data-hilo-abrir]` en «Equipos» → `ImportarHilo`, `[data-importar-hilo]`,
+  `[data-hilo-fichero]`, `[data-hilo-cifrada]`, `[data-hilo-contrasena]`)
+  lee EN MEMORIA y no guarda el fichero. El alumnado se casa
+  (`casarAlumnado`) por el código de MiClase, que Hilo conserva al importar
+  la clase, y si no por el nombre completo (mismas palabras, cualquier
+  orden); un nombre que vale para dos no casa y quien no casa se dice
+  (`[data-hilo-sin-casar]`) y no entra en nada. El grupo de la clase se
+  elige solo (`grupoQueMasCasa`, `[data-hilo-grupo]`) y la toma es la más
+  reciente con respuestas (`[data-hilo-toma]`). De una toma cuentan solo las
+  preferencias: la percepción («espejo», preguntas `tipo: 'percepcion'`) y
+  lo borrado no. Decisión de Luis (10/12/2026): **pares y equipos**. Pares
+  (`paresPropuestos`, `[data-hilo-par="juntar"|"separar"]`): «junto a» solo
+  los que se eligen entre sí; «no con» cualquier rechazo; ninguno sale
+  marcado, y solo los marcados se SUMAN a `Alumno.juntar_con` /
+  `.separar_de` (`[data-hilo-pares-guardar]`), que son datos para agrupar:
+  con su interruptor apagado no se pueden marcar
+  (`[data-hilo-agrupar-apagado]`). Equipos (`equiposPorAfinidad`, de MiClase
+  —Hilo no forma equipos—: arranques al azar con semilla e intercambios;
+  parejos, un rechazo junto pesa −40, quedarse sin nadie de los que uno
+  eligió −6): `[data-hilo-proponer]` → `[data-hilo-propuesta]`, que avisa de
+  `[data-hilo-sin-elegidos]` y `[data-hilo-rechazos]`, y
+  `[data-hilo-equipos-crear]` crea un agrupamiento «Hilo · <toma>» de toda
+  la clase; no exige el interruptor, porque guarda equipos y no por qué se
+  formaron. Las elecciones de cada alumno no entran en MiClase. Probado con
+  una copia inventada; **con una copia real de Luis, todavía no**. Textos en
+  `i18n/textos.ts` (`hilo.*`).
 - **Los medios grupos equilibrados son de David Cordones, y se le cita**
   (dic 2026; `db/mediosGrupos.ts`, puro; `medios-grupos.test.ts` y
   `medios-grupos-ui.test.mjs`). El motor es una ADAPTACIÓN a TypeScript del

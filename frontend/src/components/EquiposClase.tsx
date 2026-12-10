@@ -22,6 +22,7 @@ import { confirmar } from '@/utils/confirmar'
 import Boton from './comunes/Boton'
 import GenerarMediosGrupos, { CreditoMediosGrupos } from './GenerarMediosGrupos'
 import { useT } from '@/i18n'
+import ImportarHilo from './ImportarHilo'
 
 const campo = { minHeight: 44, fontSize: 14 } as const
 
@@ -31,6 +32,8 @@ export default function EquiposClase({ grupoId }: { grupoId: number }) {
   const [areas, setAreas] = useState<Asignatura[]>([])
   const [unidades, setUnidades] = useState<Unidad[]>([])
   const [aviso, setAviso] = useState<string | null>(null)
+  const [hilo, setHilo] = useState(false)
+  const tr = useT()
 
   const releer = async () => {
     const als = await getAlumnosByGrupo(grupoId)
@@ -108,7 +111,12 @@ export default function EquiposClase({ grupoId }: { grupoId: number }) {
 
       <Boton variante="primario" data-agrupamiento-nuevo onClick={crear} disabled={alumnos.length === 0}>
         + Nuevo agrupamiento
-      </Boton>
+      </Boton>{' '}
+      <Boton data-hilo-abrir onClick={() => setHilo(true)} disabled={alumnos.length < 2}>{tr('hilo.boton')}</Boton>
+      {hilo && (
+        <ImportarHilo grupoId={grupoId} alumnos={alumnos} onCerrar={() => setHilo(false)}
+          onHecho={async dicho => { await releer(); setAviso(dicho) }} />
+      )}
       {lista.length > 0 && <CreditoMediosGrupos />}
       {alumnos.length === 0 && (
         <p style={{ fontSize: 13, color: 'var(--gris-600)', marginTop: 8 }}>Añade antes al alumnado en la pestaña «Alumnado».</p>

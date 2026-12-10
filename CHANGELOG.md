@@ -32,6 +32,13 @@ sitios y sella esa sección con la versión y la fecha.
   deba verse (el nombre de otro alumno, una cara) y queda pixelado, con
   «Deshacer». Viene del Depurador LOPD de EDUmind. La foto original no se
   guarda: solo la hoja enderezada y tapada.
+- **Traer de EDUmind Hilo.** En «Equipos», «Traer de Hilo» abre la copia
+  exportada en Hilo (también cifrada) y encuentra sola la clase. De ahí se
+  pueden guardar, marcándolos uno a uno, los pares «junto a» (los que se
+  eligen entre sí) y «no con» (los rechazos), que después usa «Medios grupos
+  equilibrados»; y crear un agrupamiento con equipos por afinidad, parejos,
+  sin rechazos juntos y con cada alumno cerca de alguien que eligió. El
+  fichero no se guarda y las elecciones se quedan en Hilo.
 - **Datos para agrupar, apagados de serie.** Sexo, nivel de autonomía y pares
   «no con» y «junto a» se guardan en la ficha del alumno tras un interruptor
   nuevo en «Datos sensibles». Apagado, el reparto solo iguala el tamaño y lo
