@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.16.0] — 2026-12-10
+
 ### Añadido
 - **Medios grupos equilibrados en «Equipos».** Cada agrupamiento lleva
   «Medios grupos equilibrados»: propone repartir la clase en dos mitades
