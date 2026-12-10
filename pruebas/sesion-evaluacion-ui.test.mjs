@@ -8,7 +8,7 @@
  * por alumno. Ver frontend/src/db/actaEvaluacion.ts.
  */
 import { readFileSync, mkdirSync } from 'node:fs'
-import { navegadorChromium, elegirTrimestre, aceptarConfirmaciones, rechazarSiguienteConfirmacion } from './lib/entorno.mjs'
+import { navegadorChromium, elegirTrimestre, aceptarConfirmaciones, rechazarSiguienteConfirmacion, enLamina } from './lib/entorno.mjs'
 import { sembrarClaseConNotas } from './lib/sembrar.mjs'
 
 const chromium = await navegadorChromium()
@@ -48,15 +48,19 @@ try {
     return Object.fromEntries(als.map(a => [a.nombre, a.id]))
   }, base)
 
-  await p.goto(BASE + '/tutorias', { waitUntil: 'networkidle' })
+  await p.goto(BASE + '/tutorias?tipo=evaluacion', { waitUntil: 'networkidle' })
   await p.locator('[data-tutoria-nueva]').waitFor({ timeout: 8000 })
   const escrituras = []
   p.on('request', r => { if (r.method() !== 'GET' && r.url().includes('/api/')) escrituras.push(`${r.method()} ${r.url()}`) })
 
   console.log('\n1. Una sesión de evaluación desde el modelo de serie')
+  ok(await p.locator('[data-tutorias-de="sesiones"] h1').innerText() === 'Sesiones de evaluación'
+     && (await p.locator('[data-tutoria-nueva]').innerText()).includes('Nueva sesión'), 'la pantalla es la de las sesiones, con su «Nueva sesión»')
+  ok(await p.locator('[data-filtro-alumno], [data-filtro-tipo]').count() === 0, 'sin filtro de alumno ni de tipo')
   await p.locator('[data-tutoria-nueva]').click()
-  await p.locator('[data-modelo="serie:evaluacion"]').click()
   await editor.waitFor({ timeout: 5000 })
+  ok(await p.locator('[data-elegir-modelo]').count() === 0, 'con un solo modelo de evaluación no pregunta cuál')
+  ok((await editor.locator('h2').first().innerText()) === 'Nueva sesión de evaluación', 'el editor se titula como sesión de evaluación')
   ok(await editor.locator('[data-sesion-evaluacion]').count() === 1 && await editor.locator('[data-tutoria-alumnos]').count() === 0,
      'pide la evaluación y no pide elegir alumnado')
   ok(await editor.locator('[data-valoracion]').count() === 3, 'trae una valoración por alumno de la clase')
@@ -94,7 +98,7 @@ try {
 
   console.log('\n4. Guardarla')
   await editor.locator('[data-tutoria-guardar]').click()
-  await editor.getByText('Tutoría guardada en este dispositivo.').waitFor({ timeout: 5000 })
+  await editor.getByText('Sesión de evaluación guardada en este dispositivo.').waitFor({ timeout: 5000 })
   const guardada = await p.evaluate(async (ana) => {
     const l = await import('/src/db/localDb.ts')
     const q = await import('/src/db/queries.ts')
@@ -117,7 +121,17 @@ try {
   ok(['Abad Ríos, Ana', 'Bello Souto, Bruno', 'Casal Vidal, Carla'].every(n => acta.includes(n)), 'lleva una fila por alumno')
   ok(acta.includes('Texto de la tutora sobre Ana.') && acta.includes('No supera: Ciencias Sociales (3,0).') && acta.includes('aprueban 2 de 3'), 'con sus valoraciones y la del grupo')
   await editor.getByRole('button', { name: 'Cerrar' }).click()
-  ok((await p.locator(`[data-tutoria-fila="${guardada.t.id}"]`).innerText()).includes('Toda la clase'), 'en la lista sale como de toda la clase')
+  ok(/evaluación · /.test(await p.locator(`[data-tutoria-fila="${guardada.t.id}"]`).innerText()), 'en la lista sale con su evaluación y la clase',
+     await p.locator(`[data-tutoria-fila="${guardada.t.id}"]`).innerText())
+  if (await enLamina(p)) {
+    await p.goto(BASE + '/tutorias', { waitUntil: 'networkidle' })
+    await p.locator('[data-tutorias-lista]').waitFor({ timeout: 8000 })
+    ok(await p.locator(`[data-tutoria-fila="${guardada.t.id}"]`).count() === 0, 'con Lámina, la pantalla de tutorías no lista las sesiones')
+    await p.locator('[data-tutoria-nueva]').click()
+    ok(await p.locator('[data-elegir-modelo] [data-modelo="serie:evaluacion"]').count() === 0
+       && await p.locator('[data-elegir-modelo] [data-modelo="serie:familia"]').count() === 1, 'ni ofrece el modelo de evaluación para una tutoría')
+    await p.getByRole('button', { name: 'Cancelar' }).click()
+  }
 
   console.log('\n6. «Preparar tutoría» desde Seguimiento → Por alumno')
   await p.goto(BASE + '/seguimiento?vista=alumnado', { waitUntil: 'networkidle' })

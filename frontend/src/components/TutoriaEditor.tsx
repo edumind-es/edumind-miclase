@@ -233,7 +233,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
       const id = await guardarTutoria({ ...t, alumnos: esGrupo ? [] : t.alumnos })
       setT(v => ({ ...v, id }))
       setCambios(false)
-      setMsg('Tutoría guardada en este dispositivo.')
+      setMsg(esSesion ? tr('sesiones.guardada') : 'Tutoría guardada en este dispositivo.')
       onGuardado(id)
       return id
     } catch (e: any) {
@@ -280,7 +280,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
 
   const borrar = async () => {
     if (!t.id) { onCerrar(); return }
-    if (!await confirmar('¿Borrar esta tutoría y sus acuerdos? Desaparece de este dispositivo y, al sincronizar, de los demás.')) return
+    if (!await confirmar(esSesion ? tr('sesiones.borrarPregunta') : '¿Borrar esta tutoría y sus acuerdos? Desaparece de este dispositivo y, al sincronizar, de los demás.')) return
     await eliminarTutoria(t.id)
     onGuardado(null)
     onCerrar()
@@ -291,10 +291,10 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
 
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) cerrar() }}>
-      <div className="card" role="dialog" aria-modal="true" aria-label="Tutoría" data-tutoria-editor
+      <div className="card" role="dialog" aria-modal="true" aria-label={esSesion ? tr('sesiones.editorTitulo') : 'Tutoría'} data-tutoria-editor
         style={{ width: 'min(760px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: 22 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-          <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{t.id ? 'Tutoría' : 'Nueva tutoría'}</h2>
+          <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{esSesion ? tr(t.id ? 'sesiones.editorTitulo' : 'sesiones.editorNueva') : t.id ? 'Tutoría' : 'Nueva tutoría'}</h2>
           {t.modelo_nombre && <span style={{ fontSize: 12, color: 'var(--gris-600)' }} data-tutoria-modelo>Modelo: {t.modelo_nombre}</span>}
           {otrosModelos.length > 0 && (
             <Lista etiqueta={tr('tutoria.cambiarModeloA')} data-tutoria-cambiar-modelo="" className="btn-secondary"
@@ -558,7 +558,7 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
           {t.formato && <button className="btn-secondary" onClick={actaEnWord} disabled={guardando} data-tutoria-acta-docx>{tr('tutoria.actaWord')}</button>}
           <button onClick={borrar} disabled={guardando} data-tutoria-borrar
             style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rojo-500, var(--mal-fuerte))', fontSize: 13, fontWeight: 600 }}>
-            {t.id ? 'Borrar tutoría' : 'Descartar'}
+            {!t.id ? 'Descartar' : esSesion ? tr('sesiones.borrar') : 'Borrar tutoría'}
           </button>
         </div>
       </div>

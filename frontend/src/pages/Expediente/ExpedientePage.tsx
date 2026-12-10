@@ -15,6 +15,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useAspecto } from '@/useAspecto'
 import type { Alumno, Asignatura, Grupo, Medida } from '@/db/localDb'
 import type { NotaArea } from '@/db/calculo'
 import { calificativo } from '@/db/calculo'
@@ -64,6 +65,7 @@ export default function ExpedientePage() {
   const tr = useT()
   const navegar = useNavigate()
   const sensibles = useDatosSensibles()
+  const conLamina = useAspecto() === 'lamina'
   const { alumnoId: alumnoParam } = useParams()
   const [params] = useSearchParams()
   const activa = useClaseActiva()
@@ -123,7 +125,9 @@ export default function ExpedientePage() {
   const anterior = posicion > 0 ? alumnos![posicion - 1] : null
   const siguiente = alumnos && posicion >= 0 && posicion < alumnos.length - 1 ? alumnos[posicion + 1] : null
   const ruta = (a: Alumno) => `/expediente/${a.id}?grupo_id=${grupoId}`
-  const alAlumnado = grupoId ? `/alumnos?grupo_id=${grupoId}` : '/grupos'
+  // Con Lámina el expediente es de Seguimiento y vuelve a su lista; con el aspecto de siempre, al alumnado de la clase
+  const alAlumnado = conLamina ? '/seguimiento?vista=expedientes' : grupoId ? `/alumnos?grupo_id=${grupoId}` : '/grupos'
+  const rotuloVolver = tr(conLamina ? 'expediente.volverSeguimiento' : 'expediente.volver')
   const conMedidas = sensibles.neae
     ? areas.map(a => ({ area: a, lista: medidasDelAlumno(medidas.get(a.id!)) })).filter(x => x.lista.length)
     : []
@@ -133,7 +137,7 @@ export default function ExpedientePage() {
     return (
       <div className="card" data-expediente-vacio style={{ padding: 24 }}>
         <p style={{ margin: '0 0 12px' }}>{aviso ?? tr('expediente.noEsta')}</p>
-        <Link className="btn-secondary" to={alAlumnado} style={boton}>{tr('expediente.volver')}</Link>
+        <Link className="btn-secondary" to={alAlumnado} style={boton}>{rotuloVolver}</Link>
       </div>
     )
   }
@@ -155,7 +159,7 @@ export default function ExpedientePage() {
           <Icono nombre="informes" lado={16} /> {tr('imprimirExp.abrir')}
         </button>
         <Link className="btn-secondary" to={alAlumnado} data-expediente-volver style={boton}>
-          <Icono nombre="alumnado" lado={16} /> {tr('expediente.volver')}
+          <Icono nombre="alumnado" lado={16} /> {rotuloVolver}
         </Link>
         {anterior
           ? <Link className="btn-secondary" to={ruta(anterior)} data-expediente-anterior aria-label={tr('expediente.anterior')} title={`${anterior.apellidos}, ${anterior.nombre}`} style={boton}><Icono nombre="anterior" lado={16} /></Link>

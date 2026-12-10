@@ -10,7 +10,7 @@
  *    alumno que no es de la clase lo dice en vez de quedarse en blanco.
  */
 import { mkdirSync } from 'node:fs'
-import { navegadorChromium, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, aceptarConfirmaciones, irAlAlumnado, enLamina, irASeguimiento } from './lib/entorno.mjs'
 import { sembrarClaseConNotas } from './lib/sembrar.mjs'
 import { medirCortes } from './lib/nadaCortado.mjs'
 
@@ -61,7 +61,8 @@ try {
   ok(await exp.locator('[data-expediente-seccion="tutorias"] [data-expediente-preparar]').count() === 1, 'las tutorías, con «Preparar tutoría»')
   ok(await exp.locator('[data-expediente-seccion="datos"] [data-expediente-editar]').count() === 1, 'y sus datos, con «Editar la ficha»')
   ok(await exp.locator('[data-expediente-seccion="medidas"], [data-expediente-seccion="evidencias"]').count() === 0, 'con los datos sensibles apagados no hay medidas ni evidencias')
-  ok(await p.locator('[aria-current="page"]').first().innerText().then(t => /clases/i.test(t)).catch(() => false), 'el menú marca «Mis clases»')
+  const lamina = await enLamina(p)
+  if (lamina) ok(await p.locator('[aria-current="page"]').first().innerText().then(t => /seguim/i.test(t)).catch(() => false), 'el menú marca «Seguimiento»')
   await p.screenshot({ path: `${TIROS}/expediente-01.png`, fullPage: true })
   {
     const mc = await medirCortes(p)
@@ -182,8 +183,25 @@ try {
   ok(otro !== nombre && await exp.locator('[data-expediente-anterior]').count() === 1, '«siguiente» pasa al de después, que sí tiene anterior', otro)
   ok(!(await exp.locator('[data-expediente-observaciones]').innerText()).includes('Se sienta delante.'), 'con sus datos, no los del anterior')
   await exp.locator('[data-expediente-volver]').click()
-  await p.locator('[data-alumnado-clase]').waitFor({ timeout: 8000 })
-  ok(true, '«Alumnado de la clase» vuelve a la lista')
+  if (lamina) {
+    await p.locator('[data-seguimiento-expedientes]').waitFor({ timeout: 8000 })
+    ok(await p.locator('[data-seguimiento-expediente]').count() >= 2, '«Expedientes» vuelve a la lista de Seguimiento, con toda la clase')
+  } else {
+    await p.locator('[data-alumnado-clase]').waitFor({ timeout: 8000 })
+    ok(true, '«Alumnado de la clase» vuelve a la lista')
+  }
+
+  console.log('\n4a. Los expedientes, desde Seguimiento')
+  {
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' })
+    if (lamina) await irASeguimiento(p, 'expedientes')
+    else { await p.goto(BASE + '/seguimiento?vista=expedientes', { waitUntil: 'networkidle' }) }
+    await p.locator(`[data-seguimiento-expediente="${primero}"]`).first().click()
+    await p.locator(`[data-expediente="${primero}"]`).waitFor({ timeout: 8000 })
+    ok((await exp.locator('[data-expediente-nombre]').innerText()).trim().startsWith(nombre.split(',')[0]), 'la lista de Seguimiento abre el expediente de ese alumno')
+    await p.goto(BASE + '/seguimiento?vista=alumnado', { waitUntil: 'networkidle' })
+    ok(await p.locator(`[data-seguimiento-expediente="${primero}"]`).waitFor({ timeout: 10000 }).then(() => true).catch(() => false), 'y «Por alumno» lleva también el enlace al expediente')
+  }
 
   console.log('\n4b. Calificar solo a ese alumno')
   {

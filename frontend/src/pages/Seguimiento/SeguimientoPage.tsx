@@ -20,6 +20,7 @@ import { verNeae } from '@/db/datosSensibles'
 import CompetenciasClaveGrupo from '@/components/CompetenciasClaveGrupo'
 import Pestanas from '@/components/comunes/Pestanas'
 import HubSeguimiento, { VolverASeguimiento, type VistaSeguimiento } from './HubSeguimiento'
+import ExpedientesClase from './ExpedientesClase'
 import { useAspecto } from '@/useAspecto'
 import { useT } from '@/i18n'
 
@@ -42,7 +43,7 @@ export default function SeguimientoPage() {
   // La mirada va en la dirección (`?vista=`): con Lámina, sin ella se está en el hub
   const [params, setParams] = useSearchParams()
   const pedida = params.get('vista')
-  const vista: VistaSeguimiento = pedida === 'competencias' || pedida === 'clave' || pedida === 'alumnado' ? pedida : 'criterios'
+  const vista: VistaSeguimiento = pedida === 'competencias' || pedida === 'clave' || pedida === 'alumnado' || pedida === 'expedientes' ? pedida : 'criterios'
   const setVista = (v: VistaSeguimiento) => { const p = new URLSearchParams(params); p.set('vista', v); setParams(p, { replace: !!pedida }) }
   const conLamina = useAspecto() === 'lamina'
   const enHub = conLamina && !pedida
@@ -126,6 +127,9 @@ export default function SeguimientoPage() {
     return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null
   }, [filas])
 
+  // Las miradas que no salen de las notas del área elegida
+  const sinNotas = vista === 'clave' || vista === 'expedientes'
+
   const enRiesgo = filas.filter(f => f.final != null && f.final < 5).length
 
   if (cargandoClase) return <p style={{ color: 'var(--gris-600)' }}>Cargando…</p>
@@ -145,10 +149,14 @@ export default function SeguimientoPage() {
         <h1 className="page-title" style={{ marginBottom: 0 }}>Seguimiento</h1>
       </div>
 
-      {!enHub && conLamina && <VolverASeguimiento titulo={tr('seguimiento.notasDe', { area: asignaturas.find(a => a.id === asignaturaId)?.nombre_display ?? '' })} />}
+      {!enHub && conLamina && <VolverASeguimiento titulo={vista === 'expedientes' ? tr('seguimiento.expedientesTitulo')
+        : tr('seguimiento.notasDe', { area: asignaturas.find(a => a.id === asignaturaId)?.nombre_display ?? '' })} />}
 
       {enHub && grupoId ? (
         <HubSeguimiento grupoId={grupoId} area={asignaturas.find(a => a.id === asignaturaId)?.nombre_display ?? asignaturas[0]?.nombre_display ?? null} alAbrir={setVista} />
+      ) : vista === 'expedientes' && grupoId && (conLamina || asignaturas.length === 0) ? (
+        // Los expedientes son del alumnado, no del área: con Lámina van solos, sin el resumen de notas
+        <ExpedientesClase grupoId={grupoId} />
       ) : asignaturas.length === 0 ? (
         <div className="card" style={{ padding: 32, color: 'var(--gris-600)' }}>
           Esta clase no tiene áreas todavía.{' '}
@@ -175,14 +183,16 @@ export default function SeguimientoPage() {
               { id: 'competencias', etiqueta: '🎯 Por competencia específica' },
               { id: 'clave', etiqueta: '🔑 Competencias clave' },
               { id: 'alumnado', etiqueta: '👥 Por alumno' },
+              { id: 'expedientes', etiqueta: tr('seguimiento.expedientes') },
             ]} />
 
           {/* Mira todas las áreas de la clase: no depende de la que haya elegida */}
           {vista === 'clave' && grupoId && <CompetenciasClaveGrupo grupoId={grupoId} />}
+          {vista === 'expedientes' && grupoId && <ExpedientesClase grupoId={grupoId} />}
 
-          {cargando && vista !== 'clave' && <p style={{ color: 'var(--gris-600)' }}>Calculando…</p>}
+          {cargando && !sinNotas && <p style={{ color: 'var(--gris-600)' }}>Calculando…</p>}
 
-          {!cargando && vista !== 'clave' && datosCriterios.length === 0 && (
+          {!cargando && !sinNotas && datosCriterios.length === 0 && (
             <div className="card" style={{ padding: 32, color: 'var(--gris-600)' }}>
               Todavía no hay calificaciones en esta área.{' '}
               <Link to="/evaluacion" style={{ color: 'var(--azul-500)', fontWeight: 600 }}>
@@ -286,7 +296,11 @@ export default function SeguimientoPage() {
                         <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--gris-500)', fontSize: 12 }}>
                           {f.evaluados}
                         </td>
-                        <td style={{ padding: '4px 14px', textAlign: 'right' }}>
+                        <td style={{ padding: '4px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <Link className="btn-secondary" to={`/expediente/${f.alumno.id}?grupo_id=${grupoId}`} data-seguimiento-expediente={f.alumno.id}
+                            style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 12px', marginRight: 6, textDecoration: 'none', whiteSpace: 'nowrap', fontSize: 13 }}>
+                            {tr('expediente.abrir')}
+                          </Link>
                           <Link className="btn-secondary" to={`/tutorias?alumno=${f.alumno.id}&preparar=1`} data-preparar-tutoria={f.alumno.id}
                             style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 12px', textDecoration: 'none', whiteSpace: 'nowrap', fontSize: 13 }}>
                             {tr('seguimiento.preparar')}

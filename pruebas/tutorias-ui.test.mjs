@@ -210,8 +210,9 @@ try {
     ok(await hub.locator('[data-seguimiento-pendientes]').count() === 0, 'sin acuerdos pendientes, no hay cola')
     await p.screenshot({ path: `${process.env.SCRATCH ?? '.'}/seguimiento-hub.png`, fullPage: true }).catch(() => {})
     await hub.locator('[data-seguimiento-ir="sesiones"] .hub-abre').click()
-    await p.locator('[data-filtro-tipo]').waitFor({ timeout: 5000 })
-    ok(await p.locator('[data-filtro-tipo]').inputValue() === 'evaluacion', '«Sesiones de evaluación» abre las tutorías ya filtradas')
+    await p.locator('[data-tutorias-de="sesiones"]').waitFor({ timeout: 5000 })
+    ok(await p.locator('[data-tutorias-de="sesiones"] h1').innerText() === 'Sesiones de evaluación' && await p.locator('[data-filtro-tipo]').count() === 0
+       && await p.locator('[data-tutoria-fila]').count() === 0, '«Sesiones de evaluación» abre su propia pantalla, sin las tutorías')
     await p.locator('[data-seguimiento-volver]').click()
     await hub.locator('[data-seguimiento-ir="modelos"] .hub-abre').click()
     await p.locator('[data-modelo-importar]').waitFor({ timeout: 5000 })

@@ -5,6 +5,13 @@
  *
  * `?alumno=<id>` (desde la ficha del alumno) entra ya filtrado por él, y
  * `?abrir=<id>` abre esa tutoría.
+ *
+ * Con `?tipo=evaluacion` la pantalla es la de las SESIONES DE EVALUACIÓN: su
+ * título, su «Nueva sesión» con solo los modelos de evaluación, y su lista,
+ * sin filtro de alumno ni de tipo (una sesión es de toda la clase). Con
+ * Lámina, donde las sesiones tienen su casilla en el hub de Seguimiento, la
+ * pantalla de tutorías ya no las mezcla; con el aspecto de siempre, que no
+ * tiene hub, siguen saliendo todas juntas.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -22,7 +29,7 @@ import ModelosTutoria from '@/components/ModelosTutoria'
 import { VolverASeguimiento } from '@/pages/Seguimiento/HubSeguimiento'
 import { useAspecto } from '@/useAspecto'
 import { useT, idiomaAhora } from '@/i18n'
-import { borradorDeSesion, type Evaluacion } from '@/db/actaEvaluacion'
+import { borradorDeSesion, NOMBRE_EVALUACION, type Evaluacion } from '@/db/actaEvaluacion'
 import { areasDeSesion } from '@/informes/sesionEvaluacion'
 import { verNeae } from '@/db/datosSensibles'
 
@@ -33,7 +40,7 @@ export default function TutoriasPage() {
   const { grupo, grupoId, grupos, trimestre } = useClaseActiva()
   const [params, setParams] = useSearchParams()
   const [alumnos, setAlumnos] = useState<Alumno[]>([])
-  const [tutorias, setTutorias] = useState<Tutoria[]>([])
+  const [todas, setTutorias] = useState<Tutoria[]>([])
   const [modelos, setModelos] = useState<ModeloElegible[]>([])
   const [editando, setEditando] = useState<BorradorTutoria | null>(null)
   const [eligiendo, setEligiendo] = useState(false)
@@ -41,15 +48,24 @@ export default function TutoriasPage() {
   const [msg, setMsg] = useState('')
   const tr = useT()
 
-  const alumnoFiltro = Number(params.get('alumno')) || null
-  // Desde el hub de Seguimiento se llega con el tipo ya elegido (`?tipo=evaluacion`) o a los modelos (`?modelos=1`)
-  const [tipo, setTipo] = useState<TipoTutoria | ''>(() => TIPOS_TUTORIA.find(x => x.valor === params.get('tipo'))?.valor ?? '')
+  const enLamina = useAspecto() === 'lamina'
+  // `?tipo=evaluacion`: la pantalla de las sesiones de evaluación, no la de tutorías con un filtro puesto
+  const enSesiones = params.get('tipo') === 'evaluacion'
+  const alumnoFiltro = enSesiones ? null : Number(params.get('alumno')) || null
+  const [tipoElegido, setTipo] = useState<TipoTutoria | ''>(() => TIPOS_TUTORIA.find(x => x.valor === params.get('tipo'))?.valor ?? '')
+  const tipo: TipoTutoria | '' = enSesiones ? 'evaluacion' : tipoElegido
+  // Con Lámina las sesiones tienen su propia pantalla: la de tutorías no las lista ni las ofrece
+  const sinSesiones = enLamina && !enSesiones
+  const tutorias = useMemo(() => enSesiones ? todas.filter(t => t.tipo === 'evaluacion')
+    : sinSesiones ? todas.filter(t => t.tipo !== 'evaluacion') : todas, [todas, enSesiones, sinSesiones])
+  const tiposDelFiltro = sinSesiones ? TIPOS_TUTORIA.filter(x => x.valor !== 'evaluacion') : TIPOS_TUTORIA
+  const modelosDeAqui = useMemo(() => enSesiones ? modelos.filter(m => m.tipo === 'evaluacion')
+    : sinSesiones ? modelos.filter(m => m.tipo !== 'evaluacion') : modelos, [modelos, enSesiones, sinSesiones])
   useEffect(() => {
     if (!params.get('modelos')) return
     setVerModelos(true)
     const resto = new URLSearchParams(params); resto.delete('modelos'); setParams(resto, { replace: true })
   }, [params, setParams])
-  const enLamina = useAspecto() === 'lamina'
   // `?preparar=1`: elegir modelo para una tutoría que nace con el borrador de las notas
   const [preparando, setPreparando] = useState(false)
   useEffect(() => {
@@ -72,11 +88,11 @@ export default function TutoriasPage() {
   useEffect(() => {
     const abrir = Number(params.get('abrir'))
     if (!abrir) return
-    const t = tutorias.find(x => x.id === abrir)
+    const t = todas.find(x => x.id === abrir)
     if (!t) return
     setEditando(t)
     const resto = new URLSearchParams(params); resto.delete('abrir'); setParams(resto, { replace: true })
-  }, [params, tutorias, setParams])
+  }, [params, todas, setParams])
 
   const porId = useMemo(() => new Map(alumnos.map(a => [a.id!, a])), [alumnos])
   const lista = useMemo(() => filtrarTutorias(tutorias, {
@@ -120,10 +136,14 @@ export default function TutoriasPage() {
     cargar()
   }
 
+  const titulo = enSesiones ? tr('sesiones.titulo') : 'Tutorías'
+  /** «Nueva»: una sesión con un solo modelo de evaluación no pregunta cuál. */
+  const nueva = () => { if (enSesiones && modelosDeAqui.length === 1) empezar(modelosDeAqui[0]); else setEligiendo(true) }
+
   if (!grupoId) {
     return (
       <>
-        <h1 className="page-title">Tutorías</h1>
+        <h1 className="page-title">{titulo}</h1>
         <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--gris-600)' }}>
           {grupos.length === 0
             ? <>Primero crea una clase. <Link to="/grupos/nuevo" style={{ color: 'var(--azul-500)', fontWeight: 600 }}>Crear clase →</Link></>
@@ -133,37 +153,39 @@ export default function TutoriasPage() {
     )
   }
 
-  const nombresAlumnos = (t: Tutoria) => sinAlumnado(t.tipo) && !t.alumnos.length
+  const nombresAlumnos = (t: Tutoria) => enSesiones
+    ? `${NOMBRE_EVALUACION[idiomaAhora()][t.evaluacion ?? '1']} · ${grupo?.nombre ?? ''}`
+    : sinAlumnado(t.tipo) && !t.alumnos.length
     ? 'Toda la clase'
     : t.alumnos.map(id => nombreCorto(porId.get(id))).join(', ') || 'Sin alumnado'
 
   return (
     <>
-      {enLamina && <VolverASeguimiento titulo={tr('seguimiento.actas')} />}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
-        <h1 className="page-title" style={{ marginBottom: 0 }}>Tutorías</h1>
+      {enLamina && <VolverASeguimiento titulo={enSesiones ? tr('sesiones.titulo') : tr('seguimiento.tutorias')} />}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }} data-tutorias-de={enSesiones ? 'sesiones' : 'tutorias'}>
+        <h1 className="page-title" style={{ marginBottom: 0 }}>{titulo}</h1>
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn-secondary" onClick={() => setVerModelos(true)} data-modelos-abrir>Modelos</button>
-          <button className="btn-primary" onClick={() => setEligiendo(true)} data-tutoria-nueva>+ Nueva tutoría</button>
+          <button className="btn-primary" onClick={nueva} data-tutoria-nueva>{enSesiones ? tr('sesiones.nueva') : '+ Nueva tutoría'}</button>
         </div>
       </div>
 
       {msg && <div role="status" style={{ fontSize: 13, color: 'var(--azul-700)', marginBottom: 10 }}>{msg}</div>}
 
       <div className="card" style={{ padding: '12px 16px', marginBottom: 16, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }} data-tutorias-filtros>
-        <label style={{ fontSize: 12.5, display: 'grid', gap: 3 }}>Alumno
+        {!enSesiones && <label style={{ fontSize: 12.5, display: 'grid', gap: 3 }}>Alumno
           <select value={alumnoFiltro ?? ''} onChange={e => ponerAlumno(Number(e.target.value) || null)} data-filtro-alumno>
             <option value="">Todos</option>
             {[...alumnos].sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')).map(a =>
               <option key={a.id} value={a.id}>{a.apellidos}, {a.nombre}</option>)}
           </select>
-        </label>
-        <label style={{ fontSize: 12.5, display: 'grid', gap: 3 }}>Tipo
+        </label>}
+        {!enSesiones && <label style={{ fontSize: 12.5, display: 'grid', gap: 3 }}>Tipo
           <select value={tipo} onChange={e => setTipo(e.target.value as TipoTutoria | '')} data-filtro-tipo>
             <option value="">Todos</option>
-            {TIPOS_TUTORIA.map(x => <option key={x.valor} value={x.valor}>{x.corto}</option>)}
+            {tiposDelFiltro.map(x => <option key={x.valor} value={x.valor}>{x.corto}</option>)}
           </select>
-        </label>
+        </label>}
         <label style={{ fontSize: 12.5, display: 'grid', gap: 3 }}>Desde
           <input type="date" value={desde} onChange={e => setDesde(e.target.value)} data-filtro-desde />
         </label>
@@ -178,10 +200,12 @@ export default function TutoriasPage() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
         <section className="card" style={{ padding: 16 }} data-tutorias-lista>
-          <h2 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 10px' }}>{lista.length} {lista.length === 1 ? 'tutoría' : 'tutorías'}</h2>
+          <h2 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 10px' }}>{enSesiones ? (lista.length === 1 ? tr('sesiones.una') : tr('sesiones.n', { n: lista.length }))
+            : `${lista.length} ${lista.length === 1 ? 'tutoría' : 'tutorías'}`}</h2>
           {lista.length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--gris-600)' }}>
-              {tutorias.length ? 'Ninguna tutoría con estos filtros.' : 'Todavía no hay tutorías en esta clase. Empieza con «Nueva tutoría».'}
+              {enSesiones ? tr(tutorias.length ? 'sesiones.ningunaFiltro' : 'sesiones.ninguna')
+                : tutorias.length ? 'Ninguna tutoría con estos filtros.' : 'Todavía no hay tutorías en esta clase. Empieza con «Nueva tutoría».'}
             </div>
           )}
           {lista.map(t => {
@@ -191,7 +215,7 @@ export default function TutoriasPage() {
                 style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderBottom: '1px solid var(--gris-200)', padding: '10px 0', cursor: 'pointer' }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                   <span style={{ fontFamily: 'var(--lm-mono, monospace)', fontSize: 12.5 }}>{fechaLegible(t.fecha)}</span>
-                  <span className="badge" style={{ background: 'var(--azul-100)', color: 'var(--azul-700)', fontSize: 11 }}>{nombreTipo(t.tipo)}</span>
+                  <span className="badge" style={{ background: 'var(--azul-100)', color: 'var(--azul-700)', fontSize: 11 }}>{enSesiones ? tr('sesiones.editorTitulo') : nombreTipo(t.tipo)}</span>
                   {pend > 0 && <span className="badge" style={{ background: 'var(--ambar-100)', color: 'var(--ambar-500)', fontSize: 11 }} data-pendientes={pend}>{pend} pendiente{pend === 1 ? '' : 's'}</span>}
                 </div>
                 <div style={{ fontWeight: 600, fontSize: 14, marginTop: 3 }}>{nombresAlumnos(t)}</div>
@@ -222,7 +246,7 @@ export default function TutoriasPage() {
                   <button className="btn-secondary" style={{ fontSize: 12, padding: '2px 10px' }} data-acuerdo-no-cumplido
                     onClick={() => marcar(p.tutoria_id, p.acuerdo.clave, 'no_cumplido')}>No cumplido</button>
                   <button style={{ fontSize: 12, background: 'none', border: 'none', color: 'var(--azul-500)', cursor: 'pointer' }}
-                    onClick={() => { const t = tutorias.find(x => x.id === p.tutoria_id); if (t) setEditando(t) }}>Ver tutoría</button>
+                    onClick={() => { const t = tutorias.find(x => x.id === p.tutoria_id); if (t) setEditando(t) }}>{enSesiones ? tr('sesiones.verSesion') : 'Ver tutoría'}</button>
                 </div>
               </div>
             ))}
@@ -246,11 +270,11 @@ export default function TutoriasPage() {
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setEligiendo(false); setPreparando(false) } }}>
           <div className="card" role="dialog" aria-modal="true" aria-label="Elegir modelo" data-elegir-modelo
             style={{ width: 'min(520px, 94vw)', maxHeight: '90vh', overflowY: 'auto', padding: 22 }}>
-            <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>¿Con qué modelo?</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>{enSesiones ? tr('sesiones.elegirModelo') : '¿Con qué modelo?'}</h2>
             <p style={{ fontSize: 13, color: 'var(--gris-600)', margin: '0 0 12px' }}>
-              El modelo pone los apartados y el orden del día; luego puedes cambiar lo que quieras.
+              {enSesiones ? tr('sesiones.elegirAyuda') : 'El modelo pone los apartados y el orden del día; luego puedes cambiar lo que quieras.'}
             </p>
-            {modelos.map(m => (
+            {modelosDeAqui.map(m => (
               <button key={m.clave} onClick={() => empezar(m)} data-modelo={m.clave}
                 style={{ display: 'block', width: '100%', textAlign: 'left', background: 'var(--gris-50, #f8fafc)', border: '1px solid var(--gris-200)', borderRadius: 8, padding: '10px 12px', marginBottom: 8, cursor: 'pointer' }}>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{m.nombre}</div>

@@ -13,6 +13,18 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Los expedientes del alumnado se abren desde Seguimiento.** El hub lleva
+  la casilla «Expedientes», con la lista de la clase; cada alumno abre su
+  expediente, que ahora se marca en «Seguimiento» y vuelve a esa lista. «Por
+  alumno» lleva también el enlace. Sigue abriéndose además desde el alumnado
+  de la clase.
+- **Las sesiones de evaluación tienen su propia pantalla.** Desde el hub ya
+  no se abre la de tutorías con un filtro puesto: se titula «Sesiones de
+  evaluación», «Nueva sesión» solo usa modelos de evaluación (y con uno solo
+  no pregunta), no pide alumno ni tipo y el editor habla de sesión. Con
+  Lámina, la pantalla de tutorías deja de listar las sesiones.
+
 ## [2.14.0] — 2026-12-10
 
 ### Añadido

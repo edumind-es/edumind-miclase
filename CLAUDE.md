@@ -2290,6 +2290,24 @@ edumind_miclase/
   medias sea del trimestre que sea, y uno sin empezar solo si es del
   trimestre de la barra, para que un examen viejo sin corregir no se quede
   ahí para siempre.
+- **Los expedientes y las sesiones de evaluación tienen su sitio en
+  Seguimiento** (10/12/2026, petición de Luis; matiza lo que otras notas
+  dicen del expediente marcado en «Mis clases», de `[data-expediente-volver]`
+  y de «Sesiones» como tutorías con el filtro puesto). El hub lleva la
+  casilla `[data-seguimiento-ir="expedientes"]` → `?vista=expedientes`
+  (`ExpedientesClase`, `[data-seguimiento-expedientes]`, un
+  `[data-seguimiento-expediente="<id>"]` por alumno; con el aspecto de
+  siempre es una pestaña más); «Por alumno» lleva el mismo enlace. Con
+  Lámina el marco marca «Seguimiento» en `/expediente` y «volver» va a esa
+  lista; con el aspecto de siempre, al alumnado de la clase. El expediente
+  sigue abriéndose también desde la pestaña «Alumnado». `/tutorias?tipo=evaluacion`
+  es la pantalla de SESIONES (`[data-tutorias-de="sesiones"]`, misma
+  `TutoriasPage`): título y «Nueva sesión» propios, solo modelos de tipo
+  evaluación (con uno solo no pregunta), sin filtro de alumno ni de tipo, y
+  solo sus acuerdos y citas; `TutoriaEditor` titula, guarda y borra como
+  «sesión de evaluación» (`sesiones.*` en `i18n/textos.ts`). Con Lámina
+  `/tutorias` sin tipo ya no lista sesiones ni ofrece su modelo; con el
+  aspecto de siempre, que no tiene hub, sigue todo junto.
 - **Con Lámina, Seguimiento y Tutorías son una sola entrada y entran por un
   hub** (dic 2026, petición de Luis: «al estilo hub de exámenes y pruebas»;
   sustituye a lo que otras notas dicen de la entrada «Tutorías» del menú).
