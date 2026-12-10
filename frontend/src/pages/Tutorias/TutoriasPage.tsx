@@ -105,7 +105,7 @@ export default function TutoriasPage() {
       setPreparando(false)
       try {
         const idioma = m.formato?.idioma ?? idiomaAhora()
-        const b = borradorDeSesion(await areasDeSesion(grupoId), alumnos.map(a => a.id!), String(trimestre) as Evaluacion, idioma, { verNeae: verNeae() })
+        const b = borradorDeSesion(await areasDeSesion(grupoId), alumnos.map(a => a.id!), String(trimestre) as Evaluacion, idioma, { verNeae: verNeae(), destinatario: 'familia' })
         const suyo = b.alumnos.find(v => v.alumno_id === alumnoFiltro)
         if (suyo?.conNota) nueva = conTextoDePartida(nueva, suyo.texto, tr('seguimiento.prepararTitulo'))
         setMsg(suyo?.conNota ? tr('seguimiento.preparada', { n: trimestre }) : tr('seguimiento.prepararSinNotas', { n: trimestre }))

@@ -161,6 +161,8 @@ export type ExamenDeArea = {
   instrumento: string
   unidad_id: number | null
   unidad: string | null
+  /** El trimestre de su unidad; null si es general o la unidad no lo dice. */
+  trimestre?: number | null
   def: PruebaDef
   /** Criterios en los que el examen pone nota. */
   destinos: string[]

@@ -1766,6 +1766,24 @@ edumind_miclase/
   nombres y notas: no es para familias y no aplica `MINIMO_GRUPO`. **Un
   aparato sin actualizar no conoce el tipo**: si vuelve a guardar la sesión
   la deja como tutoría de familia; hay que actualizar todos antes de usarla.
+- **El borrador de la sesión dice también en qué falla cada alumno en sus
+  pruebas, frente a la clase** (dic 2026, fase 6 del expediente; apartado 7
+  de `acta-evaluacion.test.ts`). `AreaDeSesion.examenes` (los de
+  `examenesDeArea`, que `areasDeSesion` reúne) y, por área con nota, una
+  línea «Área — en las pruebas: CE1.1 0 % de acierto en 2 preguntas (la
+  clase, 80 %)… Por aspecto: …» detrás de los criterios flojos: hasta
+  `RESPUESTAS_POR_AREA` (3) criterios y 3 aspectos en los que consigue menos
+  de la mitad de los puntos o queda `MARGEN_BAJO_CLASE` bajo la clase,
+  primero lo que más lo separa de ella. No calcula nada: es
+  `respuestasDeAlumno` → `paraDestinatario` → `resumenPorCriterio` y
+  `resumenPorAspecto`; las preguntas sin criterio propio no se nombran. Cada
+  examen cuenta en el trimestre de su unidad (`ExamenDeArea.trimestre`; sin
+  él —el general—, en todos) y en la final cuentan todos, cruzados.
+  `borradorDeSesion(…, { destinatario })`: `'acta'` si no se dice (todas las
+  cifras); «Preparar tutoría» pasa `'familia'`, porque ese texto acaba en un
+  acta que firma la familia (la clase solo con `MINIMO_GRUPO` exámenes). Sin
+  exámenes el borrador es el de antes. En pantalla solo se ha probado sin
+  exámenes corregidos; con ellos, en la prueba pura.
 - **NEAE y evidencias vienen apagados** (`db/datosSensibles.ts`): un aparato
   nuevo no ofrece marcar NEAE ni capturar foto, audio o vídeo hasta que el
   docente los enciende en Alumnado (`AjustesDatosSensibles`,

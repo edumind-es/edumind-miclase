@@ -13,8 +13,10 @@
  * de la clase, con hueco si no hay texto y todo escapado.
  */
 import {
-  borradorDeSesion, periodoDeEvaluacion, NOMBRE_EVALUACION, esEvaluacion, CRITERIOS_POR_AREA, type AreaDeSesion,
+  borradorDeSesion, periodoDeEvaluacion, NOMBRE_EVALUACION, esEvaluacion, CRITERIOS_POR_AREA, RESPUESTAS_POR_AREA, type AreaDeSesion,
 } from '../frontend/src/db/actaEvaluacion'
+import { normalizarPrueba, ACIERTO, FALLO } from '../frontend/src/db/prueba'
+import type { ExamenDeArea } from '../frontend/src/db/analisisAlumno'
 import {
   MODELOS_DE_SERIE, tutoriaDesdeModelo, normalizarTutoria, evaluacionPorFecha, sinAlumnado, APARTADO_GENERAL,
 } from '../frontend/src/db/tutorias'
@@ -154,6 +156,56 @@ ok(lamina.includes('Acta de la sesión de evaluación') && lamina.includes('Valo
    'sin modelo de centro, la Lámina también lleva las valoraciones')
 const familia = documentoActaCentro({ ...t, tipo: 'familia' }, { grupo: '6ºA', nombresAlumnos: nombres })
 ok(!familia.includes('data-acta-valoraciones'), 'una tutoría que no es de evaluación no lleva esa tabla')
+
+console.log('\n7. Lo que falla en sus pruebas, frente a la clase')
+{
+  const A = ACIERTO, F = FALLO
+  const def = (titulo: string) => normalizarPrueba({
+    titulo, tipo: 'test', reparto: 'criterios',
+    preguntas: [
+      { id: 'p1', enunciado: 'Suma', max: 1, criterio_id: 'CE1.1', aspecto: 'Cálculo', opciones: ['a', 'b'], correcta: 0 },
+      { id: 'p2', enunciado: 'Resta', max: 1, criterio_id: 'CE1.1', aspecto: 'Cálculo', opciones: ['a', 'b'], correcta: 0 },
+      { id: 'p3', enunciado: 'El problema', max: 1, criterio_id: 'CE1.2', aspecto: 'Problemas', opciones: ['a', 'b'], correcta: 0 },
+      { id: 'p4', enunciado: 'De todo', max: 1, opciones: ['a', 'b'], correcta: 0 },
+    ],
+  })
+  const fila = (alumno_id: number, ...v: number[]) =>
+    ({ alumno_id, nombre: `Alumno ${alumno_id}`, respuestas: Object.fromEntries(v.map((x, i) => [`p${i + 1}`, x])) })
+  // UD1 (1.er trimestre): el 1 falla las tres con criterio; el 5, la del problema. El 6 no la hizo.
+  const ud1: ExamenDeArea = {
+    instrumento: 'Proba escrita', unidad_id: 1, unidad: 'UD1', trimestre: 1, def: def('Números'), destinos: ['CE1.1', 'CE1.2'],
+    respuestas: [fila(1, F, F, F, A), fila(2, A, A, A, A), fila(3, A, A, A, A), fila(4, A, A, A, A), fila(5, A, A, F, A)],
+  }
+  // UD4 (2.º trimestre): el 2 lo falla todo.
+  const ud4: ExamenDeArea = {
+    instrumento: 'Proba escrita', unidad_id: 4, unidad: 'UD4', trimestre: 2, def: def('Fracciones'), destinos: ['CE1.1', 'CE1.2'],
+    respuestas: [fila(1, A, A, A, A), fila(2, F, F, F, F), fila(3, A, A, A, A), fila(4, A, A, A, A), fila(5, A, A, A, A)],
+  }
+  const conExamenes = { ...mates, examenes: [ud1, ud4] }
+  const b7 = borradorDeSesion([conExamenes, lingua], CLASE, '1', 'es')
+  const linea = de(b7, 1).split('\n').find(l => l.includes('en las pruebas')) ?? ''
+  ok(linea === 'Matemáticas — en las pruebas: CE1.1 0 % de acierto en 2 preguntas (la clase, 80 %); CE1.2 0 % de acierto en 1 pregunta (la clase, 60 %). '
+    + 'Por aspecto: Cálculo 0 % de acierto en 2 preguntas (la clase, 80 %); Problemas 0 % de acierto en 1 pregunta (la clase, 60 %).',
+    'criterios y aspectos en los que falla, con el acierto de la clase en esas preguntas', linea)
+  const lineas = de(b7, 1).split('\n')
+  ok(lineas.indexOf(linea) === 2 && lineas[3].startsWith('Destaca en'), 'detrás de los criterios flojos del área y antes de lo demás')
+  ok(!linea.includes('De todo') && (linea.match(/CE\d\.\d /g) ?? []).length <= RESPUESTAS_POR_AREA, `las preguntas sin criterio propio no se nombran; como mucho ${RESPUESTAS_POR_AREA}`)
+  ok(!de(b7, 3).includes('en las pruebas') && !de(b7, 6).includes('en las pruebas'), 'quien acierta, o no tiene el examen, no lleva la línea')
+  ok(!de(b7, 2).includes('en las pruebas'), 'un examen del segundo trimestre no entra en la primera evaluación', de(b7, 2))
+  const fin7 = borradorDeSesion([conExamenes, lingua], CLASE, 'final', 'es')
+  ok(de(fin7, 2).includes('en las pruebas: CE1.1 50 % de acierto en 4 preguntas (la clase, 80 %)'), 'en la final cuentan los de todo el curso, cruzados', de(fin7, 2))
+  ok(de(b7, 5).includes('CE1.2 0 % de acierto en 1 pregunta (la clase, 60 %)') && !de(b7, 5).includes('CE1.1 '), 'solo lo flojo: el 5 falla la del problema y nada más', de(b7, 5))
+  ok(de(borradorDeSesion([mates, lingua], CLASE, '1', 'es'), 1) === de(b, 1), 'sin exámenes, el borrador es el de siempre')
+  const gl7 = de(borradorDeSesion([conExamenes, lingua], CLASE, '1', 'gl'), 1)
+  ok(gl7.includes('Matemáticas — nas probas: CE1.1 0 % de acerto en 2 preguntas (a clase, 80 %)'), 'en galego', gl7.split('\n')[2])
+  // Para lo que firma una familia: la clase solo con cinco exámenes o más
+  const fam = de(borradorDeSesion([conExamenes, lingua], CLASE, '1', 'es', { destinatario: 'familia' }), 1)
+  ok(fam.includes('CE1.1 0 % de acierto en 2 preguntas (la clase, 80 %)'), 'para la familia, frente a la clase si hay cinco exámenes')
+  const pocos = { ...mates, examenes: [{ ...ud1, respuestas: ud1.respuestas.slice(0, 3) }] }
+  const famPocos = de(borradorDeSesion([pocos, lingua], CLASE, '1', 'es', { destinatario: 'familia' }), 1)
+  ok(famPocos.includes('CE1.1 0 % de acierto en 2 preguntas;') && !famPocos.includes('la clase,'), 'con menos, sin cifra de la clase', famPocos.split('\n')[2])
+  ok(de(borradorDeSesion([pocos, lingua], CLASE, '1', 'es'), 1).includes('(la clase, 67 %)'), 'el acta del equipo docente sí la lleva')
+}
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\nTodo correcto')
 process.exit(fallos ? 1 : 0)

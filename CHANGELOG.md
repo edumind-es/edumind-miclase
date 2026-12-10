@@ -41,6 +41,11 @@ sitios y sella esa sección con la versión y la fecha.
   Alumnado → «Datos sensibles», un campo de salud para alergias y pautas de
   actuación: viene apagado, no se imprime salvo que se marque y no se ofrece
   en lo que se entrega al alumnado o a la familia.
+- **El borrador de la sesión de evaluación mira también las pruebas.** Además
+  de las áreas y los criterios flojos, dice de cada alumno en qué criterios y
+  aspectos falla en sus exámenes del periodo y cuánto acierta la clase en
+  esas mismas preguntas. «Preparar tutoría» lo trae igual, con la cifra de la
+  clase solo si hay cinco exámenes corregidos o más.
 
 ## [2.13.0] — 2026-12-09
 

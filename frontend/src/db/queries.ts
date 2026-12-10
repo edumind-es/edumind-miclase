@@ -2937,7 +2937,7 @@ export async function guardarExamenDeAlumno(p: {
  */
 export async function examenesDeArea(asignatura_id: number): Promise<ExamenDeArea[]> {
   const instrumentos = await getInstrumentos(asignatura_id)
-  const unidades = new Map(vivos(await db.unidades.where('asignatura_id').equals(asignatura_id).toArray()).map(u => [u.id!, u.nombre]))
+  const unidades = new Map(vivos(await db.unidades.where('asignatura_id').equals(asignatura_id).toArray()).map(u => [u.id!, u]))
   const salida: ExamenDeArea[] = []
   for (const ins of instrumentos) {
     for (const prueba of await getPruebasDeInstrumento(ins.id!)) {
@@ -2945,7 +2945,8 @@ export async function examenesDeArea(asignatura_id: number): Promise<ExamenDeAre
       if (!respuestas.length) continue
       salida.push({
         instrumento_id: ins.id!, instrumento: ins.nombre, unidad_id: prueba.unidad_id,
-        unidad: prueba.unidad_id != null ? unidades.get(prueba.unidad_id) ?? null : null,
+        unidad: prueba.unidad_id != null ? unidades.get(prueba.unidad_id)?.nombre ?? null : null,
+        trimestre: prueba.unidad_id != null ? unidades.get(prueba.unidad_id)?.trimestre ?? null : null,
         def: prueba.def, destinos: await criteriosQueEvalua(ins.id!, prueba.unidad_id), respuestas,
       })
     }
