@@ -17,6 +17,9 @@ import { descargarFichero } from '@/utils/compartir'
 import type { Alumno as DBAlumno } from '@/db/localDb'
 
 import { confirmar } from '@/utils/confirmar'
+import { AUTONOMIAS } from '@/db/mediosGrupos'
+
+const SEXOS = ['F', 'M', 'X'] as const
 // ─── Parser de importación masiva ───────────────────────────────────────────
 
 interface ParsedAlumno { nombre: string; apellidos: string }
@@ -453,6 +456,8 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
     fecha_nacimiento: alumno.fecha_nacimiento || '',
     contacto_familia: alumno.contacto_familia || '',
     salud: alumno.salud || '',
+    sexo: alumno.sexo || '',
+    autonomia: alumno.autonomia || '',
   })
   const tr = useT()
   const [guardando, setGuardando] = useState(false)
@@ -475,6 +480,11 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
       contacto_familia: form.contacto_familia.trim() || undefined,
       // Con la salud escondida no se toca: se conserva lo que hubiera
       ...(sensibles.salud ? { salud: form.salud.trim() || undefined } : {}),
+      // Lo mismo con los datos para agrupar
+      ...(sensibles.agrupar ? {
+        sexo: (form.sexo || null) as DBAlumno['sexo'],
+        autonomia: (form.autonomia || null) as DBAlumno['autonomia'],
+      } : {}),
     })
     onGuardado()
   }
@@ -556,6 +566,28 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
             onChange={e => setForm({ ...form, salud: e.target.value })}
             style={{ width: '100%', marginBottom: 12 }} />
         </>)}
+
+        {/* Datos para agrupar: apagados no se ofrecen, y lo guardado se conserva */}
+        {sensibles.agrupar && (
+          <div data-ficha-agrupar style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <label style={{ flex: '1 1 160px', fontSize: 13, fontWeight: 600 }}>
+              {tr('agrupar.sexo')}
+              <select data-ficha-sexo value={form.sexo} onChange={e => setForm({ ...form, sexo: e.target.value })}
+                style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}>
+                <option value="">{tr('agrupar.sinDecir')}</option>
+                {SEXOS.map(k => <option key={k} value={k}>{tr(`agrupar.sexo.${k}`)}</option>)}
+              </select>
+            </label>
+            <label style={{ flex: '1 1 200px', fontSize: 13, fontWeight: 600 }}>
+              {tr('agrupar.autonomia')}
+              <select data-ficha-autonomia value={form.autonomia} onChange={e => setForm({ ...form, autonomia: e.target.value })}
+                style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}>
+                <option value="">{tr('agrupar.sinDecir')}</option>
+                {AUTONOMIAS.map(k => <option key={k} value={k}>{tr(`agrupar.autonomia.${k}`)}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
 
         <label htmlFor="ed-obs" style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 4 }}>Observaciones</label>
         <textarea id="ed-obs" value={form.observaciones} rows={3}

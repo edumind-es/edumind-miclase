@@ -11,7 +11,7 @@ ciertos. Todo lo que se afirma aquí es comprobable en el código fuente
 (AGPL-3.0-or-later / EUPL-1.2) y buena parte está cubierto por pruebas
 automáticas en `pruebas/`.
 
-Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno).
+Última revisión: 10 de diciembre de 2026 (datos personales y de salud en la ficha del alumno; datos para agrupar; escáner de documentos; traer de Hilo).
 
 ---
 
@@ -50,6 +50,7 @@ aplicación insiste con las copias de seguridad.
 | Tutorías: fecha, tipo, alumnado, asistentes y su relación (madre, orientadora…), temas tratados, acuerdos y su seguimiento, próxima cita | Registro de las tutorías y sus actas |
 | Fecha de nacimiento y contacto de la familia *(opcionales; se escriben en la ficha, no se piden en el alta)* | Conocer al alumno y saber con quién hablar |
 | Salud: alergias y pautas de actuación *(opcional; apagado de serie)* | Saber cómo actuar en el aula |
+| Datos para agrupar: sexo, nivel de autonomía y con quién debe o no coincidir *(opcionales; apagado de serie)* | Formar medios grupos equilibrados |
 
 **Ninguno de estos datos se transmite a EDUmind en claro, en ninguna
 circunstancia.**
@@ -320,6 +321,40 @@ la activa en la configuración de ese dispositivo.
   sensibles», con un aviso. Un aparato que ya los tenía en uso al actualizar
   los conserva encendidos. Apagarlos no borra nada: dejan de ofrecerse y de
   mostrarse, también en los informes.
+- El **escáner de documentos** (10 de diciembre de 2026) es otra forma de
+  capturar una evidencia de tipo foto, así que va tras el mismo interruptor
+  de evidencias. La hoja se busca, se endereza y se tapa **en el aparato**,
+  sobre la imagen en memoria, sin modelos ni servicios externos y sin
+  ninguna petición de red. La foto original no se guarda: solo la hoja ya
+  enderezada, con lo que el docente haya tapado. Tapar es un pixelado grueso
+  hecho sobre los propios píxeles antes de guardar: lo tapado no se puede
+  recuperar desde la evidencia. La imagen guardada se genera de nuevo y no
+  conserva los metadatos de la cámara (EXIF, posición). No hay detección
+  automática de caras ni de nombres: qué se tapa lo decide el docente.
+- **Traer de EDUmind Hilo** (10 de diciembre de 2026). Hilo, el sociograma,
+  es otra app con su propia base; MiClase no se conecta a ella. El docente
+  exporta su copia en Hilo y la abre en la pestaña «Equipos». El fichero se
+  lee **en memoria, en el aparato, y no se guarda** (si va cifrado, se abre
+  con su contraseña, que tampoco se guarda). De él solo se miran grupos,
+  alumnado, tomas y elecciones, y a MiClase pasa únicamente lo que el
+  docente pulse: los pares «junto a» y «no con» que marque uno a uno —van a
+  la ficha del alumno como datos para agrupar, tras su interruptor— y un
+  agrupamiento con los equipos propuestos, que no dice por qué se formaron.
+  Las elecciones y rechazos de cada alumno, su posición en el sociograma y
+  las notas de Hilo no entran en MiClase.
+- Los **datos para agrupar** (10 de diciembre de 2026) son el sexo, un nivel
+  de autonomía de cuatro escalones y los pares «no con» y «junto a» de cada
+  alumno. Sirven solo para repartir la clase en dos medios grupos
+  equilibrados en la pestaña «Equipos». El nivel de autonomía y las
+  incompatibilidades son valoraciones del docente sobre menores, así que van
+  tras su propio interruptor en «Datos sensibles», **apagado de serie**: sin
+  él no se ofrecen ni se enseñan, el reparto solo iguala el tamaño, y lo que
+  hubiera guardado se conserva sin tocar. Se guardan en la ficha del alumno:
+  viven en el dispositivo, entran en las copias y, si se usa algún camino de
+  sincronización, viajan cifrados de extremo a extremo. **No se imprimen en
+  ningún documento.** El reparto se calcula entero en el aparato, con una
+  adaptación del Generador de Mitjos Grups de David Cordones (AGPL v3); no
+  se hace ninguna petición a su página ni a ningún otro sitio.
 - Los **datos de salud** del alumno (10 de diciembre de 2026) son un campo de
   texto libre en su ficha, pensado para alergias y pautas de actuación, no
   para diagnósticos. Son categoría especial (art. 9 RGPD) y van tras su

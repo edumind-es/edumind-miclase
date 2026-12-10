@@ -70,3 +70,21 @@ the condition that this part keeps the AGPL licence and that AulaMap is
 credited with its link. That folder, including MiClase's changes to it, is
 licensed under AGPL v3 ONLY: the EUPL-1.2 option of this project does not
 apply to it. Changes are listed in frontend/public/aulamap/LEEME-MICLASE.md.
+
+Third-party work adapted in frontend/src/db/mediosGrupos.ts (balanced half
+groups):
+
+  - Generador de Mitjos Grups de Desdoblament
+                    (c) 2026 David Cordones
+                    https://elcordones.github.io/generador-mitjos-grups/
+                    https://github.com/elcordones/generador-mitjos-grups
+                    Code under GNU AGPL v3, content under CC BY-SA 4.0.
+                    Itself inspired by GeCo (Generador d'Equips Cooperatius),
+                    by Juan José de Haro: https://jjdeharo.github.io/geco/
+
+The cost function, the search (simulated annealing with restarts and a final
+swap pass), the odd-cycle detection and the seeded random generator are David
+Cordones's, ported to TypeScript; MiClase's changes are listed at the top of
+the file. That file is licensed under AGPL v3 ONLY: the EUPL-1.2 option of
+this project does not apply to it. Wherever MiClase offers this generator on
+screen, it credits David Cordones with a link to his program and repository.

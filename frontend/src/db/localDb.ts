@@ -48,6 +48,17 @@ export interface Alumno extends Sincronizable {
   salud?: string
   neae: number
   etiquetas: string   // JSON array string
+  /**
+   * Datos para agrupar (medios grupos equilibrados, `db/mediosGrupos.ts`):
+   * sexo, nivel de autonomía y con quién debe o no debe coincidir. Sin
+   * índice ni esquema. Solo se enseñan y se editan con el interruptor
+   * «agrupar» encendido en el aparato (`db/datosSensibles.ts`); apagado, se
+   * conservan tal cual. Un par vale lo anote el alumno que lo anote.
+   */
+  sexo?: 'F' | 'M' | 'X' | null
+  autonomia?: 'referente' | 'autonomo' | 'puntual' | 'apoyo' | null
+  separar_de?: number[]
+  juntar_con?: number[]
   observaciones?: string
   codigo_cifrado?: string
   created_at?: string

@@ -992,6 +992,109 @@ edumind_miclase/
   de la app siguen apuntando a `/alumnos`. Donde otra nota de este fichero
   dice «en Alumnado», es esa pestaña. Las pruebas entran con
   `irAlAlumnado(p)` de `pruebas/lib/entorno.mjs`.
+- **Una hoja se escanea como evidencia: se busca sola, se endereza y se
+  tapa antes de guardar** (dic 2026; `utils/documento.ts`, puro;
+  `documento.test.ts` y `escaner-documento-ui.test.mjs`). `CapturaEvidencia`
+  lleva «Escanear» (`[data-escanear-documento]`) → `EscanerDocumento`
+  (`[data-escaner-doc]`, con `data-paso` = foto · esquinas · revisar). La
+  foto entra por `<input capture>` (`[data-escaner-doc-foto]`) o un fichero
+  (`[data-escaner-doc-fichero]`); no hay cámara en directo. `detectarDocumento`
+  es sencillo a propósito, sin modelos: hoja clara sobre mesa más oscura
+  (Otsu, la mancha clara más grande, sus extremos en las dos diagonales) y
+  solo vale si ocupa el 12 % de la foto y llena su cuadrilátero contando lo
+  oscuro de dentro (fila a fila, del primer píxel al último: una hoja
+  escrita lo llena, una L no). **Una detección dudosa no se aplica sola**:
+  devuelve null, la pantalla lo dice (`[data-escaner-doc-deteccion="manual"]`)
+  y deja las esquinas en los márgenes; encontrada (`"auto"`), salen puestas.
+  Las esquinas (`[data-escaner-doc-esquina]`, 44 px, arrastre o flechas) se
+  corrigen siempre a mano; `[data-escaner-doc-enderezar]` o
+  `[data-escaner-doc-entera]` pasan a revisar, donde arrastrar sobre el
+  lienzo (`[data-escaner-doc-lienzo]`) pixela la zona (`pixelar`: tres
+  bloques por el lado corto como mucho, porque un pixelado fino se lee),
+  con `[data-escaner-doc-deshacer]` y la cuenta en `[data-escaner-doc-tapadas]`.
+  `[data-escaner-doc-guardar]` entrega UN JPEG (lado máximo `LADO_SALIDA`,
+  1800) por el `entregar` de siempre, como evidencia `foto`: la foto
+  original no se guarda y el pixelado va en los píxeles. Enderezar y tapar
+  vienen del Depurador LOPD de EDUmind (`perspectiva.js`, `canvas.js`), que
+  es de Luis y sigue siendo una app aparte; reutilizan `aGris`, `umbralOtsu`,
+  `homografia` y `aplicar` de `lectorHoja.ts`. Pendiente: detección de caras
+  (el Depurador ya usa YuNet con onnxruntime-web; aquí no), cámara en
+  directo, varias páginas y mejorar el contraste. Probado con fotos
+  sintéticas en Chromium; **con la cámara del iPad y hojas reales, todavía
+  no**: una hoja sobre una mesa clara o con sombras fuertes no se detectará
+  y habrá que poner las esquinas a mano. Textos en `i18n/textos.ts`
+  (`escaner.*`).
+- **Con Hilo se habla por un fichero, y de él solo entra lo que se marca**
+  (dic 2026; `hilo/copiaHilo.ts`, puro salvo descifrar; `hilo.test.ts` y
+  `hilo-ui.test.mjs`, con la copia inventada de
+  `pruebas/lib/copiaHiloInventada.mjs`). Hilo (el sociograma de EDUmind) es
+  otra app, otro repositorio y otra base: MiClase no importa su código ni se
+  conecta; lee la copia que el docente exporta allí (`formato:
+  'edumind-hilo'`, o `'edumind-hilo-cifrado'`: PBKDF2 210.000 → AES-GCM,
+  `descifrarCopiaHilo`). **Si Hilo cambia el formato de su copia, hay que
+  cambiar el lector**: no comparten esquema. «Traer de Hilo»
+  (`[data-hilo-abrir]` en «Equipos» → `ImportarHilo`, `[data-importar-hilo]`,
+  `[data-hilo-fichero]`, `[data-hilo-cifrada]`, `[data-hilo-contrasena]`)
+  lee EN MEMORIA y no guarda el fichero. El alumnado se casa
+  (`casarAlumnado`) por el código de MiClase, que Hilo conserva al importar
+  la clase, y si no por el nombre completo (mismas palabras, cualquier
+  orden); un nombre que vale para dos no casa y quien no casa se dice
+  (`[data-hilo-sin-casar]`) y no entra en nada. El grupo de la clase se
+  elige solo (`grupoQueMasCasa`, `[data-hilo-grupo]`) y la toma es la más
+  reciente con respuestas (`[data-hilo-toma]`). De una toma cuentan solo las
+  preferencias: la percepción («espejo», preguntas `tipo: 'percepcion'`) y
+  lo borrado no. Decisión de Luis (10/12/2026): **pares y equipos**. Pares
+  (`paresPropuestos`, `[data-hilo-par="juntar"|"separar"]`): «junto a» solo
+  los que se eligen entre sí; «no con» cualquier rechazo; ninguno sale
+  marcado, y solo los marcados se SUMAN a `Alumno.juntar_con` /
+  `.separar_de` (`[data-hilo-pares-guardar]`), que son datos para agrupar:
+  con su interruptor apagado no se pueden marcar
+  (`[data-hilo-agrupar-apagado]`). Equipos (`equiposPorAfinidad`, de MiClase
+  —Hilo no forma equipos—: arranques al azar con semilla e intercambios;
+  parejos, un rechazo junto pesa −40, quedarse sin nadie de los que uno
+  eligió −6): `[data-hilo-proponer]` → `[data-hilo-propuesta]`, que avisa de
+  `[data-hilo-sin-elegidos]` y `[data-hilo-rechazos]`, y
+  `[data-hilo-equipos-crear]` crea un agrupamiento «Hilo · <toma>» de toda
+  la clase; no exige el interruptor, porque guarda equipos y no por qué se
+  formaron. Las elecciones de cada alumno no entran en MiClase. Probado con
+  una copia inventada; **con una copia real de Luis, todavía no**. Textos en
+  `i18n/textos.ts` (`hilo.*`).
+- **Los medios grupos equilibrados son de David Cordones, y se le cita**
+  (dic 2026; `db/mediosGrupos.ts`, puro; `medios-grupos.test.ts` y
+  `medios-grupos-ui.test.mjs`). El motor es una ADAPTACIÓN a TypeScript del
+  algoritmo de su «Generador de Mitjos Grups de Desdoblament» (coste,
+  recocido simulado con reinicios, ciclos impares, azar con semilla), no una
+  reimplementación: ese fichero queda en **AGPL v3 solo**, como la carpeta
+  de AulaMap (`LICENSE`, `NOTICE`). Decisión de Luis: lo irrenunciable es
+  aludir a su propiedad intelectual. La cita con enlace a su programa y a su
+  repositorio (`CreditoMediosGrupos`, `[data-credito-medios-grupos]`) va
+  siempre a la vista en la pestaña «Equipos» y en el diálogo, y la cabecera
+  del fichero dice qué es suyo y qué cambió MiClase; las dos pruebas fallan
+  si se quita. Su repositorio declara la licencia en el README y no trae
+  fichero LICENSE: **antes de publicar en tiendas, o si Luis aún no le ha
+  escrito, confirmarlo con el autor**. Reparte en DOS mitades, no en N
+  equipos. El diálogo es `GenerarMediosGrupos` (`[data-medios-grupos-abrir]`
+  en cada agrupamiento → `[data-medios-grupos]`: `[data-medios-preajuste]`,
+  `[data-medios-anterior]` —otro agrupamiento de dos equipos como reparto
+  anterior—, `[data-medios-neae]`, `[data-medios-generar]`,
+  `[data-medios-resultado]` con `[data-medios-mitad="a"|"b"]`,
+  `[data-medios-imposible]`, `[data-medios-conflictos]`,
+  `[data-medios-usar]`). Proponer no guarda: «Usar este reparto» entrega dos
+  equipos a la pestaña, que pregunta si sustituye a otros. **Los datos para
+  agrupar** (`Alumno.sexo`, `.autonomia`, `.separar_de`, `.juntar_con`, sin
+  índice ni esquema; un par vale lo anote quien lo anote) van tras el
+  interruptor `agrupar` de `DatosSensibles`, apagado de serie
+  (`verAgrupar()`, `[data-sensible="agrupar"]`; decisión de Luis: «con
+  interruptor, como NEAE»): apagado, el diálogo lo dice
+  (`[data-medios-apagado]`), no los enseña ni los usa —solo iguala tamaño y
+  renueva— y la ficha no envía los campos al guardar. Encendido se editan en
+  el diálogo (`[data-medios-datos]`, `[data-medios-pares]`, se escriben al
+  elegir) y en la ficha (`[data-ficha-agrupar]`). No se imprimen. Quien
+  escriba `miclase.sensibles` en una prueba puede omitir `agrupar`. Un
+  aparato sin actualizar no enseña estos campos y no los borra. Textos en
+  `i18n/textos.ts` (`medios.*`, `agrupar.*`). Pendiente: fijar a un alumno
+  en una mitad (el motor lo admite, la pantalla no), retocar la propuesta a
+  mano antes de usarla y traer los pares desde Hilo.
 - **Los equipos son de la clase y viven en su pestaña «Equipos»** (esquema
   v11, tabla `agrupamientos`; `db/equipos.ts`, puro; `equipos.test.ts` y
   `equipos-ui.test.mjs`). Un agrupamiento («Equipos de proyecto») lleva

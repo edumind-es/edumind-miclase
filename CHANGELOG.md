@@ -13,6 +13,39 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.16.0] — 2026-12-10
+
+### Añadido
+- **Medios grupos equilibrados en «Equipos».** Cada agrupamiento lleva
+  «Medios grupos equilibrados»: propone repartir la clase en dos mitades
+  parejas en tamaño, sexo y autonomía, respeta con quién debe o no coincidir
+  cada alumno, avisa de lo que no se puede cumplir y, si hay otro reparto en
+  dos grupos, renueva compañeros respecto a él. Es una propuesta: nada
+  cambia hasta «Usar este reparto». El reparto es una adaptación del
+  [Generador de Mitjos Grups](https://elcordones.github.io/generador-mitjos-grups/)
+  de **David Cordones** (AGPL v3), citado con enlace a su programa y a su
+  [repositorio](https://github.com/elcordones/generador-mitjos-grups) en la
+  pestaña, en el diálogo, en LICENSE y en NOTICE.
+- **Escanear un documento como evidencia.** Junto a foto, audio y vídeo hay
+  ahora «Escanear»: se hace la foto de la hoja, la app busca sus bordes,
+  deja corregir las cuatro esquinas arrastrándolas y la endereza. Si no
+  encuentra la hoja con seguridad lo dice y las esquinas se ponen a mano.
+- **Tapar antes de guardar.** Ya enderezada, se arrastra sobre lo que no
+  deba verse (el nombre de otro alumno, una cara) y queda pixelado, con
+  «Deshacer». Viene del Depurador LOPD de EDUmind. La foto original no se
+  guarda: solo la hoja enderezada y tapada.
+- **Traer de EDUmind Hilo.** En «Equipos», «Traer de Hilo» abre la copia
+  exportada en Hilo (también cifrada) y encuentra sola la clase. De ahí se
+  pueden guardar, marcándolos uno a uno, los pares «junto a» (los que se
+  eligen entre sí) y «no con» (los rechazos), que después usa «Medios grupos
+  equilibrados»; y crear un agrupamiento con equipos por afinidad, parejos,
+  sin rechazos juntos y con cada alumno cerca de alguien que eligió. El
+  fichero no se guarda y las elecciones se quedan en Hilo.
+- **Datos para agrupar, apagados de serie.** Sexo, nivel de autonomía y pares
+  «no con» y «junto a» se guardan en la ficha del alumno tras un interruptor
+  nuevo en «Datos sensibles». Apagado, el reparto solo iguala el tamaño y lo
+  guardado se conserva. No se imprimen.
+
 ## [2.15.0] — 2026-12-10
 
 ### Cambiado
