@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import { db, TABLAS_SINC, INSTRUMENTO_BANCO, VERSION_ESQUEMA, TODAS_LAS_CLASES, type MiClaseDB } from './localDb'
 import { SIN_UNIDAD, asignarUnidades, prepararContexto, unidadParaFila, anotar, resumenVacio, criteriosDeRegistro, type ResumenMigracion } from './migracionUnidades'
 import { nuevoId, sello } from './ids'
@@ -3907,8 +3908,14 @@ export async function materializarDiario(
   const instrumento = await db.instrumentos.get(instrumento_id)
   const derivadas: Map<string, NotaDerivada> = derivarNotas(regs, instrumento?.agregacion ?? 'media')
 
-  const existentes = vivos(await db.calificaciones.where('instrumento_id').equals(instrumento_id)
-    .filter(c => c.alumno_id === alumno_id && c.trimestre === trimestre && c.unidad_id === unidad_id).toArray())
+  // Por el índice de la casilla, acotado al alumno y al instrumento: leer todas
+  // las notas del instrumento en cada llamada hacía que el repaso tras
+  // sincronizar (`reconciliarDiario`) tardase minutos con un curso entero.
+  const existentes = vivos(await db.calificaciones
+    .where('[alumno_id+instrumento_id+criterio_id+trimestre+unidad_id]')
+    .between([alumno_id, instrumento_id, Dexie.minKey, Dexie.minKey, Dexie.minKey],
+             [alumno_id, instrumento_id, Dexie.maxKey, Dexie.maxKey, Dexie.maxKey])
+    .filter(c => c.trimestre === trimestre && c.unidad_id === unidad_id).toArray())
   const previaDe = new Map(existentes.map(c => [c.criterio_id, c]))
 
   // Destinos: los que derivan nota y los que la tenían derivada y ya no (se vacían).
