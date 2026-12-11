@@ -837,6 +837,8 @@ export interface Meta {
 export interface SyncBase {
   clave: string     // `${tabla}:${id}`
   datos: any
+  /** La versión local que la última fusión dejó atrás (`esEcoDeLoFundido` en sync.ts). */
+  fundido?: any
 }
 
 export class MiClaseDB extends Dexie {
