@@ -2232,6 +2232,90 @@ export async function eliminarUnidad(id: number): Promise<void> {
   await db.unidades.update(id, marcar)
 }
 
+/** Lo que una unidad guarda: para que borrarla diga cifras. */
+export type DatosDeUnidad = { notas: number; registros: number; examenes: number }
+
+async function filasDeUnidad(unidad_id: number) {
+  const unidad = await db.unidades.get(unidad_id)
+  if (!unidad) return { unidad: null, cals: [] as Calificacion[], regs: [] as RegistroDiario[], examenes: [] as Rubrica[] }
+  const ids = (await db.instrumentos.where('asignatura_id').equals(unidad.asignatura_id).toArray()).filter(i => !i.deleted_at).map(i => i.id!)
+  if (!ids.length) return { unidad, cals: [], regs: [], examenes: [] }
+  const [cals, regs, examenes] = await Promise.all([
+    db.calificaciones.where('instrumento_id').anyOf(ids).filter(c => c.unidad_id === unidad_id).toArray(),
+    db.diario.where('instrumento_id').anyOf(ids).filter(r => r.unidad_id === unidad_id).toArray(),
+    db.rubricas.where('instrumento_id').anyOf(ids).filter(r => r.unidad_id === unidad_id && r.tipo === 'prueba').toArray(),
+  ])
+  return { unidad, cals: sinDuplicados(vivos(cals)), regs: vivos(regs), examenes: vivos(examenes) }
+}
+
+export async function contarDatosDeUnidad(unidad_id: number): Promise<DatosDeUnidad> {
+  const { cals, regs, examenes } = await filasDeUnidad(unidad_id)
+  return { notas: cals.filter(c => c.valor != null).length, registros: regs.length, examenes: examenes.length }
+}
+
+export const MOTIVO_UNIDAD_ELIMINADA = 'Era de una unidad eliminada: el docente decidió que no contara'
+
+export type UnidadBorradaConNotas = { unidad_id: number; nombre: string; trimestre: number | null } & DatosDeUnidad
+
+/**
+ * Unidades eliminadas del área que aún guardan notas con valor. Borrar una
+ * unidad no borra sus notas, y siguen contando en la nota del área sin
+ * ninguna columna que las enseñe (test de estrés, dic 2026): el Calificador
+ * lo avisa con esto y deja recuperar la unidad o que dejen de contar.
+ */
+export async function unidadesBorradasConNotas(asignatura_id: number): Promise<UnidadBorradaConNotas[]> {
+  const borradas = (await db.unidades.where('asignatura_id').equals(asignatura_id).toArray()).filter(u => u.deleted_at)
+  if (!borradas.length) return []
+  const out: UnidadBorradaConNotas[] = []
+  for (const u of borradas) {
+    const d = await contarDatosDeUnidad(u.id!)
+    if (d.notas > 0) out.push({ unidad_id: u.id!, nombre: u.nombre, trimestre: u.trimestre ?? null, ...d })
+  }
+  return out
+}
+
+/**
+ * Deshace `eliminarUnidad`: vuelve la unidad con los criterios e instrumentos
+ * que se retiraron con ella (los que llevan su mismo sello de borrado; lo que
+ * se hubiera quitado antes sigue quitado). Las notas nunca se fueron.
+ */
+export async function recuperarUnidad(unidad_id: number): Promise<void> {
+  const unidad = await db.unidades.get(unidad_id)
+  if (!unidad?.deleted_at) return
+  const cuando = unidad.deleted_at
+  const t = sello()
+  const volver = { deleted_at: null, updated_at: t }
+  await db.transaction('rw', [db.unidades, db.unidad_criterios, db.criterio_instrumentos], async () => {
+    await db.unidad_criterios.where('unidad_id').equals(unidad_id).filter(f => f.deleted_at === cuando).modify(volver)
+    await db.criterio_instrumentos.where('unidad_id').equals(unidad_id).filter(f => f.deleted_at === cuando).modify(volver)
+    await db.unidades.update(unidad_id, volver)
+  })
+}
+
+/**
+ * Las notas de una unidad ELIMINADA dejan de contar: cada una queda viva, sin
+ * `valor`, con el que tenía como fantasma, igual que al vaciar una columna
+ * (sin respuestas de examen ni origen), y sus registros del diario se
+ * retiran, o la nota se volvería a derivar. Nunca se llama sola.
+ */
+export async function dejarDeContarUnidadBorrada(unidad_id: number): Promise<{ quitadas: number; registros: number }> {
+  const { unidad, cals, regs } = await filasDeUnidad(unidad_id)
+  if (!unidad?.deleted_at) throw new Error('La unidad no está eliminada: vacía sus columnas desde el Calificador')
+  let quitadas = 0
+  await db.transaction('rw', [db.calificaciones, db.diario], async () => {
+    for (const c of cals) {
+      if (c.valor == null && c.origen !== 'diario') continue
+      await db.calificaciones.update(c.id!, tocado({
+        valor: null, niveles_rubrica: null, prueba_id: null, nota_prueba: null, origen: null,
+        ...(c.valor != null ? { valor_anterior: c.valor, anterior_motivo: MOTIVO_UNIDAD_ELIMINADA } : {}),
+      }))
+      if (c.valor != null) quitadas++
+    }
+    for (const r of regs) await db.diario.update(r.id!, tocado({ deleted_at: sello() }))
+  })
+  return { quitadas, registros: regs.length }
+}
+
 export async function vincularCriterio(
   unidad_id: number, criterio_id: string, peso = 1.0, minimo?: string
 ): Promise<void> {
