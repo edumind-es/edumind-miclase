@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.18.0] — 2026-12-11
+
 ### Añadido
 - **Revisar mis datos.** Junto a la copia de seguridad, un botón pasa en el
   aparato veinticuatro comprobaciones sobre lo guardado: notas duplicadas,
