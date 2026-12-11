@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.18.1] — 2026-12-11
+
 ### Arreglado (auditoría integral de diciembre de 2026)
 - **«Restaurar desde fichero» ya no vacía el aparato con un fichero que no es
   una copia.** Un paquete de AirDrop, una copia cifrada o el índice de la copia
