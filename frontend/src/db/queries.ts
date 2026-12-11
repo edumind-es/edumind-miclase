@@ -259,7 +259,9 @@ export async function eliminarGrupo(id: number): Promise<void> {
         const otros = await db.grupo_alumnos.where('alumno_id').equals(ga.alumno_id).toArray()
         const enOtroGrupo = otros.some(o => o.grupo_id !== id && o.activo && !o.deleted_at)
         if (!enOtroGrupo) {
-          await db.evidencias.where('alumno_id').equals(ga.alumno_id).modify(marcar)
+          // Sin contenido, como `eliminarEvidencia`: una evidencia borrada no lo guarda.
+          await db.evidencias.where('alumno_id').equals(ga.alumno_id).filter(ev => !ev.deleted_at)
+            .modify(ev => { ev.deleted_at = t; ev.updated_at = t; ev.blob = new Blob([], { type: ev.mime || 'application/octet-stream' }) })
           // Y el propio alumno: sin clase no hay pantalla que lo enseñe, pero
           // su nombre seguía en el aparato y viajando en copias y paquetes.
           await db.alumnos.update(ga.alumno_id, marcar)
@@ -1699,7 +1701,11 @@ export async function asignarInstrumentoACriterio(
 
   if (existente?.id != null) {
     // Puede estar borrado lógicamente de una asignación anterior: revivirlo
-    await db.criterio_instrumentos.update(existente.id, tocado({ peso, deleted_at: null }))
+    // Una asignación que vuelve tras haberse retirado no hereda el vínculo ni
+    // el reparto de su vida anterior: las notas se replicarían sin pedirlo.
+    await db.criterio_instrumentos.update(existente.id, tocado({
+      peso, deleted_at: null, ...(existente.deleted_at ? { vinculado: null, peso_criterio: null } : {}),
+    }))
   } else {
     await db.criterio_instrumentos.add(nuevo({ unidad_id, criterio_id, instrumento_id, peso }))
   }
@@ -1986,6 +1992,11 @@ export async function saveCalificaciones(
         if (sobra.id != null && sobra.id !== existing?.id) await db.calificaciones.update(sobra.id, tocado({ deleted_at: now() }))
       }
       if (existing?.id != null) {
+        // Una fila retirada que se reutiliza empieza de cero: no hereda la
+        // observación, el fantasma ni las marcas de su vida anterior.
+        const previa: Calificacion = existing.deleted_at
+          ? { ...existing, observacion: null, niveles_rubrica: null, prueba_id: null, nota_prueba: null, origen: null, valor_anterior: null, anterior_motivo: null }
+          : existing
         // Ojo: esta lista enumera los campos que se actualizan. Un campo
         // nuevo que no se añada aquí se guarda al crear y se pierde en cada
         // recalificación, en silencio.
@@ -1993,29 +2004,29 @@ export async function saveCalificaciones(
           valor: item.valor,
           // `undefined` es «no la toques»; `null`, «bórrala». Con `??` un texto
           // vaciado se quedaba para siempre, y salía en el informe individual.
-          observacion: item.observacion !== undefined ? item.observacion : existing.observacion ?? null,
+          observacion: item.observacion !== undefined ? item.observacion : previa.observacion ?? null,
           niveles_rubrica: item.niveles_rubrica !== undefined
             ? item.niveles_rubrica
-            : existing.niveles_rubrica ?? null,
+            : previa.niveles_rubrica ?? null,
           // Con las respuestas va su examen; unas marcas nuevas que no dicen
           // examen son de rúbrica y borran el que hubiera.
           prueba_id: item.prueba_id !== undefined
             ? item.prueba_id
-            : item.niveles_rubrica !== undefined ? null : existing.prueba_id ?? null,
+            : item.niveles_rubrica !== undefined ? null : previa.prueba_id ?? null,
           // La nota del examen entero va con la corrección: unas marcas nuevas
           // o una nota distinta puesta de otra forma la dejan sin ella.
           nota_prueba: item.nota_prueba !== undefined
             ? anotarNotaDePrueba(item.nota_prueba, item.valor)
-            : item.niveles_rubrica !== undefined || item.valor !== existing.valor ? null : existing.nota_prueba ?? null,
+            : item.niveles_rubrica !== undefined || item.valor !== previa.valor ? null : previa.nota_prueba ?? null,
           ...(item.valor_anterior !== undefined
             ? { valor_anterior: item.valor_anterior, anterior_motivo: item.anterior_motivo ?? null }
-            : {}),
+            : existing.deleted_at ? { valor_anterior: null, anterior_motivo: null } : {}),
           origen: item.origen !== undefined
             ? item.origen
             // Una nota distinta puesta a mano sobre una casilla derivada del
             // diario la vuelve manual; guardar una observación con la misma
             // nota no la desmarca.
-            : (existing.origen === 'diario' && item.valor !== existing.valor ? null : existing.origen ?? null),
+            : (previa.origen === 'diario' && item.valor !== previa.valor ? null : previa.origen ?? null),
           fecha: now(),
           deleted_at: null,
         }))
