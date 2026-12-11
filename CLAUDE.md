@@ -500,6 +500,18 @@ edumind_miclase/
   entero, otros criterios, copiar o vincular, ajustes— va plegado en «Más» (`[data-mas-toggle]`), que las pruebas abren
   con `abrirMas()` tras esperar el panel. Decisión de Luis: la docente
   evalúa con prisa y la rúbrica no puede quedar detrás de una maraña de datos.
+- **El panel de la casilla tiene modo express, y con examen no**
+  (11/12/2026; `components/NotaExpress.tsx`, `nota-express-ui.test.mjs`).
+  `[data-express-toggle]` (bajo la franja, `miclase.calificador.express`,
+  comodidad del aparato) cambia la herramienta —rúbrica, diario, parrilla
+  0-10— por `[data-nota-express]`: los cinco de `ESCALA_RAPIDA` de
+  `SesionNota` (`[data-express-calificativo]`) y `[data-express-exacta]`.
+  Guarda por el `guardarNota` del panel (los mismos destinos, fantasma y
+  diario que la parrilla; las marcas de rúbrica no se tocan), pasa al alumno
+  siguiente si se guardó y repetir el calificativo quita la nota. Con examen
+  (`calificaPorPrueba`) no sale, decisión de Luis: se corrige con el examen.
+  Tampoco «copiar o vincular»: «Más» ya no lo anuncia y lo explica
+  (`[data-sin-copiar-examen]`); antes lo prometía y Luis lo dio por perdido.
 - **Las evidencias se añaden desde la franja del instrumento, no desde
   «Más»** (1/12/2026). `[data-evidencia-abrir]` («Evidencia», con la cuenta
   en `[data-evidencia-cuantas]`) abre bajo la franja `[data-evidencia-menu]`:

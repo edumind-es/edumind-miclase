@@ -13,6 +13,22 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Modo express en el panel de la casilla.** Un interruptor «Express»
+  (`[data-express-toggle]`, recordado en el aparato) cambia la herramienta por
+  IN 3 · SU 5 · BI 6 · NT 7,5 · SB 9,5 y una nota exacta: cada pulsación
+  guarda y pasa al alumno siguiente; repetir el calificativo quita la nota.
+  Con examen no se ofrece: se corrige con el examen.
+
+### Arreglado
+- **Un examen pegado como tabla ya pintada se lee.** Copiar la planilla desde
+  un visor de Markdown, una web, Word o Excel la deja con tabuladores y sin
+  «|», y el editor decía «No se reconoce el examen». Ahora `pruebaDeTexto`
+  la lee (`pareceTsv`, `filasDeTsv`).
+- **«Más» ya no promete «copiar o vincular» en una columna con examen.**
+  Ahí no se ofrece (cada alumno saca su nota del examen) y ahora se dice
+  dentro de «Más» (`[data-sin-copiar-examen]`).
+
 ### Documentación
 - **PRIVACIDAD.md dice lo que el servidor hace hoy.** En la instalación
   oficial el buzón está cerrado desde el 1/11/2026 y el currículo viaja
