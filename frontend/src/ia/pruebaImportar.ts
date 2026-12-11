@@ -462,6 +462,7 @@ export function pruebaDeTexto(bruto: string, titulo: string): PruebaImportada {
   const texto = bruto.replace(/^\ufeff/, '')
   if (/^\s*[{[]/.test(texto)) return pruebaDeJson(texto, titulo)
   if (pareceExamenMarkdown(texto)) return pruebaDeExamenMarkdown(texto, titulo)
+  if (pareceTsv(texto)) return pruebaDeFilas(filasDeTsv(texto), titulo)
   if (pareceCsv(texto)) return pruebaDeFilas(filasDeCsv(texto), titulo)
   const filas = filasDeMarkdownPrueba(texto)
   if (!filas.some(f => f.length >= 2)) {
@@ -477,6 +478,23 @@ export function pareceCsv(texto: string): boolean {
   if (lineas.length < 2) return false
   const sep = separadorCsv(lineas[0])
   return !!sep && lineas.every(l => celdasCsv(l, sep).length >= 2)
+}
+
+/**
+ * Una tabla copiada ya pintada (de un visor de Markdown, de una web, de Word
+ * o de Excel) llega al portapapeles con tabuladores entre celdas y sin «|»:
+ * Luis pegó así la planilla de un examen y salía «No se reconoce el examen».
+ */
+export function pareceTsv(texto: string): boolean {
+  if (/^\s*\|/m.test(texto)) return false
+  return texto.split('\n').filter(l => l.split('\t').filter(c => c.trim()).length >= 2).length >= 2
+}
+
+/** Texto con tabuladores → filas. Una línea sin tabulador (el título) es una fila de una celda. */
+export function filasDeTsv(texto: string): string[][] {
+  return texto.replace(/^﻿/, '').split('\n')
+    .map(l => l.replace(/\r$/, '').split('\t').map(c => c.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"')))
+    .filter(f => f.some(c => c))
 }
 
 function separadorCsv(linea: string): ',' | ';' | null {

@@ -238,6 +238,18 @@ console.log('\n9. Planilla de corrección: clave y reparto de puntos por pregunt
   ok(pl.preguntas.every(p => p.enunciado === '' && p.correcta == null && !p.opciones), 'sin enunciado ni opciones: la clave en texto no es la letra de un test')
   ok(avisos.length === 0, 'sin avisos', avisos.join(' '))
 
+  // La misma planilla copiada ya pintada (visor de Markdown, web, Word, Excel):
+  // llega con tabuladores y sin «|». Luis la pegó así y salía «No se reconoce».
+  const pintada = [
+    'Matemáticas 6.º · Prueba de problemas (paralela, 11/12/2026)',
+    'Ítem\tPregunta\tCriterio\tTipo\tMáximo\tClave\tPuntuación\tNivel 1\tNivel 2\tNotas',
+    '1\tP1 Excursión\t\tDesarrollo\t2,5\t84 personas → 2 autobuses\tComprensión 0,5 · estrategia 0,5\t2,5 pt · Todo bien\t0 pt · Nada\tSi responde «1 autobús», parcial.',
+    '2\tP2 Parque\t\tDesarrollo\t2,5\tm.c.m. (16, 24) = 48\tComprensión 0,5\t2,5 pt · Todo bien\t0 pt · Nada\t',
+  ].join('\r\n')
+  const tab = pruebaDeTexto(pintada, 'x')
+  ok(tab.prueba.titulo.startsWith('Matemáticas 6.º') && tab.prueba.preguntas.length === 2, 'una tabla pegada con tabuladores se lee', `${tab.prueba.titulo} · ${tab.prueba.preguntas.length}`)
+  ok(tab.prueba.preguntas[0].max === 2.5 && tab.prueba.preguntas[0].niveles?.length === 2 && tab.prueba.preguntas[0].notas?.includes('1 autobús'), 'con máximo, niveles y notas', JSON.stringify(tab.prueba.preguntas[0].niveles))
+
   // La tabla que devuelve la IA con el prompt de planilla: con «Pregunta» y las dos columnas.
   const tablaIA = `# Exame UD1
 

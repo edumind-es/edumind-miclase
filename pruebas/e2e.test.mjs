@@ -392,9 +392,10 @@ ok(await panel.getByText(/marca el nivel de cada indicador/).isVisible(),
 ok(await panel.getByText('0 de 4 marcados').isVisible(),
   'con sus cuatro indicadores todavía sin marcar')
 
-// Los botones de nivel son los únicos con `aria-pressed` del panel: cuatro
-// niveles por indicador, en orden. El primero de cada bloque es el más alto.
-const niveles = panel.locator('button[aria-pressed]')
+// Los botones de nivel son los de `aria-pressed` del panel, salvo el
+// interruptor «Express», que también lo lleva: cuatro niveles por indicador,
+// en orden. El primero de cada bloque es el más alto.
+const niveles = panel.locator('button[aria-pressed]:not([data-express-toggle])')
 ok(await niveles.count() === 16, 'cuatro niveles por cada uno de los cuatro indicadores',
   `${await niveles.count()} botones`)
 
