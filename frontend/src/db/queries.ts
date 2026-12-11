@@ -552,8 +552,10 @@ export async function getResumenDeAreas(grupo_id: number, trimestre: number): Pr
   const unidades = vivos(await db.unidades.where('asignatura_id').anyOf(areas.map(a => a.id!)).toArray())
     .filter(u => (u.trimestre ?? 1) === trimestre).sort((a, b) => a.orden - b.orden)
   const deArea = new Map<number, number>(unidades.map(u => [u.id!, u.asignatura_id]))
-  // `calificaciones` no tiene índice por unidad: se filtra en memoria, que para un cuaderno sobra
-  const cals = sinDuplicados(vivos(await db.calificaciones.toArray()))
+  // `calificaciones` no tiene índice por unidad: se leen las de los instrumentos
+  // de estas áreas (no las de todas las clases del aparato) y se filtra en memoria.
+  const instrIds = (await db.instrumentos.where('asignatura_id').anyOf(areas.map(a => a.id!)).toArray()).map(i => i.id!)
+  const cals = sinDuplicados(vivos(instrIds.length ? await db.calificaciones.where('instrumento_id').anyOf(instrIds).toArray() : []))
     .filter(c => c.valor != null && c.trimestre === trimestre && deArea.has(c.unidad_id))
   return areas.map(asignatura => {
     const suyas = cals.filter(c => deArea.get(c.unidad_id) === asignatura.id)
