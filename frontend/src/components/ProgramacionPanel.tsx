@@ -4,10 +4,11 @@ import {
   getUnidades, crearUnidad as dbCrearUnidad, eliminarUnidad as dbEliminarUnidad,
   actualizarUnidad, vincularCriterio, desvincularCriterio, generarPlantillaUnidades,
   fijarInstrumentosDeCriterio, fijarPesosDeCriterio, limpiarPesosDeUnidad,
-  asignarInstrumentoAUnidad, borrarProgramacion,
+  asignarInstrumentoAUnidad, borrarProgramacion, contarDatosDeUnidad,
   type UnidadConCriterios,
 } from '@/db/queries'
 import { getInstrConfig } from '@/ia/instrumentosConfig'
+import { useT } from '@/i18n'
 import { pesosAPartesIguales } from '@/db/calculo'
 import { sugerirInstrumentos, BLOOM, DOK } from '@/ia/taxonomias'
 import * as curriculo from '@/curriculo'
@@ -53,6 +54,7 @@ export default function ProgramacionPanel({
   asignaturaId, asignaturaNombre, grupoEtapa, grupoCurso, grupoComunidad, grupoId,
   instrumentos, onIrAInstrumentos, onCambio,
 }: Props) {
+  const tr = useT()
   const navigate = useNavigate()
 
   const [unidades, setUnidades] = useState<UnidadConCriterios[]>([])
@@ -97,7 +99,14 @@ export default function ProgramacionPanel({
   }
 
   const handleEliminar = async (id: number, nombre: string) => {
-    if (!await confirmar(`¿Eliminar «${nombre}»?\n\nSe desvincularán sus criterios e instrumentos. Las calificaciones ya registradas NO se borran.`)) return
+    // Con cifras: lo que guarda la unidad no se borra y sigue contando.
+    const d = await contarDatosDeUnidad(id)
+    const conDatos = d.notas + d.registros + d.examenes > 0
+    if (!await confirmar({
+      titulo: tr('unidadBorrada.borrarTitulo', { nombre }),
+      texto: conDatos ? tr('unidadBorrada.borrarConDatos', { ...d }) : tr('unidadBorrada.borrarSinDatos'),
+      aceptar: tr('unidadBorrada.borrarAceptar'), peligro: true,
+    })) return
     await dbEliminarUnidad(id)
     if (editId === id) setEditId(null)
     if (criteriosAbiertos === id) setCriteriosAbiertos(null)

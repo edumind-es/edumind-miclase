@@ -93,7 +93,10 @@ await app.register(programacionRoutes, { prefix: '/api/programacion' })
 // El modelo del traductor a galego, como ficheros: el servidor no traduce nada
 await app.register(traductorRoutes, { prefix: '/api/traductor' })
 
-app.get('/api/health', async () => ({ status: 'ok', version: '0.1.0' }))
+// La versión es la del package.json (la sube `npm run version:subir`): estuvo
+// escrita a mano en «0.1.0» y no decía qué había desplegado.
+const VERSION = JSON.parse(readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), '../package.json'), 'utf8')).version
+app.get('/api/health', async () => ({ status: 'ok', version: VERSION }))
 
 app.setErrorHandler((error, request, reply) => {
   app.log.error(error)

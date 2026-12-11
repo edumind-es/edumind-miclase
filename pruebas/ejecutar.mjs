@@ -418,6 +418,7 @@ async function principal() {
     await suite('medios grupos equilibrados desde la interfaz', 'node', ['pruebas/medios-grupos-ui.test.mjs'], entorno)
     await suite('traer pares y equipos de Hilo desde la interfaz', 'node', ['pruebas/hilo-ui.test.mjs'], entorno)
     await suite('recuperar notas de una copia sin importarla', 'node', ['pruebas/recuperar-copia-ui.test.mjs'], entorno)
+    await suite('borrados: unidad eliminada y clase eliminada', 'node', ['pruebas/unidad-borrada-ui.test.mjs'], entorno)
     await suite('equipos: la nota de un alumno a su equipo', 'node', ['pruebas/equipos-nota-ui.test.mjs'], entorno)
     await suite('recuperación por criterio desde la interfaz', 'node', ['pruebas/recuperacion-ui.test.mjs'], entorno)
     await suite('planificación semanal y calendario desde la interfaz', 'node', ['pruebas/planificacion-ui.test.mjs'], entorno)

@@ -622,5 +622,13 @@ console.log('\n15. Un examen cuenta para su instrumento con su propia nota')
   ok(fundidaF.length === 1 && fundidaF[0].nota_prueba == null, 'ni la del instrumento fundido la de una de sus actividades')
 }
 
+console.log('\nUna nota que no es un número no cuenta (y no deja el área en NaN)')
+{
+  const rotas = [cal(1, 10, 'CE1.1', 1, 8), cal(1, 10, 'CE1.2', 1, NaN), cal(1, 10, 'CE1.3', 1, '7' as any), cal(1, 10, 'CE1.4', 1, Infinity)]
+  const r = calcularNotaArea(1, rotas, [instr(10, 'Examen', 100)], '{"1":100,"2":0,"3":0}')
+  ok(r.trimestres[1] === 8, 'la nota del área sale de la única nota válida', String(r.trimestres[1]))
+  ok(r.final === 8, 'y la final también', String(r.final))
+}
+
 console.log(`\n${fallos === 0 ? '✅ TODO CORRECTO' : `❌ ${fallos} FALLO(S)`}\n`)
 process.exit(fallos === 0 ? 0 : 1)

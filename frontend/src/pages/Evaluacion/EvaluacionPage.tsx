@@ -15,7 +15,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
   getUnidades, getMatrizEvaluacion, getResumenCurso, actualizarInstrumento, renombrarInstrumento,
-  contarColumna, vaciarColumna, dejarDeContarSinColumna, reasignarCriteriosSinColumna, deshacerVaciado, asignarCriterioAColumna, quitarCriterioDeColumna, type Vaciado,
+  contarColumna, vaciarColumna, dejarDeContarSinColumna, reasignarCriteriosSinColumna, unidadesBorradasConNotas, recuperarUnidad, dejarDeContarUnidadBorrada, type UnidadBorradaConNotas, deshacerVaciado, asignarCriterioAColumna, quitarCriterioDeColumna, type Vaciado,
   type MatrizEvaluacion, type UnidadConCriterios, type CeldaInstrumento, type ResumenCurso as DatosResumen,
 } from '@/db/queries'
 import { calificativo } from '@/db/calculo'
@@ -415,6 +415,34 @@ export default function EvaluacionPage() {
    * vuelve a asignar sus criterios al instrumento (y vuelven a verse), o
    * dejan de contar y quedan como nota anterior. Nada sin que el docente lo pida.
    */
+  /** Unidades eliminadas del área cuyas notas siguen contando, sin columna que las enseñe. */
+  const [unidadesBorradas, setUnidadesBorradas] = useState<UnidadBorradaConNotas[]>([])
+  useEffect(() => {
+    let vigente = true
+    if (!asignaturaId) { setUnidadesBorradas([]); return }
+    unidadesBorradasConNotas(asignaturaId).then(u => { if (vigente) setUnidadesBorradas(u) }).catch(() => { if (vigente) setUnidadesBorradas([]) })
+    return () => { vigente = false }
+  }, [asignaturaId, refresco])
+
+  const resolverUnidadBorrada = async (u: UnidadBorradaConNotas, que: 'recuperar' | 'quitar') => {
+    try {
+      if (que === 'recuperar') {
+        await recuperarUnidad(u.unidad_id)
+        setColumnaAviso({ texto: tr('unidadBorrada.recuperada', { nombre: u.nombre }) })
+      } else {
+        if (!await confirmar({
+          titulo: tr('unidadBorrada.preguntaTitulo', { notas: u.notas, nombre: u.nombre }),
+          texto: tr('unidadBorrada.preguntaTexto'), aceptar: tr('unidadBorrada.quitar'), peligro: true,
+        })) return
+        const { quitadas } = await dejarDeContarUnidadBorrada(u.unidad_id)
+        setColumnaAviso({ texto: tr('unidadBorrada.quitadas', { notas: quitadas, nombre: u.nombre }) })
+      }
+      setRefresco(r => r + 1)
+    } catch (e) {
+      setColumnaAviso({ texto: `No se ha podido: ${e instanceof Error ? e.message : String(e)}` })
+    }
+  }
+
   const resolverSinColumna = async (f: { instrumento_id: number; nombre: string; notas: number; criterios: string[] }, que: 'asignar' | 'quitar') => {
     if (!unidadId || !unidadActual) return
     try {
@@ -480,6 +508,7 @@ export default function EvaluacionPage() {
     + (vista === 'instrumentos' && sinColumna.length > 0 ? 1 : 0)
     + (vista === 'instrumentos' && matriz?.familiasConDatosEscondidos.length ? 1 : 0)
     + (matriz?.notasSinColumna.length ? 1 : 0)
+    + (unidadesBorradas.length ? 1 : 0)
     + (matriz?.examenesRepetidos.length ? 1 : 0)
 
   /** Nota fantasma de una casilla (la anterior a un recálculo), si la tiene. */
@@ -828,6 +857,27 @@ export default function EvaluacionPage() {
                         </button>
                       </>
                     )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {avisosAbiertos && unidadesBorradas.length > 0 && (
+            <div data-unidades-borradas style={{ marginBottom: 12, padding: '9px 14px', fontSize: 12.5, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', lineHeight: 1.5 }}>
+              <strong>{tr('unidadBorrada.titulo')}</strong>{' '}{tr('unidadBorrada.explica')}
+              <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {unidadesBorradas.map(u => (
+                  <li key={u.unidad_id} data-unidad-borrada={u.unidad_id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ flex: '1 1 260px' }}>{tr('unidadBorrada.fila', { nombre: u.nombre, notas: u.notas })}</span>
+                    <button type="button" className="btn-secondary" data-unidad-borrada-recuperar style={{ minHeight: 44, fontSize: 12.5 }}
+                      onClick={() => void resolverUnidadBorrada(u, 'recuperar')}>
+                      {tr('unidadBorrada.recuperar')}
+                    </button>
+                    <button type="button" className="btn-secondary" data-unidad-borrada-quitar style={{ minHeight: 44, fontSize: 12.5 }}
+                      onClick={() => void resolverUnidadBorrada(u, 'quitar')}>
+                      {tr('unidadBorrada.quitar')}
+                    </button>
                   </li>
                 ))}
               </ul>

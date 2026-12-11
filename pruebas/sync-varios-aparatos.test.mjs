@@ -155,6 +155,30 @@ try {
       `${nombre} conserva las tres notas`)
   }
 
+  console.log('\n9. Uno cambia la nota y el otro vuelve a guardar la que tenía: acaban iguales')
+  // El iPad pone un 3; el Mac, después, guarda otra vez el 8 de siempre (pegar
+  // columna, nota a toda la clase). Se intercambiaban la nota en cada
+  // sincronización, sin fin (test de estrés, dic 2026).
+  await poner(iPad, 3)
+  await poner(mini, 8)
+  // A la primera cada uno adopta lo del otro (los dos envían a la vez): el
+  // resultado de la fusión viaja en la siguiente, y ahí se queda.
+  await porQR(iPad, mini)
+  const [c, d] = await porQR(iPad, mini)
+  ok(await nota(iPad) === await nota(mini), 'por QR, a la segunda sincronización', `${await nota(iPad)} y ${await nota(mini)}`)
+  await porQR(iPad, mini)
+  const [e2, f2] = await porQR(iPad, mini)
+  ok(e2.aplicados === 0 && f2.aplicados === 0, 'sin ida y vuelta', `${c.aplicados}/${d.aplicados} → ${e2.aplicados}/${f2.aplicados}`)
+  // Lo mismo con paquetes cruzados a la vez (AirDrop en los dos sentidos)
+  await poner(iPad, 2, 'CE3.1')
+  await poner(mini, 3, 'CE3.1')
+  for (let v = 0; v < 2; v++) {
+    const pi = await empaquetar(iPad), pm = await empaquetar(mini)
+    await aplicar(mini, pi); await aplicar(iPad, pm)
+  }
+  ok(await nota(iPad, 'CE3.1') === await nota(mini, 'CE3.1'), 'por paquetes cruzados también',
+    `${await nota(iPad, 'CE3.1')} y ${await nota(mini, 'CE3.1')}`)
+
   ok(errores.length === 0, 'sin errores de página', errores.join(' | '))
 } catch (e) {
   console.log('  ✗ EXCEPCIÓN', e.message)

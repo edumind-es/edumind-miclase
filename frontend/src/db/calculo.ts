@@ -553,7 +553,9 @@ export function calcularNotaArea(
     const ajustado = insT !== instrumentos
     const excluidos = criteriosExcluidos(medidas, t)
     const deT = calificaciones.filter(c =>
-      c.trimestre === t && c.valor != null && !excluidos.has(c.criterio_id)
+      // Solo números de verdad: una nota rota que llegue por una copia o por
+      // otro aparato (NaN, un texto) no cuenta, en vez de dejar el área en NaN.
+      c.trimestre === t && typeof c.valor === 'number' && Number.isFinite(c.valor) && !excluidos.has(c.criterio_id)
       // Un instrumento que no cuenta para este alumno no entra ni en la
       // fusión de su familia: con peso 0 un hijo contaría como 1.
       && !(ajustado && byId.has(c.instrumento_id) && byId.get(c.instrumento_id)!.peso <= 0))

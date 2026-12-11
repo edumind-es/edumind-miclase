@@ -324,8 +324,33 @@ function claveBase(tabla: TablaSinc, id: number | string): string {
   return `${tabla}:${id}`
 }
 
-async function guardarBase(tabla: TablaSinc, reg: any): Promise<void> {
-  await db.sync_base.put({ clave: claveBase(tabla, reg.id), datos: sinBlob(reg) })
+/**
+ * `fundido` es la versión local que había justo antes de una fusión que la
+ * cambió. El otro aparato puede haberla recibido a la vez (paquetes cruzados,
+ * QR) y devolverla después como si fuera suya: ver `esEcoDeLoFundido`.
+ */
+async function guardarBase(tabla: TablaSinc, reg: any, fundido: any = null): Promise<void> {
+  await db.sync_base.put({
+    clave: claveBase(tabla, reg.id), datos: sinBlob(reg),
+    ...(fundido ? { fundido: sinBlob(fundido) } : {}),
+  })
+}
+
+/** La versión local que la última fusión de ese registro dejó atrás, si la hubo. */
+async function leerFundido(tabla: TablaSinc, id: number | string): Promise<any | null> {
+  const b: any = await db.sync_base.get(claveBase(tabla, id))
+  return b?.fundido ?? null
+}
+
+/**
+ * Lo recibido es, tal cual, la versión de este aparato que una fusión ya
+ * superó: el otro la adoptó en el mismo intercambio y ahora la devuelve.
+ * Aplicarla desharía la fusión —y el otro, a la vez, adoptaría la fusión—: los
+ * dos aparatos se intercambiaban la nota en cada sincronización, sin fin (test
+ * de estrés, dic 2026).
+ */
+export function esEcoDeLoFundido(fundido: any, remoto: any): boolean {
+  return !!fundido && iguales(sinBlob(fundido), sinBlob(remoto))
 }
 
 async function leerBase(tabla: TablaSinc, id: number | string): Promise<any | null> {
@@ -438,7 +463,13 @@ export function fusionarTresBandas(
   const difiereDelRemoto = [...claves].some(
     c => !CAMPOS_DE_CONTROL.has(c) && !iguales(salida[c], remoto[c]))
 
-  salida.updated_at = difiereDelRemoto
+  // También cuando lo local era más reciente y aun así ha cambiado: esa versión
+  // local puede estar ya en el otro aparato, y con su mismo sello el resultado
+  // no la sustituiría nunca (dos contenidos distintos con la misma fecha).
+  const superaLoLocal = !remotoEsMasNuevo && !vuelveLaRemota && [...claves].some(
+    c => !CAMPOS_DE_CONTROL.has(c) && !iguales(salida[c], local[c]))
+
+  salida.updated_at = difiereDelRemoto || superaLoLocal
     ? sello()
     // La nota que vuelve conserva su fecha: el sello del borrado la haría pasar
     // por más reciente que otra puesta después en la misma casilla.
@@ -737,6 +768,10 @@ async function fusionar(
     return true
   }
 
+  // La versión que una fusión de aquí ya superó, devuelta por el otro aparato.
+  const fundido = await leerFundido(tabla, remoto.id)
+  if (esEcoDeLoFundido(fundido, remoto)) return false
+
   const { registro, huboFusion, campos, borradoConEdicion, obsoleto } =
     fusionarTresBandas(base, local, remoto, { notaGanaAlBorrado: esNota })
 
@@ -751,14 +786,16 @@ async function fusionar(
 
   // Nada que cambiar aquí
   if (iguales(sinBlob(registro), sinBlob(local))) {
-    await guardarBase(tabla, remoto)
+    await guardarBase(tabla, remoto, fundido)
     return false
   }
 
   await t.put(sinContenidoSiBorrada(tabla, registro))
   // La base pasa a ser lo que el servidor tiene; si hemos fusionado, nuestro
-  // resultado se le devolverá en el siguiente envío
-  await guardarBase(tabla, huboFusion ? remoto : registro)
+  // resultado se le devolverá en el siguiente envío. Lo local que queda atrás
+  // se recuerda: si era más reciente que lo recibido, el otro lo habrá adoptado.
+  const dejaAtras = (local.updated_at ?? '') > (remoto.updated_at ?? '') ? local : fundido
+  await guardarBase(tabla, huboFusion ? remoto : registro, dejaAtras)
 
   if (huboFusion) {
     res.fusionados++

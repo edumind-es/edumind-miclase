@@ -13,6 +13,31 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.17.1] — 2026-12-11
+
+### Arreglado
+- **Una nota ya no se intercambia sin fin entre dos aparatos.** Si uno cambiaba
+  una nota y el otro, después, volvía a guardar la que ya tenía (pegar columna,
+  nota a toda la clase), por QR o con paquetes cruzados cada aparato adoptaba
+  la del otro en cada sincronización. Ahora quedan iguales a la segunda
+  sincronización como muy tarde, y ahí se quedan.
+- **El repaso del diario tras sincronizar tarda ocho veces menos** (leía todas
+  las notas del instrumento por cada alumno y unidad).
+- **Una nota que no es un número de 0 a 10 no se guarda**, y una nota rota que
+  llegue por una copia o por otro aparato no cuenta, en vez de dejar la nota
+  del área en «NaN».
+- **Las notas de una unidad eliminada se ven y se resuelven.** Seguían contando
+  en la nota del área sin columna que las enseñara. Al eliminar la unidad el
+  diálogo dice cuántas notas, registros y exámenes guarda; el Calificador las
+  avisa (`[data-unidades-borradas]`) y deja recuperar la unidad o hacer que
+  dejen de contar, como nota anterior.
+- **Borrar una clase retira también a su alumnado** (si no está en otra clase)
+  y las medidas de sus áreas: quedaban en el aparato y viajaban en las copias.
+- **Áreas de Madrid, Canarias y Castilla-La Mancha con su nombre**: salían como
+  «Biolog A Y Geolog A».
+- El hub de áreas lee solo las notas de la clase, y `/api/health` dice la
+  versión de verdad.
+
 ## [2.17.0] — 2026-12-11
 
 ### Añadido

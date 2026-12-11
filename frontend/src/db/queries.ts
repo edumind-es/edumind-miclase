@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import { db, TABLAS_SINC, INSTRUMENTO_BANCO, VERSION_ESQUEMA, TODAS_LAS_CLASES, type MiClaseDB } from './localDb'
 import { SIN_UNIDAD, asignarUnidades, prepararContexto, unidadParaFila, anotar, resumenVacio, criteriosDeRegistro, type ResumenMigracion } from './migracionUnidades'
 import { nuevoId, sello } from './ids'
@@ -217,7 +218,7 @@ export async function eliminarGrupo(id: number): Promise<void> {
     [db.grupos, db.grupo_alumnos, db.asignaturas, db.instrumentos,
      db.calificaciones, db.diario, db.sesiones, db.asistencia, db.unidades, db.unidad_criterios,
      db.criterio_instrumentos, db.rubricas, db.evidencias, db.planos, db.asientos, db.tutorias,
-     db.planificacion, db.eventos, db.agrupamientos],
+     db.planificacion, db.eventos, db.agrupamientos, db.medidas, db.alumnos],
     async () => {
       const marcar = { deleted_at: t, updated_at: t }
       await db.agrupamientos.where('grupo_id').equals(id).modify(marcar)
@@ -233,6 +234,8 @@ export async function eliminarGrupo(id: number): Promise<void> {
           await db.rubricas.where('instrumento_id').equals(i.id!).modify(marcar)
         }
         await db.instrumentos.where('asignatura_id').equals(a.id!).modify(marcar)
+        // Las medidas son del alumno en esta área: sin área no son de nada.
+        await db.medidas.where('asignatura_id').equals(a.id!).modify(marcar)
 
         const unis = await db.unidades.where('asignatura_id').equals(a.id!).toArray()
         for (const u of unis) {
@@ -256,6 +259,9 @@ export async function eliminarGrupo(id: number): Promise<void> {
         const enOtroGrupo = otros.some(o => o.grupo_id !== id && o.activo && !o.deleted_at)
         if (!enOtroGrupo) {
           await db.evidencias.where('alumno_id').equals(ga.alumno_id).modify(marcar)
+          // Y el propio alumno: sin clase no hay pantalla que lo enseñe, pero
+          // su nombre seguía en el aparato y viajando en copias y paquetes.
+          await db.alumnos.update(ga.alumno_id, marcar)
         }
       }
 
@@ -546,8 +552,10 @@ export async function getResumenDeAreas(grupo_id: number, trimestre: number): Pr
   const unidades = vivos(await db.unidades.where('asignatura_id').anyOf(areas.map(a => a.id!)).toArray())
     .filter(u => (u.trimestre ?? 1) === trimestre).sort((a, b) => a.orden - b.orden)
   const deArea = new Map<number, number>(unidades.map(u => [u.id!, u.asignatura_id]))
-  // `calificaciones` no tiene índice por unidad: se filtra en memoria, que para un cuaderno sobra
-  const cals = sinDuplicados(vivos(await db.calificaciones.toArray()))
+  // `calificaciones` no tiene índice por unidad: se leen las de los instrumentos
+  // de estas áreas (no las de todas las clases del aparato) y se filtra en memoria.
+  const instrIds = (await db.instrumentos.where('asignatura_id').anyOf(areas.map(a => a.id!)).toArray()).map(i => i.id!)
+  const cals = sinDuplicados(vivos(instrIds.length ? await db.calificaciones.where('instrumento_id').anyOf(instrIds).toArray() : []))
     .filter(c => c.valor != null && c.trimestre === trimestre && deArea.has(c.unidad_id))
   return areas.map(asignatura => {
     const suyas = cals.filter(c => deArea.get(c.unidad_id) === asignatura.id)
@@ -1929,6 +1937,13 @@ export async function saveCalificaciones(
   // índice y la casilla la perdería de vista. Mejor fallar aquí, a la vista.
   for (const item of items) {
     if (typeof item.unidad_id !== 'number') throw new Error('Una calificación necesita su unidad')
+    // Las pantallas ya limitan la nota a 0-10, pero por aquí pasa todo —también
+    // lo que se pega, se importa o calcula otra función—, y una nota que no es
+    // un número (NaN, un texto) dejaba la nota del área entera en NaN.
+    if (item.valor != null && (typeof item.valor !== 'number' || !Number.isFinite(item.valor) || item.valor < 0 || item.valor > 10)) {
+      throw new Error(`Una nota va de 0 a 10 (se ha intentado guardar «${String(item.valor)}»)`)
+    }
+    if (![1, 2, 3].includes(item.trimestre)) throw new Error(`El trimestre de una calificación es 1, 2 o 3 (se ha recibido «${String(item.trimestre)}»)`)
   }
   if (!opciones.sinVinculos && items.length) {
     const clave = (i: Pick<CalItem, 'alumno_id' | 'instrumento_id' | 'criterio_id' | 'trimestre' | 'unidad_id'>) =>
@@ -2222,6 +2237,90 @@ export async function eliminarUnidad(id: number): Promise<void> {
   await db.unidad_criterios.where('unidad_id').equals(id).modify(marcar)
   await db.criterio_instrumentos.where('unidad_id').equals(id).modify(marcar)
   await db.unidades.update(id, marcar)
+}
+
+/** Lo que una unidad guarda: para que borrarla diga cifras. */
+export type DatosDeUnidad = { notas: number; registros: number; examenes: number }
+
+async function filasDeUnidad(unidad_id: number) {
+  const unidad = await db.unidades.get(unidad_id)
+  if (!unidad) return { unidad: null, cals: [] as Calificacion[], regs: [] as RegistroDiario[], examenes: [] as Rubrica[] }
+  const ids = (await db.instrumentos.where('asignatura_id').equals(unidad.asignatura_id).toArray()).filter(i => !i.deleted_at).map(i => i.id!)
+  if (!ids.length) return { unidad, cals: [], regs: [], examenes: [] }
+  const [cals, regs, examenes] = await Promise.all([
+    db.calificaciones.where('instrumento_id').anyOf(ids).filter(c => c.unidad_id === unidad_id).toArray(),
+    db.diario.where('instrumento_id').anyOf(ids).filter(r => r.unidad_id === unidad_id).toArray(),
+    db.rubricas.where('instrumento_id').anyOf(ids).filter(r => r.unidad_id === unidad_id && r.tipo === 'prueba').toArray(),
+  ])
+  return { unidad, cals: sinDuplicados(vivos(cals)), regs: vivos(regs), examenes: vivos(examenes) }
+}
+
+export async function contarDatosDeUnidad(unidad_id: number): Promise<DatosDeUnidad> {
+  const { cals, regs, examenes } = await filasDeUnidad(unidad_id)
+  return { notas: cals.filter(c => c.valor != null).length, registros: regs.length, examenes: examenes.length }
+}
+
+export const MOTIVO_UNIDAD_ELIMINADA = 'Era de una unidad eliminada: el docente decidió que no contara'
+
+export type UnidadBorradaConNotas = { unidad_id: number; nombre: string; trimestre: number | null } & DatosDeUnidad
+
+/**
+ * Unidades eliminadas del área que aún guardan notas con valor. Borrar una
+ * unidad no borra sus notas, y siguen contando en la nota del área sin
+ * ninguna columna que las enseñe (test de estrés, dic 2026): el Calificador
+ * lo avisa con esto y deja recuperar la unidad o que dejen de contar.
+ */
+export async function unidadesBorradasConNotas(asignatura_id: number): Promise<UnidadBorradaConNotas[]> {
+  const borradas = (await db.unidades.where('asignatura_id').equals(asignatura_id).toArray()).filter(u => u.deleted_at)
+  if (!borradas.length) return []
+  const out: UnidadBorradaConNotas[] = []
+  for (const u of borradas) {
+    const d = await contarDatosDeUnidad(u.id!)
+    if (d.notas > 0) out.push({ unidad_id: u.id!, nombre: u.nombre, trimestre: u.trimestre ?? null, ...d })
+  }
+  return out
+}
+
+/**
+ * Deshace `eliminarUnidad`: vuelve la unidad con los criterios e instrumentos
+ * que se retiraron con ella (los que llevan su mismo sello de borrado; lo que
+ * se hubiera quitado antes sigue quitado). Las notas nunca se fueron.
+ */
+export async function recuperarUnidad(unidad_id: number): Promise<void> {
+  const unidad = await db.unidades.get(unidad_id)
+  if (!unidad?.deleted_at) return
+  const cuando = unidad.deleted_at
+  const t = sello()
+  const volver = { deleted_at: null, updated_at: t }
+  await db.transaction('rw', [db.unidades, db.unidad_criterios, db.criterio_instrumentos], async () => {
+    await db.unidad_criterios.where('unidad_id').equals(unidad_id).filter(f => f.deleted_at === cuando).modify(volver)
+    await db.criterio_instrumentos.where('unidad_id').equals(unidad_id).filter(f => f.deleted_at === cuando).modify(volver)
+    await db.unidades.update(unidad_id, volver)
+  })
+}
+
+/**
+ * Las notas de una unidad ELIMINADA dejan de contar: cada una queda viva, sin
+ * `valor`, con el que tenía como fantasma, igual que al vaciar una columna
+ * (sin respuestas de examen ni origen), y sus registros del diario se
+ * retiran, o la nota se volvería a derivar. Nunca se llama sola.
+ */
+export async function dejarDeContarUnidadBorrada(unidad_id: number): Promise<{ quitadas: number; registros: number }> {
+  const { unidad, cals, regs } = await filasDeUnidad(unidad_id)
+  if (!unidad?.deleted_at) throw new Error('La unidad no está eliminada: vacía sus columnas desde el Calificador')
+  let quitadas = 0
+  await db.transaction('rw', [db.calificaciones, db.diario], async () => {
+    for (const c of cals) {
+      if (c.valor == null && c.origen !== 'diario') continue
+      await db.calificaciones.update(c.id!, tocado({
+        valor: null, niveles_rubrica: null, prueba_id: null, nota_prueba: null, origen: null,
+        ...(c.valor != null ? { valor_anterior: c.valor, anterior_motivo: MOTIVO_UNIDAD_ELIMINADA } : {}),
+      }))
+      if (c.valor != null) quitadas++
+    }
+    for (const r of regs) await db.diario.update(r.id!, tocado({ deleted_at: sello() }))
+  })
+  return { quitadas, registros: regs.length }
 }
 
 export async function vincularCriterio(
@@ -3907,8 +4006,14 @@ export async function materializarDiario(
   const instrumento = await db.instrumentos.get(instrumento_id)
   const derivadas: Map<string, NotaDerivada> = derivarNotas(regs, instrumento?.agregacion ?? 'media')
 
-  const existentes = vivos(await db.calificaciones.where('instrumento_id').equals(instrumento_id)
-    .filter(c => c.alumno_id === alumno_id && c.trimestre === trimestre && c.unidad_id === unidad_id).toArray())
+  // Por el índice de la casilla, acotado al alumno y al instrumento: leer todas
+  // las notas del instrumento en cada llamada hacía que el repaso tras
+  // sincronizar (`reconciliarDiario`) tardase minutos con un curso entero.
+  const existentes = vivos(await db.calificaciones
+    .where('[alumno_id+instrumento_id+criterio_id+trimestre+unidad_id]')
+    .between([alumno_id, instrumento_id, Dexie.minKey, Dexie.minKey, Dexie.minKey],
+             [alumno_id, instrumento_id, Dexie.maxKey, Dexie.maxKey, Dexie.maxKey])
+    .filter(c => c.trimestre === trimestre && c.unidad_id === unidad_id).toArray())
   const previaDe = new Map(existentes.map(c => [c.criterio_id, c]))
 
   // Destinos: los que derivan nota y los que la tenían derivada y ya no (se vacían).
