@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.17.0] — 2026-12-11
+
 ### Añadido
 - **Modo express en el panel de la casilla.** Un interruptor «Express»
   (`[data-express-toggle]`, recordado en el aparato) cambia la herramienta por
