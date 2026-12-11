@@ -1871,7 +1871,9 @@ export async function copiarNotasACriterios(p: {
       items.push({
         alumno_id, instrumento_id: p.instrumento_id, criterio_id: destino,
         asignatura: src.asignatura, curso: src.curso, etapa: src.etapa, comunidad: src.comunidad,
-        trimestre: p.trimestre, valor: src.valor, observacion: src.observacion ?? null,
+        // La observación es de cada alumno: «la misma nota a toda la clase» no
+        // lleva la del alumno de partida a sus compañeros.
+        trimestre: p.trimestre, valor: src.valor, observacion: comun ? undefined : src.observacion ?? undefined,
         unidad_id: p.unidad_id, niveles_rubrica: src.niveles_rubrica ?? null, prueba_id: src.prueba_id ?? null,
         nota_prueba: notaDePruebaDe(src),
       })
@@ -1989,7 +1991,9 @@ export async function saveCalificaciones(
         // recalificación, en silencio.
         await db.calificaciones.update(existing.id, tocado({
           valor: item.valor,
-          observacion: item.observacion ?? existing.observacion ?? null,
+          // `undefined` es «no la toques»; `null`, «bórrala». Con `??` un texto
+          // vaciado se quedaba para siempre, y salía en el informe individual.
+          observacion: item.observacion !== undefined ? item.observacion : existing.observacion ?? null,
           niveles_rubrica: item.niveles_rubrica !== undefined
             ? item.niveles_rubrica
             : existing.niveles_rubrica ?? null,
@@ -2235,9 +2239,13 @@ export async function actualizarUnidad(id: number, data: Partial<Unidad>): Promi
 export async function eliminarUnidad(id: number): Promise<void> {
   const t = sello()
   const marcar = { deleted_at: t, updated_at: t }
-  await db.unidad_criterios.where('unidad_id').equals(id).modify(marcar)
-  await db.criterio_instrumentos.where('unidad_id').equals(id).modify(marcar)
-  await db.unidades.update(id, marcar)
+  // Solo lo vivo: lo que ya estaba retirado conserva su sello, o
+  // `recuperarUnidad` lo devolvería a la programación con todo lo demás.
+  await db.transaction('rw', [db.unidades, db.unidad_criterios, db.criterio_instrumentos], async () => {
+    await db.unidad_criterios.where('unidad_id').equals(id).filter(f => !f.deleted_at).modify(marcar)
+    await db.criterio_instrumentos.where('unidad_id').equals(id).filter(f => !f.deleted_at).modify(marcar)
+    await db.unidades.update(id, marcar)
+  })
 }
 
 /** Lo que una unidad guarda: para que borrarla diga cifras. */
@@ -4785,10 +4793,33 @@ export function esCopiaSinEvidencias(json: string): boolean {
 }
 
 export async function importarDatos(json: string): Promise<void> {
-  const data = JSON.parse(json)
+  let data: any
+  try { data = JSON.parse(json) } catch { throw new Error('El fichero no se puede leer: no es una copia de seguridad de MiClase.') }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('El fichero no es una copia de seguridad de MiClase.')
+  // Importar BORRA lo que hay antes de escribir. Un paquete de AirDrop, el
+  // índice de la copia en carpeta, una copia cifrada, una de Hilo o un modelo
+  // de centro también son JSON con `version`: se daban por copia y dejaban el
+  // aparato vacío diciendo «datos restaurados» (auditoría de dic 2026).
+  if (data.formato !== undefined || data.sobres !== undefined || data.salt !== undefined || data.datos !== undefined || data.iv !== undefined) {
+    throw new Error('Ese fichero no es una copia de seguridad sin cifrar: parece un paquete de sincronización, una copia cifrada o un fichero de otra función. No se ha cambiado nada.')
+  }
   if (!Number.isInteger(data.version) || data.version < 1 || data.version > VERSION_ESQUEMA) {
     throw new Error('Versión de backup no compatible')
   }
+  for (const t of ['grupos', 'alumnos', 'calificaciones']) {
+    if (!Array.isArray(data[t])) throw new Error(`El fichero no es una copia de seguridad de MiClase: le falta la tabla «${t}». No se ha cambiado nada.`)
+  }
+  for (const t of TABLAS_SINC) {
+    if (data[t] != null && !Array.isArray(data[t])) throw new Error(`La copia está dañada: «${t}» no es una lista. No se ha cambiado nada.`)
+    if ((data[t] ?? []).some((r: unknown) => !r || typeof r !== 'object')) throw new Error(`La copia está dañada: hay filas ilegibles en «${t}». No se ha cambiado nada.`)
+  }
+  // Una nota que no es un número de 0 a 10 no entra como nota: «7» escrito
+  // como texto se convierte; lo demás queda sin valor (la fila se conserva).
+  data.calificaciones = data.calificaciones.map((c: any) => {
+    const v = typeof c.valor === 'string' && c.valor.trim() !== '' ? Number(c.valor.replace(',', '.')) : c.valor
+    if (v == null) return c
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10 ? { ...c, valor: v } : { ...c, valor: null }
+  })
 
   // Las copias anteriores a la v7 (y las filas sueltas que vinieran sin
   // unidad) reciben la suya con la misma regla que la migración: si no, no

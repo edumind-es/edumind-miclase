@@ -77,7 +77,7 @@ export default function SesionNota({ columna, matriz, alumnos, trimestre, unidad
   const escribir = async (al: Alumno, valores: Record<string, number | null>) => {
     await saveCalificaciones(Object.entries(valores).map(([criterio_id, valor]) => ({
       alumno_id: al.id!, instrumento_id: ins.instrumento_id, criterio_id, ...area,
-      trimestre, valor, observacion: null, unidad_id: claveUnidad(unidadId),
+      trimestre, valor, unidad_id: claveUnidad(unidadId),
     })), { sinVinculos: true })
   }
 
