@@ -189,6 +189,43 @@ edumind_miclase/
   verificador), nunca crea otra; hasta entonces ni la pantalla ni
   `SyncAutomatica` sincronizan contra un buzón sin configurar (`iniciado`). Si solo estuvieran en el servidor, un aparato nuevo no podría
   desbloquear sin él y el enlace directo no serviría de nada.
+- **La versión local que una fusión supera se recuerda, y no se acepta de
+  vuelta** (test de estrés, dic 2026; `sync-varios-aparatos.test.mjs`, paso 9;
+  `fusion.test.ts`, 12 y 13). Un aparato cambia una nota y el otro, después,
+  vuelve a guardar la que ya tenía: la fusión toma el único cambio de verdad,
+  pero el otro aparato, sin base común (QR, paquete), adoptaba a la vez la
+  versión local por ser más reciente y luego la devolvía; cada uno se quedaba
+  con la del otro en cada sincronización, sin fin. `sync_base` guarda en
+  `fundido` (sin índice ni esquema) la versión local que quedó atrás y
+  `esEcoDeLoFundido` descarta lo recibido si es esa misma, tal cual. Y el
+  resultado de una fusión que cambia una versión local MÁS RECIENTE que la
+  recibida lleva sello nuevo (`superaLoLocal`): con el sello local habría dos
+  contenidos distintos con la misma fecha y ninguno sustituiría al otro. Por
+  QR, con los dos enviando a la vez, quedan iguales a la SEGUNDA
+  sincronización, no a la primera.
+- **`saveCalificaciones` solo guarda notas de 0 a 10 (o ninguna) en los
+  trimestres 1, 2 y 3**: lanza un error con cualquier otra cosa, y
+  `calcularNotaArea` ignora una nota que no sea un número finito (puede llegar
+  rota por una copia o por otro aparato). Con un NaN la nota del área era NaN.
+- **`materializarDiario` lee por el índice de la casilla**, acotado al alumno y
+  al instrumento (`Dexie.minKey`/`maxKey`): `reconciliarDiario` corre tras cada
+  sincronización que aplica algo y leyendo todas las notas del instrumento en
+  cada llamada tardaba minutos con un curso entero.
+- **Las notas de una unidad eliminada se avisan y se resuelven**
+  (`unidad-borrada-ui.test.mjs`). `eliminarUnidad` sigue sin borrar notas —y
+  siguen contando—, pero «Todo el curso» no las daba por «sin columna» si otra
+  unidad asignaba ese criterio al instrumento. El diálogo de borrar dice
+  cifras (`contarDatosDeUnidad`); el Calificador las avisa tras el contador
+  (`[data-unidades-borradas]`, `unidadesBorradasConNotas`) con «Recuperar la
+  unidad» (`[data-unidad-borrada-recuperar]`, `recuperarUnidad`: vuelve con lo
+  que se retiró con su mismo sello de borrado) y «Que dejen de contar»
+  (`[data-unidad-borrada-quitar]`, `dejarDeContarUnidadBorrada`, con
+  `confirmar`): cada nota queda viva, sin `valor`, como fantasma
+  (`MOTIVO_UNIDAD_ELIMINADA`), y sus registros del diario se retiran. Textos en
+  `i18n/textos.ts` (`unidadBorrada.*`).
+- **Borrar una clase retira a su alumnado sin otra clase y las medidas de sus
+  áreas.** Los alumnos quedaban vivos sin pantalla que los enseñara y viajaban
+  en copias y paquetes.
 - **La fusión de sincronización mantiene su base.** `sync_base` guarda la
   última versión común de cada registro; sin ella el merge cae al
   last-write-wins y se pierden cambios simultáneos en campos distintos.
