@@ -85,6 +85,22 @@ try {
   }, base)
   ok(filas.vivas === 5 && filas.conValor === 0 && filas.fantasmas === 5, 'las cinco siguen guardadas como nota anterior', JSON.stringify(filas))
 
+  console.log('\n5. Borrar la clase no deja vivos a su alumnado ni sus medidas')
+  const restos = await p.evaluate(async ({ grupo, asig }) => {
+    const q = await import('/src/db/queries.ts'), l = await import('/src/db/localDb.ts')
+    const als = await q.getAlumnosByGrupo(grupo)
+    // Un alumno que también está en otra clase tiene que quedarse.
+    const otra = await q.crearGrupo({ nombre: '6ºB', etapa: 'primaria', curso: '6', comunidad: 'Galicia', curso_escolar: '2026-27', docente_id: 1, color: '#000000' })
+    await l.db.grupo_alumnos.add({ id: 987654321, grupo_id: otra, alumno_id: als[0].id, activo: 1, fecha_alta: '2026-09-01', updated_at: '2026-09-01T00:00:00.000Z', deleted_at: null })
+    await q.guardarMedida({ alumno_id: als[1].id, asignatura_id: asig, tipo: 'refuerzo', descripcion: 'Refuerzo', pesos_json: '{}' })
+    await q.eliminarGrupo(grupo)
+    const vivos = async t => (await l.db.table(t).toArray()).filter(r => !r.deleted_at)
+    return { alumnos: (await vivos('alumnos')).map(a => a.id), elQueSeQueda: als[0].id, medidas: (await vivos('medidas')).length, enLaOtra: (await q.getAlumnosByGrupo(otra)).length }
+  }, base)
+  ok(restos.alumnos.length === 1 && restos.alumnos[0] === restos.elQueSeQueda, 'solo queda el alumno que está en otra clase', restos.alumnos.length)
+  ok(restos.enLaOtra === 1, 'y sigue en ella')
+  ok(restos.medidas === 0, 'las medidas de sus áreas se retiran', restos.medidas)
+
   ok(errores.length === 0, 'sin errores de página', errores.join(' | '))
 } catch (e) {
   console.log('  ✗ EXCEPCIÓN', e.message)
@@ -93,5 +109,5 @@ try {
   await navegador.close()
 }
 
-console.log(fallos ? `\n❌ ${fallos} FALLO(S)` : '\n✅ LAS NOTAS DE UNA UNIDAD ELIMINADA SE VEN Y SE RESUELVEN')
+console.log(fallos ? `\n❌ ${fallos} FALLO(S)` : '\n✅ BORRAR UNA UNIDAD O UNA CLASE NO DEJA NADA A ESCONDIDAS')
 process.exit(fallos ? 1 : 0)

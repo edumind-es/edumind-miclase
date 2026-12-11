@@ -218,7 +218,7 @@ export async function eliminarGrupo(id: number): Promise<void> {
     [db.grupos, db.grupo_alumnos, db.asignaturas, db.instrumentos,
      db.calificaciones, db.diario, db.sesiones, db.asistencia, db.unidades, db.unidad_criterios,
      db.criterio_instrumentos, db.rubricas, db.evidencias, db.planos, db.asientos, db.tutorias,
-     db.planificacion, db.eventos, db.agrupamientos],
+     db.planificacion, db.eventos, db.agrupamientos, db.medidas, db.alumnos],
     async () => {
       const marcar = { deleted_at: t, updated_at: t }
       await db.agrupamientos.where('grupo_id').equals(id).modify(marcar)
@@ -234,6 +234,8 @@ export async function eliminarGrupo(id: number): Promise<void> {
           await db.rubricas.where('instrumento_id').equals(i.id!).modify(marcar)
         }
         await db.instrumentos.where('asignatura_id').equals(a.id!).modify(marcar)
+        // Las medidas son del alumno en esta área: sin área no son de nada.
+        await db.medidas.where('asignatura_id').equals(a.id!).modify(marcar)
 
         const unis = await db.unidades.where('asignatura_id').equals(a.id!).toArray()
         for (const u of unis) {
@@ -257,6 +259,9 @@ export async function eliminarGrupo(id: number): Promise<void> {
         const enOtroGrupo = otros.some(o => o.grupo_id !== id && o.activo && !o.deleted_at)
         if (!enOtroGrupo) {
           await db.evidencias.where('alumno_id').equals(ga.alumno_id).modify(marcar)
+          // Y el propio alumno: sin clase no hay pantalla que lo enseñe, pero
+          // su nombre seguía en el aparato y viajando en copias y paquetes.
+          await db.alumnos.update(ga.alumno_id, marcar)
         }
       }
 
