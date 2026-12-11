@@ -20,6 +20,11 @@ import { join } from 'node:path'
  * criterios. Sin las posiciones de columna no hay forma de separarlos.
  */
 const LIMITE_PDF = 15 * 1024 * 1024
+// La ruta no pide sesión y cada petición lanza un proceso de hasta 30 s: sin
+// tope, una sola dirección podía tener decenas de `pdftotext` a la vez
+// (auditoría de dic 2026). Es una reserva: con dos a la vez sobra.
+const SIMULTANEOS = 2
+let enMarcha = 0
 
 export default async function programacionRoutes(app) {
   app.addContentTypeParser('application/pdf', { parseAs: 'buffer', bodyLimit: LIMITE_PDF },
@@ -39,7 +44,11 @@ export default async function programacionRoutes(app) {
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') {
       return reply.status(400).send({ error: 'El fichero no es un PDF.' })
     }
-    const dir = await mkdtemp(join(tmpdir(), 'miclase-proens-'))
+    if (enMarcha >= SIMULTANEOS) {
+      return reply.status(429).header('Retry-After', '30').send({ error: 'El servidor está leyendo otros PDF. Vuelve a intentarlo en medio minuto.' })
+    }
+    enMarcha++
+    const dir = await mkdtemp(join(tmpdir(), 'miclase-proens-')).catch((e) => { enMarcha--; throw e })
     const ruta = join(dir, 'programacion.pdf')
     try {
       await writeFile(ruta, pdf)
@@ -62,6 +71,7 @@ export default async function programacionRoutes(app) {
       }
       return { texto }
     } finally {
+      enMarcha--
       await rm(dir, { recursive: true, force: true })
     }
   })

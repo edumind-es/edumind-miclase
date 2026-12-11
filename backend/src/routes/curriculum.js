@@ -15,7 +15,8 @@ export default async function curriculumRoutes(app) {
   // Criterios de evaluación para una asignatura/curso concretos
   app.get('/criterios', async (req, reply) => {
     const { asignatura, curso, etapa = 'primaria', comunidad = 'Galicia' } = req.query
-    if (!asignatura || !curso) {
+    // Un parámetro repetido llega como lista: se trata como si faltara.
+    if (typeof asignatura !== 'string' || typeof curso !== 'string' || !asignatura || !curso) {
       return reply.status(400).send({ error: 'asignatura y curso son obligatorios' })
     }
     // La BD almacena el curso con º (ej: "3º"); añadirlo si viene sin él
@@ -70,7 +71,8 @@ export default async function curriculumRoutes(app) {
   // Bloques y saberes organizados
   app.get('/saberes', async (req, reply) => {
     const { asignatura, curso, etapa = 'primaria', comunidad = 'Galicia' } = req.query
-    if (!asignatura || !curso) {
+    // Un parámetro repetido llega como lista: se trata como si faltara.
+    if (typeof asignatura !== 'string' || typeof curso !== 'string' || !asignatura || !curso) {
       return reply.status(400).send({ error: 'asignatura y curso son obligatorios' })
     }
     const cursoNorm = curso.replace('º', '').replace('ª', '') + 'º'

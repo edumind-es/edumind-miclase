@@ -270,7 +270,9 @@ export default async function syncRoutes(app) {
     if (!docenteId) return
 
     const desde = Number(req.query.desde || 0)
-    const limite = Math.min(Number(req.query.limite || LIMITE_LOTE), LIMITE_LOTE)
+    // Entre 1 y el lote: un límite negativo es «sin límite» en SQLite.
+    const pedido = Math.floor(Number(req.query.limite))
+    const limite = Number.isFinite(pedido) && pedido >= 1 ? Math.min(pedido, LIMITE_LOTE) : LIMITE_LOTE
     const excluirDispositivo = req.query.excluir_device || null
 
     const filas = db.prepare(`
