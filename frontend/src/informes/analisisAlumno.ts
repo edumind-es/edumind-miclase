@@ -81,7 +81,9 @@ export function documentoAnalisisAlumno(d: DatosInformeAnalisis): string {
 
   for (const e of d.examenes) {
     const publicable = grupoPublicable(e.nota)
-    const fallos = e.fallosDestacados.length
+    // Sin grupo suficiente no se dice qué acertó «la mayoría»: con dos
+    // exámenes corregidos equivale a contar lo que hizo el compañero.
+    const fallos = !publicable ? '' : e.fallosDestacados.length
       ? `<p style="font-size:9pt;margin-top:2mm"><b>Falló y la mayoría acertó:</b></p><ul style="margin:0 0 0 5mm;font-size:9pt;line-height:1.5">${
           e.fallosDestacados.map(p => `<li>${p.numero}. ${esc(p.enunciado || `Pregunta ${p.numero}`)}${publicable ? ` <span style="${mono}">(acierto del grupo ${p.pctGrupo} %)</span>` : ''}</li>`).join('')
         }</ul>`

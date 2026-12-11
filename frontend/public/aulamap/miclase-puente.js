@@ -21,6 +21,12 @@
   var modo = anfitrion.modo === 'vista' ? 'vista' : 'editar';
   document.documentElement.classList.add('miclase', 'miclase-' + modo);
 
+  // «Incompatibles» son pares «no con» del alumnado: en MiClase esos datos van
+  // tras el interruptor de «datos para agrupar», apagado de serie.
+  var agrupar = false;
+  try { agrupar = (JSON.parse(localStorage.getItem('miclase.sensibles') || 'null') || {}).agrupar === true; } catch (e) { agrupar = false; }
+  if (!agrupar) document.documentElement.classList.add('miclase-sin-agrupar');
+
   var copia = function (x) { return x == null ? null : JSON.parse(JSON.stringify(x)); };
   var ultima = null;
 

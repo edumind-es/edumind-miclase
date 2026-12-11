@@ -197,7 +197,7 @@ export default function AlumnadoClase({ grupoId, modoAnon = false, onToggleAnon,
               </Link>
             </>)}
             <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              {a.neae && sensibles.neae ? <span className="badge" style={{ background: 'var(--ambar-100)', color: 'var(--ambar-500)', fontSize: 11 }}>NEAE</span> : null}
+              {a.neae && sensibles.neae && !modoAnon ? <span className="badge" style={{ background: 'var(--ambar-100)', color: 'var(--ambar-500)', fontSize: 11 }}>NEAE</span> : null}
               {(a as any).codigo_cifrado && !modoAnon && (
                 <span className="badge" style={{ background: 'var(--azul-100)', color: 'var(--azul-700)', fontSize: 11, fontFamily: 'monospace' }}>
                   {(a as any).codigo_cifrado}

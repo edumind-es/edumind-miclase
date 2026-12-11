@@ -13,6 +13,41 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Arreglado (auditoría integral de diciembre de 2026)
+- **«Restaurar desde fichero» ya no vacía el aparato con un fichero que no es
+  una copia.** Un paquete de AirDrop, una copia cifrada o el índice de la copia
+  en carpeta se daban por copia y dejaban el aparato sin datos diciendo «datos
+  restaurados». Ahora se rechazan sin cambiar nada, y una nota ilegible dentro
+  de una copia entra sin valor en vez de romper la nota del área.
+- **Una observación vaciada se borra** (se quedaba para siempre y salía en el
+  informe individual), y **«la misma nota a toda la clase» ya no copia la
+  observación** del alumno de partida a sus compañeros.
+- **Los vídeos de más de 4,5 MB entran en la copia en carpeta y en los
+  paquetes**: se les aplicaba el tope del servidor y la copia decía «ok» sin
+  ellos. Una copia a la que le falte algo lo dice. El aviso de «no viajará»
+  cuenta bien: daba por buenos vídeos de 4,7 a 5,5 MB que luego no viajaban
+  por el buzón ni por QR (el tope real son unos 4,2 MB).
+- Recuperar una unidad eliminada no devuelve los criterios que se habían
+  quitado antes; una asignación de criterio que vuelve no hereda el vínculo
+  antiguo; una fila de nota retirada que se reutiliza no arrastra la
+  observación ni la nota anterior de su vida pasada.
+- Borrar una clase vacía el contenido de sus fotos, audios y vídeos.
+- Planificación casa los criterios con el currículo de la app, también sin
+  red y en la versión descargable (lo pedía al servidor).
+
+### Seguridad y privacidad
+- La copia en JSON de Informes avisa antes de descargarse de que va **sin
+  cifrar** y lleva todo, también lo oculto en pantalla.
+- Los «incompatibles» del plano de clase solo se editan con el interruptor de
+  datos para agrupar; en modo anónimo, el código ya no lleva al lado el sello
+  NEAE; el análisis impreso de un alumno no dice qué acertó «la mayoría» con
+  menos de cinco exámenes corregidos.
+- Al sincronizar, un sobre con una tabla que no es de la app se rechaza; tope
+  al descomprimir `.xlsx`, `.docx` y `.odt`; el servidor lee como mucho dos
+  PDF a la vez y valida mejor sus parámetros.
+- `PRIVACIDAD.md` corregido: qué conserva un borrado, que no hay supresión de
+  un solo alumno, el alcance real del modo anónimo y de la cámara.
+
 ## [2.18.0] — 2026-12-11
 
 ### Añadido
