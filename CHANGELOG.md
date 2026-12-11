@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.17.1] — 2026-12-11
+
 ### Arreglado
 - **Una nota ya no se intercambia sin fin entre dos aparatos.** Si uno cambiaba
   una nota y el otro, después, volvía a guardar la que ya tenía (pegar columna,
