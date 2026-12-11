@@ -30,7 +30,11 @@ export const LIMITE_SOBRE = 8 * 1024 * 1024
  * guarda igual —es del docente y es local— pero no viaja, y hay que decírselo
  * en el momento de capturarla, no cuando falle el sync.
  */
-export const LIMITE_EVIDENCIA_SINC = Math.floor(LIMITE_SOBRE * 3 / 4) - 512 * 1024
+// El sobre es base64 del cifrado de un JSON que YA lleva el blob en base64:
+// infla dos veces (×16/9), no una (×4/3). Con la cuenta de una sola, la app
+// daba por buenos vídeos de 4,7 a 5,5 MB que luego no viajaban (auditoría de
+// dic 2026). El tope real para que viaje por el buzón o por QR son ~4,2 MB.
+export const LIMITE_EVIDENCIA_SINC = Math.floor(LIMITE_SOBRE * 9 / 16) - 256 * 1024
 
 /** Tope duro: por encima de esto la cuota de IndexedDB sufre de verdad. */
 export const LIMITE_EVIDENCIA = 25 * 1024 * 1024

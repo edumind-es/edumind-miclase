@@ -115,8 +115,10 @@ y solo se usan si el docente pulsa expresamente el botón de descargarlo.
   evidencias, asistencia y plano de aula. El plano dibujado con AulaMap (de
   Juan José de Haro, copiado dentro de la app en `aulamap/`) se guarda en el
   registro del plano del grupo, sin nombres del alumnado: solo sus
-  identificadores internos, su equipo y su tipología A·B·C si el docente la
-  marca. AulaMap se abre desde la propia app, no carga nada de fuera ni llama
+  identificadores internos, su equipo, su tipología A·B·C si el docente la
+  marca y, si los anota, los pares «incompatibles» (quién no se sienta con
+  quién). Esos pares son datos para agrupar: desde el 11/12/2026 el botón que
+  los edita solo aparece con ese interruptor encendido (punto 5). AulaMap se abre desde la propia app, no carga nada de fuera ni llama
   a ningún servidor (añadido el 08/11/2026).
 - **localStorage**: solo preferencias de interfaz (también el idioma y el tema
   de AulaMap) y el rango de identificadores del dispositivo. Ningún dato
@@ -135,9 +137,10 @@ Lo que el servidor de la instalación oficial **hace hoy**:
 - **Repartir el modelo del traductor a galego** (diciembre de 2026): ficheros
   públicos, solo a quien enciende esa ayuda y pide la descarga. Ver el punto
   5.1.
-- Contestar a dos preguntas que la aplicación hace al abrirse y que no llevan
-  ningún dato: si hay buzón (`/api/sync/disponible`: no) y si hay traductor
-  (`/api/traductor/disponible`: sí).
+- Contestar a tres preguntas que la aplicación hace al abrirse y que no llevan
+  ningún dato: si hay buzón (`/api/sync/disponible`: no), si hay traductor
+  (`/api/traductor/disponible`: sí) y cómo se entraría con cuenta
+  (`/api/auth/config`) (corregido el 11/12/2026: decía dos).
 
 Lo que **guarda**:
 
@@ -193,7 +196,9 @@ por Cloudflare tal cual, como cualquier fichero enviado a una web.
 
 El servidor web guarda los registros de acceso ordinarios para la seguridad
 del servicio: dirección IP **anonimizada**, fecha, ruta pedida y navegador. No
-llevan datos del alumnado.
+llevan datos del alumnado. El registro de **errores** del servidor web (por
+ejemplo, una petición rechazada por exceso de peticiones) sí anota la IP
+entera (precisado el 11/12/2026).
 
 Un centro que instale su propio servidor (punto 6) no depende de ninguno de
 los dos.
@@ -483,8 +488,8 @@ intermediarios y sin plazos de espera:
 |---|---|
 | Acceso | Informes → Informe individual, o exportación CSV |
 | Rectificación | Editar la ficha, la nota o la observación |
-| Supresión | Eliminar al alumno, la clase o cada evidencia |
-| Portabilidad | Copia de seguridad en JSON y exportación CSV |
+| Supresión | Eliminar la clase o cada evidencia. **Hoy no hay forma de suprimir a un solo alumno**: darlo de baja lo quita de la clase pero conserva su ficha y sus notas (ver la nota de debajo) |
+| Portabilidad | Copia de seguridad en JSON (**sin cifrar**: ver 4.1) y exportación CSV |
 | Limitación | No sincronizar: los datos quedan solo en ese dispositivo |
 
 En el servidor de la instalación oficial no hay nada que borrar, ni del
@@ -507,21 +512,49 @@ eliminado en la tablet reaparecería en el portátil en la siguiente
 sincronización. La copia de seguridad y la restauración sí sustituyen la base
 por completo.
 
+**Lo que eso implica (precisado el 11/12/2026, tras una auditoría):** un
+registro eliminado deja de verse, pero su contenido **sigue en el aparato** y
+**sigue viajando** en las copias de seguridad y en la sincronización, porque
+la fila borrada conserva sus campos. Las excepciones son las evidencias, cuyo
+contenido (foto, audio, vídeo) sí se vacía al eliminarlas o al eliminar su
+clase. Dar de baja a un alumno no lo elimina: conserva su ficha, sus notas y
+sus evidencias. Eliminar una clase sí retira a su alumnado, si no está en
+otra. La base de la fusión entre aparatos guarda además una copia de la
+última versión de cada fila sincronizada, y una nota sustituida queda como
+«nota anterior». Para vaciar de verdad un aparato hay que borrar los datos
+del sitio en el navegador o desinstalar la app. Una función que suprima por
+completo a un alumno concreto está pendiente.
+
+Otras cosas que este documento no decía: «Revisar mis datos» pasa
+comprobaciones en el aparato y su informe copiable solo lleva recuentos e
+identificadores internos de fila; el vídeo tomado con la cámara del sistema
+se guarda tal cual lo entrega el aparato (las fotos sí se recodifican y pierden
+sus metadatos); los informes descargados en
+`.html` incrustan las fotos de las evidencias si se marca «Incluir
+evidencias»; y la traducción a galego de una tutoría conserva el texto
+original en castellano para poder volver a él.
+
 ---
 
 ## 9. Medidas técnicas
 
 - Cifrado en tránsito con TLS y certificado válido.
-- Cifrado extremo a extremo de todo lo que viaja entre aparatos —enlace
-  directo, paquete en fichero, copia en carpeta— y del buzón donde lo haya
-  (punto 4.1).
+- Cifrado extremo a extremo de lo que viaja entre aparatos por sincronización
+  —enlace directo, paquete en fichero, copia en carpeta— y del buzón donde lo
+  haya (punto 4.1). La copia de seguridad en JSON de Informes es la excepción:
+  sale **sin cifrar**, y la app lo pregunta antes de descargarla.
 - Los códigos QR de las mesas llevan **solo el código de anonimización**, nunca
   el nombre: la hoja puede estar a la vista en el aula.
-- **Modo anonimizar** para proyectar en clase, que oculta los nombres.
+- **Modo anonimizar** para proyectar la lista del alumnado y el plano de
+  clase: en esas dos pantallas oculta los nombres (y, desde el 11/12/2026, el
+  sello NEAE). El Calificador, Seguimiento, los expedientes y los informes
+  siguen enseñando el nombre con el modo puesto.
 - Donde hay buzón, aislamiento entre docentes verificado por pruebas
   automáticas: un docente no puede leer ni escribir en el buzón de otro.
 - Sin acceso a la cámara ni al micrófono salvo cuando el docente pulsa
-  expresamente el botón de capturar una evidencia.
+  expresamente un botón que los usa: capturar una evidencia, escanear una
+  hoja, leer un QR (de mesa, de una hoja de respuestas o del enlace entre
+  aparatos) o «Pedir permiso» en Configuración.
 - Código fuente abierto y auditable.
 
 ---

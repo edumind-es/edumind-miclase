@@ -517,6 +517,11 @@ await p.getByRole('link', { name: 'Informes', exact: true }).click()
 await p.waitForTimeout(1800)
 const descargaBackup = p.waitForEvent('download')
 await p.getByRole('button', { name: /Descargar copia de seguridad/ }).click()
+// Antes de salir, la app dice que esta copia va sin cifrar y lo pregunta.
+const avisoSinCifrar = p.locator('[data-confirmar]')
+await avisoSinCifrar.waitFor({ timeout: 5000 })
+ok(/sin cifrar/.test(await avisoSinCifrar.innerText()), 'antes de descargar avisa de que la copia sale sin cifrar')
+await avisoSinCifrar.locator('[data-confirmar-aceptar]').click()
 const fBackup = await descargaBackup
 const rutaBackup = process.env.SCRATCH + '/backup.json'
 await fBackup.saveAs(rutaBackup)

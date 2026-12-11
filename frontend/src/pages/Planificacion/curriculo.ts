@@ -1,26 +1,24 @@
 /**
  * Ids de criterio del currículo de un área, para casar los «CA6.5» de una
- * planificación. Es dato público del servidor; sin conexión devuelve null y
- * la vista previa dice que esos criterios no se han podido comprobar.
+ * planificación. Sale del currículo empaquetado en la app (`src/curriculo/`),
+ * como en el resto de pantallas: antes lo pedía al servidor por su cuenta y
+ * sin red, o en la versión descargable, los criterios no casaban.
  */
-import { api } from '@/api'
+import { criterios } from '@/curriculo'
 import type { Asignatura, Grupo } from '@/db/localDb'
 
-const cache = new Map<string, string[] | null>()
+const cache = new Map<string, string[]>()
 
 export async function idsDeCriterios(
   grupo: Pick<Grupo, 'curso' | 'etapa' | 'comunidad'>, asig: Pick<Asignatura, 'nombre' | 'comunidad'>,
-  headers: Record<string, string>,
+  _headers?: Record<string, string>,
 ): Promise<string[] | null> {
-  const curso = String(grupo.curso).replace('º', '').replace('ª', '') + 'º'
-  const url = `/api/curriculum/criterios?asignatura=${encodeURIComponent(asig.nombre)}&curso=${curso}&etapa=${grupo.etapa}&comunidad=${encodeURIComponent(asig.comunidad || grupo.comunidad)}`
-  if (cache.has(url)) return cache.get(url)!
+  const comunidad = asig.comunidad || grupo.comunidad
+  const clave = `${asig.nombre}|${grupo.curso}|${grupo.etapa}|${comunidad}`
+  if (cache.has(clave)) return cache.get(clave)!
   try {
-    const r = await fetch(api(url), { headers })
-    if (!r.ok) throw new Error(String(r.status))
-    const datos = await r.json()
-    const ids = Array.isArray(datos) ? datos.map((c: { id: string }) => c.id) : null
-    cache.set(url, ids)
+    const ids = (await criterios(asig.nombre, grupo.curso, grupo.etapa, comunidad)).map(c => c.id)
+    cache.set(clave, ids)
     return ids
   } catch {
     return null

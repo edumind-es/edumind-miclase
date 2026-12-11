@@ -223,6 +223,26 @@ edumind_miclase/
   `confirmar`): cada nota queda viva, sin `valor`, como fantasma
   (`MOTIVO_UNIDAD_ELIMINADA`), y sus registros del diario se retiran. Textos en
   `i18n/textos.ts` (`unidadBorrada.*`).
+- **Auditoría integral de dic 2026: lo que cambió y no hay que deshacer**
+  (`auditoria-ui.test.mjs`). (1) `importarDatos` BORRA antes de escribir, así
+  que solo acepta una copia sin cifrar: rechaza lo que traiga `formato`,
+  `sobres`, `salt`, `datos` o `iv`, o no traiga `grupos`, `alumnos` y
+  `calificaciones` como listas; una nota ilegible entra sin valor. (2) En
+  `saveCalificaciones`, `observacion: undefined` es «no la toques» y `null` es
+  «bórrala»: quien no quiera tocarla NO la manda (antes `null` la conservaba y
+  no se podía borrar). `copiarNotasACriterios` con `desde_alumno_id` no copia
+  la observación. (3) El tope `LIMITE_SOBRE` es del buzón y del QR: `empujar`
+  no lo aplica a los ficheros (`canal.id` 'carpeta' o 'copia'), y
+  `LIMITE_EVIDENCIA_SINC` cuenta ×16/9 (base64 de un cifrado que ya lleva
+  base64). `hacerCopia` guarda en `copia_error` lo que no entró. (4) `traer`
+  rechaza una `tabla` que no esté en `TABLAS_SINC`. (5) `eliminarUnidad` solo
+  sella lo vivo, en transacción. (6) Una fila de `calificaciones` retirada
+  que se reutiliza empieza de cero (`previa`), y una fila de
+  `criterio_instrumentos` que revive pierde `vinculado` y `peso_criterio`.
+  (7) `pages/Planificacion/curriculo.ts` usa `@/curriculo`. **Sin decidir, a
+  propósito:** la nota directa de un instrumento con actividades sigue
+  pesando 1 (`fundirHijosEnFamilias`), aunque las actividades pesen 50 · 50:
+  cambiarlo mueve notas ya calculadas y lo decide Luis.
 - **«Revisar mis datos» mira en el aparato y su informe no lleva datos
   personales** (dic 2026; `db/revisionDatos.ts`, puro; `revision-datos.test.ts`
   y `revisar-datos-ui.test.mjs`). Son las comprobaciones del test de estrés

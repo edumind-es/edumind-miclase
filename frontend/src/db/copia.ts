@@ -90,7 +90,10 @@ export async function hacerCopia(destino: DestinoCopia): Promise<ResultadoCopia>
     throw e
   }
   await metaSync.guardar(K_ULTIMA, ahora)
-  await metaSync.guardar(K_ERROR, null)
+  // Una copia a la que le falta algo no es «ok»: se dice en la tarjeta.
+  await metaSync.guardar(K_ERROR, resultado.errores.length
+    ? `${resultado.errores.length} registro${resultado.errores.length !== 1 ? 's' : ''} no ha${resultado.errores.length !== 1 ? 'n' : ''} entrado en la copia: ${resultado.errores[0]}`
+    : null)
   return { sobres: paquete.sobres.length, fichero, manifiesto, resultado }
 }
 

@@ -627,7 +627,10 @@ async function empujar(
 
         // Se corta con el tope del servidor, no con el de la tanda: enviar
         // algo que el servidor va a rechazar solo sirve para perderlo.
-        if (payload.length > LIMITE_SOBRE) {
+        // Un fichero (paquete o copia en carpeta) no tiene ese tope: aplicarlo
+        // dejaba fuera de la copia, en silencio, todo vídeo de más de 4,5 MB.
+        const sinTope = canal.id === 'carpeta' || canal.id === 'copia'
+        if (!sinTope && payload.length > LIMITE_SOBRE) {
           aislar(tabla, reg, 'demasiado_grande')
           res.errores.push(`${tabla}#${reg.id}: ocupa ${enMB(payload.length)} MB cifrado y el máximo es ${enMB(LIMITE_SOBRE)} MB`)
           continue
@@ -688,6 +691,9 @@ async function traer(clave: CryptoKey, canal: Transporte, res: ResultadoSync) {
     for (const fila of r.registros) {
       try {
         const json = await descifrar(clave, fila.iv, fila.payload)
+        // La tabla viaja en claro, fuera del cifrado: un sobre manipulado no
+        // puede meter una fila en una tabla que no es de sincronización.
+        if (!(TABLAS_SINC as readonly string[]).includes(fila.tabla)) throw new Error('tabla desconocida')
         const remoto = deSobre(fila.tabla as TablaSinc, json)
         const aplicado = await fusionar(fila.tabla as TablaSinc, remoto, res)
         aplicado ? res.aplicados++ : res.descartados++
