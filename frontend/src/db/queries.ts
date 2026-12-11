@@ -1,6 +1,7 @@
 import Dexie from 'dexie'
 import { db, TABLAS_SINC, INSTRUMENTO_BANCO, VERSION_ESQUEMA, TODAS_LAS_CLASES, type MiClaseDB } from './localDb'
 import { SIN_UNIDAD, asignarUnidades, prepararContexto, unidadParaFila, anotar, resumenVacio, criteriosDeRegistro, type ResumenMigracion } from './migracionUnidades'
+import { revisarDatos, type Revision } from './revisionDatos'
 import { nuevoId, sello } from './ids'
 import { LIMITE_EVIDENCIA, LIMITE_EVIDENCIA_SINC, enMB } from './limites'
 import {
@@ -4702,6 +4703,17 @@ function base64ABlob(b64: string, mime: string): Blob {
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
   return new Blob([bytes], { type: mime })
+}
+
+/**
+ * «Revisar mis datos»: pasa las comprobaciones de `revisionDatos.ts` sobre lo
+ * guardado en este aparato. Solo lee. Las evidencias no se miran: son blobs y
+ * cargarlos todos agotaría la memoria de un iPad.
+ */
+export async function revisarMisDatos(): Promise<Revision> {
+  const tablas: Record<string, any[]> = {}
+  for (const t of TABLAS_SINC) if (t !== 'evidencias') tablas[t] = await db.table(t).toArray()
+  return revisarDatos(tablas)
 }
 
 /**
