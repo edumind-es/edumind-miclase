@@ -1930,6 +1930,13 @@ export async function saveCalificaciones(
   // índice y la casilla la perdería de vista. Mejor fallar aquí, a la vista.
   for (const item of items) {
     if (typeof item.unidad_id !== 'number') throw new Error('Una calificación necesita su unidad')
+    // Las pantallas ya limitan la nota a 0-10, pero por aquí pasa todo —también
+    // lo que se pega, se importa o calcula otra función—, y una nota que no es
+    // un número (NaN, un texto) dejaba la nota del área entera en NaN.
+    if (item.valor != null && (typeof item.valor !== 'number' || !Number.isFinite(item.valor) || item.valor < 0 || item.valor > 10)) {
+      throw new Error(`Una nota va de 0 a 10 (se ha intentado guardar «${String(item.valor)}»)`)
+    }
+    if (![1, 2, 3].includes(item.trimestre)) throw new Error(`El trimestre de una calificación es 1, 2 o 3 (se ha recibido «${String(item.trimestre)}»)`)
   }
   if (!opciones.sinVinculos && items.length) {
     const clave = (i: Pick<CalItem, 'alumno_id' | 'instrumento_id' | 'criterio_id' | 'trimestre' | 'unidad_id'>) =>
