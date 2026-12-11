@@ -223,6 +223,24 @@ edumind_miclase/
   `confirmar`): cada nota queda viva, sin `valor`, como fantasma
   (`MOTIVO_UNIDAD_ELIMINADA`), y sus registros del diario se retiran. Textos en
   `i18n/textos.ts` (`unidadBorrada.*`).
+- **«Revisar mis datos» mira en el aparato y su informe no lleva datos
+  personales** (dic 2026; `db/revisionDatos.ts`, puro; `revision-datos.test.ts`
+  y `revisar-datos-ui.test.mjs`). Son las comprobaciones del test de estrés
+  (`COMPROBACIONES`, cada una `error` o `aviso` en `GRAVEDAD`) sobre las tablas
+  tal como están en IndexedDB, menos las evidencias (`revisarMisDatos` en
+  `queries.ts`). Solo lee: cada hallazgo dice dónde se resuelve, no arregla
+  nada. Decisión de Luis: revisar sus datos reales sin que salgan del aparato
+  (RGPD). **Un `Hallazgo` lleva recuento, tabla e ids de fila, nunca nombres,
+  notas ni texto del docente**, y `informeDeRevision` tampoco: la prueba pura
+  falla si se cuela alguno; quien añada una comprobación mantiene esa regla.
+  Se abre desde el diálogo de copia de seguridad (`[data-revisar-abrir]` →
+  `RevisarDatos`, `[data-revisar-datos]` con `data-revision-estado` =
+  revisando · limpio · hallazgos · fallo; `[data-revision-hallazgo="<comprobación>"]`
+  con `data-gravedad` y `data-cuantos`, `[data-revision-otra-vez]`,
+  `[data-revision-copiar]`, `[data-revision-ver-texto]`,
+  `[data-revision-informe]`). Un alumno dado de baja no es «ajeno», los
+  exámenes del banco no son repetidos ni huérfanos y el cajón `SIN_UNIDAD` no
+  es «sin columna». Textos en `i18n/textos.ts` (`revision.*`).
 - **Borrar una clase retira a su alumnado sin otra clase y las medidas de sus
   áreas.** Los alumnos quedaban vivos sin pantalla que los enseñara y viajaban
   en copias y paquetes.

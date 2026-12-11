@@ -10,6 +10,8 @@ import {
   type CopiaLeida, type GrupoRecuperable, type ExamenRecuperable,
 } from '@/db/recuperarDeCopia'
 import { confirmar } from '@/utils/confirmar'
+import { useT } from '@/i18n'
+import RevisarDatos from './RevisarDatos'
 
 interface Props { onClose: () => void }
 
@@ -17,6 +19,9 @@ type Paso = 'menu' | 'exportar' | 'importar' | 'importar_preview' | 'recuperar' 
 
 export default function ExportImport({ onClose }: Props) {
   const [paso, setPaso] = useState<Paso>('menu')
+  const tr = useT()
+  /** «Revisar mis datos»: un diálogo propio, encima de este. */
+  const [revisando, setRevisando] = useState(false)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [trabajando, setTrabajando] = useState(false)
@@ -268,6 +273,9 @@ export default function ExportImport({ onClose }: Props) {
             <button className="btn-secondary" data-recuperar-abrir onClick={() => { setPaso('recuperar'); setMsg(null); setPassword('') }}>
               Recuperar notas de una copia, sin importarla
             </button>
+            <button className="btn-secondary" data-revisar-abrir onClick={() => setRevisando(true)}>
+              {tr('revision.abrir')}
+            </button>
             <div style={{ fontSize: 11, color: 'var(--gris-600)', marginTop: 8, padding: '8px 12px', background: 'var(--gris-100)', borderRadius: 6 }}>
               <strong>Cifrado:</strong> AES-256-GCM · PBKDF2 100.000 iteraciones · Web Crypto API nativo
             </div>
@@ -453,6 +461,7 @@ export default function ExportImport({ onClose }: Props) {
           </div>
         )}
       </div>
+      {revisando && <RevisarDatos onCerrar={() => setRevisando(false)} />}
     </div>
   )
 }

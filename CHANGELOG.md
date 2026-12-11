@@ -13,6 +13,17 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.18.0] — 2026-12-11
+
+### Añadido
+- **Revisar mis datos.** Junto a la copia de seguridad, un botón pasa en el
+  aparato veinticuatro comprobaciones sobre lo guardado: notas duplicadas,
+  restos de borrados, notas imposibles, notas que cuentan sin columna o de
+  unidades eliminadas, exámenes repetidos, alumnado sin clase, pesos que no
+  suman 100. Solo mira, no cambia nada. El informe se puede copiar y lleva
+  únicamente recuentos y números internos de fila: ningún nombre, nota ni
+  texto del docente. En castellano y galego.
+
 ## [2.17.1] — 2026-12-11
 
 ### Arreglado
