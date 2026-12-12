@@ -21,7 +21,7 @@
  */
 import type { Calificacion, Instrumento, Medida, ReglaArea, ReglaFinal, ReglaUnidades } from './localDb'
 import { instrumentosParaAlumno, criteriosExcluidos, medidasVigentes, medidaDe, parsearPesos } from './medidas'
-import { aplicarRecuperaciones } from './recuperacion'
+import { aplicarRecuperaciones, pesoEnFamilia, pesoDirectoEnFamilia } from './recuperacion'
 
 export type NotaCriterio = {
   criterio_id: string
@@ -368,10 +368,6 @@ export function paraLaNotaDelInstrumento(cals: Calificacion[]): Calificacion[] |
 
 // ─── Familias e hijos ────────────────────────────────────────────────────────
 
-/** Peso de un hijo dentro de su familia: el suyo, o 1 si no tiene. */
-function pesoEnFamilia(ins: Instrumento | undefined): number {
-  return ins && ins.peso > 0 ? ins.peso : 1
-}
 
 /**
  * Funde las notas de los hijos en la nota de su familia.
@@ -380,7 +376,8 @@ function pesoEnFamilia(ins: Instrumento | undefined): number {
  * cuelga de ellas lo que hace de verdad (el examen de cada unidad). Para el
  * cálculo del área solo existe la familia: por cada alumno, criterio y
  * trimestre, las notas de los hijos —y la nota directa de la familia, si la
- * hay, que cuenta como un hijo más con peso 1— se funden en una sola nota
+ * hay, que cuenta como un hijo más, con el peso medio de los que reparten nota
+ * (`pesoDirectoEnFamilia`)— se funden en una sola nota
  * **virtual** con el `instrumento_id` de la familia. Lo demás sale tal cual.
  *
  * Un hijo cuya familia ya no está en la lista se queda como instrumento
@@ -463,7 +460,7 @@ export function fundirHijosEnFamilias(
     const familia = f ?? c.instrumento_id
     const k = `${c.alumno_id}:${c.criterio_id}:${familia}:${c.trimestre}`
     const g = grupos.get(k) ?? { familia, miembros: [] }
-    g.miembros.push({ c, peso: f == null ? 1 : pesoEnFamilia(instrById.get(c.instrumento_id)) })
+    g.miembros.push({ c, peso: f == null ? pesoDirectoEnFamilia(instrumentos, familia) : pesoEnFamilia(instrById.get(c.instrumento_id)) })
     grupos.set(k, g)
   }
   for (const g of grupos.values()) {

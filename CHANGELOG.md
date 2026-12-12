@@ -13,6 +13,16 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Cambiado
+- **La nota puesta directamente a un instrumento que además tiene actividades
+  cuenta como una actividad más.** Entraba con un peso fijo de 1: con las
+  actividades en 1 · 1 contaba un tercio, pero con las mismas actividades
+  guardadas como porcentajes (50 · 50) contaba 1 de 101, y la nota del área
+  cambiaba solo por tocar un porcentaje. Ahora pesa como la media de sus
+  actividades. **Donde haya notas así y las actividades pesen en porcentajes,
+  la nota de ese instrumento —y la del área— cambia al actualizar**: «Revisar
+  mis datos» avisa de cuántas hay. Con las actividades en 1 · 1 no cambia nada.
+
 ## [2.18.1] — 2026-12-11
 
 ### Arreglado (auditoría integral de diciembre de 2026)

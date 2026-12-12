@@ -59,6 +59,7 @@ console.log('\n2. Cada defecto, su hallazgo')
     ['registrosSinNota', t => { t.diario.push(f({ id: 100, alumno_id: 11, instrumento_id: 41, trimestre: 1, unidad_id: 50, criterios_json: '["CE1.1"]' })) }],
     ['pesosNoSuman', t => { t.instrumentos[0].peso = 80 }],
     ['medidaHuerfana', t => { t.medidas.push(f({ id: 110, alumno_id: 10, asignatura_id: 999 })) }],
+    ['notaDirectaConActividades', t => { t.calificaciones.push(f({ id: 96, alumno_id: 11, instrumento_id: 40, criterio_id: 'CE1.1', trimestre: 1, unidad_id: 50, valor: 4 })) }],
   ]
   for (const [esperado, romper] of casos) {
     const t = sana(); romper(t)
