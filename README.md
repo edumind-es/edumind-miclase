@@ -45,12 +45,11 @@ nota + foto**.
 ## Arquitectura en dos líneas
 
 Frontend **React + Vite + TypeScript** con todos los datos de aula en IndexedDB
-(Dexie). Backend **Node/Fastify + SQLite** que sirve únicamente el currículo
-(datos públicos), la autenticación y un buzón de sincronización cifrado del que
-solo ve tabla, id, fecha y `ciphertext`.
+(Dexie). **No hay backend**: un servidor web cualquiera reparte los ficheros de
+la app (con el currículo dentro) y la app no le envía nada. Sincronizar es
+entre aparatos, cifrado de extremo a extremo.
 
 ```
-backend/     Fastify (Node ESM). Currículo, auth y buzón E2E
 frontend/    React + Vite + TS. El cuaderno entero vive aquí
   src/db/    localDb.ts · queries.ts · calculo.ts · sync.ts
 curriculum/  Currículum LOMLOE por CCAA
@@ -67,19 +66,13 @@ git clone https://github.com/edumind-es/edumind-miclase.git
 cd edumind-miclase
 
 npm install
-(cd backend && npm install)
 (cd frontend && npm install)
 
-cp backend/.env.example backend/.env
-# Edita backend/.env: JWT_SECRET necesita 32+ caracteres propios.
-# Genera uno con:  openssl rand -hex 32
-
-npm run seed        # carga el currículo en SQLite
-./start-dev.sh      # backend en :3270 + frontend en :5173
+./start-dev.sh      # la app en :5173
 ```
 
-Abre <http://localhost:5173>. Sin `AUTHENTIK_CLIENT_ID` el login SSO queda
-desactivado y la app funciona en modo local, que es lo normal en desarrollo.
+Abre <http://localhost:5173>. No hay base de datos que preparar ni cuenta que
+configurar: el currículo se empaqueta al arrancar.
 
 ## Pruebas
 

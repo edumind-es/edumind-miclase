@@ -7,12 +7,10 @@
  *   npm test -- --solo=<nombre> --conservar   una suite, y guarda sus capturas
  *
  * Qué resuelve, que antes había que hacer a mano y salía mal:
- *  - Monta el backend y el servidor de desarrollo en puertos libres, espera a
- *    que respondan de verdad y los mata al terminar. Con puertos fijos y `&`
+ *  - Monta el servidor de desarrollo en un puerto libre, espera a que
+ *    responda de verdad y lo mata al terminar. Con puertos fijos y `&`
  *    quedaban procesos vivos entre tandas: una llegó a dar «todo correcto»
- *    contra un backend anterior a los cambios.
- *  - Copia la base de datos a un directorio temporal y **se niega a arrancar**
- *    si alguien apunta a la de producción.
+ *    contra código anterior a los cambios. No hay backend: la app es local.
  *  - Da un resumen al final, no un muro de texto donde el fallo se pierde.
  */
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'

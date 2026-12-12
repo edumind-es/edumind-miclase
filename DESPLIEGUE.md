@@ -1,15 +1,34 @@
 # Despliegue y actualización — EDUmind MiClase
 
-Infraestructura real (verificada 2026-07-04):
+## Sin backend (desde la 3.0.0, 12/12/2026)
 
-- **nginx**: `/etc/nginx/sites-enabled/miclase.edumind.es.conf` — sirve `frontend/dist`
-  con fallback SPA, cabeceras PWA (`sw.js` sin caché, `/assets/` immutable) y
-  proxy `/api/` → `127.0.0.1:3270`. SSL Let's Encrypt + Cloudflare origin guard.
-- **systemd**: `edumind-miclase-api.service` — backend Fastify con
-  `NODE_ENV=production` y toda la configuración como variables de entorno del unit
-  (tienen prioridad sobre `backend/.env`).
-- **DB**: `backend/data/miclase.db` — solo currículo público + tabla `docentes` (auth).
-  Los datos de aula viven en el navegador de cada docente (local-first).
+MiClase ya no tiene programa en el servidor. Lo que sigue en este documento
+sobre el servicio, la base de datos, el buzón, la cuenta o el login de la app
+nativa es historia de las versiones anteriores.
+
+Lo que necesita el servidor web (nginx o cualquier otro):
+
+1. **Servir la app**: la carpeta publicada (`frontend/dist`), con `index.html`
+   como respuesta de las rutas de la SPA, `sw.js` sin caché y `/assets/`
+   inmutable. Con las cabeceras de seguridad (CSP) en cada `location`.
+2. **Servir el modelo del traductor**, si se quiere ofrecer: la carpeta
+   `traductor/` (la deja `scripts/preparar_traductor.mjs`) bajo `/traductor/`,
+   como ficheros fijos y con **404 si el fichero no existe** (no la respuesta
+   de la SPA). `manifiesto.json` sin caché; el resto, inmutable (la versión va
+   en la dirección).
+3. **Contestar `{"abierto":false}` en `/api/sync/disponible`** con un fichero
+   fijo, mientras queden aparatos con una versión anterior a la 3.0.0: esas
+   versiones toman un 404 por «hay buzón» y ofrecerían una cuenta que ya no
+   existe. Todo lo demás bajo `/api/` debe dar 404.
+
+Lo que sobra y hay que retirar al desplegar la 3.0.0 **después** de publicar
+la app: el servicio `edumind-miclase-api` (parar y deshabilitar), el proxy de
+`/api/` y sus zonas de límite de peticiones, el fichero de secretos del
+servicio, `backend/.env` y la base `backend/data/miclase.db` (con copia antes).
+La CSP puede quedarse en `connect-src 'self'` más los orígenes de la IA
+opcional.
+
+`desplegar.sh` ya no reinicia ningún servicio.
 
 ## Secuencia de actualización y despliegue
 

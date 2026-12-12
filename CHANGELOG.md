@@ -13,6 +13,23 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Cambiado: MiClase ya no tiene servidor propio
+- **La app no le pide ni le manda nada a ningún servidor.** Se retiran el
+  buzón de sincronización (cerrado desde el 1 de noviembre) y la cuenta
+  «Conectar EDUmind», que solo servía para él. Sincronizar queda con el enlace
+  directo por QR, el paquete en un fichero y la copia en una carpeta.
+- **La programación en PDF nunca sale del aparato.** Desaparece la reserva que
+  podía leerla en el servidor: si el aparato no la lee, la app lo dice.
+- **El currículo sale solo del que viaja con la app.** Desaparece la reserva
+  que podía pedirlo.
+- **El servidor es solo un repartidor de ficheros**: la app y el modelo del
+  traductor a galego. No hay programa, base de datos, cuentas ni secretos. Se
+  borra el directorio `backend/` del repositorio.
+- Quien instale MiClase en su propio servidor solo necesita servir ficheros
+  (DESPLIEGUE.md, «Sin backend»).
+- Si tenías la sincronización automática con el buzón, deja de existir; tus
+  datos siguen en tu aparato.
+
 ## [2.19.0] — 2026-12-12
 
 ### Añadido
