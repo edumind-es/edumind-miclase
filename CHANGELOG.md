@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [3.0.0] — 2026-12-12
+
 ### Cambiado: MiClase ya no tiene servidor propio
 - **La app no le pide ni le manda nada a ningún servidor.** Se retiran el
   buzón de sincronización (cerrado desde el 1 de noviembre) y la cuenta
