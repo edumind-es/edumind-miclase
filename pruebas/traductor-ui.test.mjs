@@ -183,8 +183,9 @@ try {
   await ctx.close()
 
   console.log('\n8. Con el modelo de verdad')
-  const disponible = await fetch(BASE + '/api/traductor/disponible').then(r => r.json()).catch(() => null)
-  if (!disponible?.disponible) {
+  // El modelo de verdad está si la carpeta `traductor/` del proyecto lo tiene (en el CI no)
+  const disponible = await fetch(BASE + '/traductor/manifiesto.json').then(r => r.ok ? r.json() : null).catch(() => null)
+  if (!disponible?.version) {
     console.log('  · el servidor de la prueba no tiene el modelo: no se traduce de verdad (en el CI es lo normal)')
   } else {
     const ctx2 = await navegador.newContext({ viewport: { width: 1300, height: 950 } })

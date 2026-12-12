@@ -19,7 +19,6 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RELEASES="$RAIZ/frontend/releases"
 VIVA="$RAIZ/frontend/dist"
-SERVICIO="edumind-miclase-api"
 URL="https://miclase.edumind.es"
 CONSERVAR=5
 
@@ -153,18 +152,7 @@ if [ -d "$VIVA" ] && [ ! -L "$VIVA" ]; then
   mv "$VIVA" "$rescate"
 fi
 
-# ── Backend: solo se reinicia si de verdad ha cambiado ──────────────────
-if [ -n "$anterior_commit" ] &&
-   git diff --quiet "$anterior_commit" HEAD -- backend/ 2>/dev/null; then
-  gris "El backend no ha cambiado: no se reinicia."
-else
-  gris "Reiniciando $SERVICIO…"
-  sudo systemctl restart "$SERVICIO"
-  for i in 1 2 3 4 5 6 7 8 9 10; do
-    curl -fsS --max-time 5 http://127.0.0.1:3270/api/health >/dev/null 2>&1 && break
-    sleep 1
-  done
-fi
+# No hay backend que reiniciar: MiClase es solo ficheros (desde la 3.0.0).
 
 # ── Publicar y comprobar ────────────────────────────────────────────────
 paquete="$(basename "$(ls -1 "$destino"/assets/index-*.js | head -1)")"

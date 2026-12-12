@@ -1,6 +1,6 @@
 /**
  * Conexión de las competencias específicas con los descriptores operativos
- * (backend/src/db/conexiones.js) y el currículo que la alimenta.
+ * (scripts/lib/conexiones.js) y el currículo que la alimenta.
  *
  * Lo que se vigila: que los códigos de la columna «Enlaces» se lean aunque
  * vengan con espacios o en otra lengua; que cada origen se decida bien
@@ -13,7 +13,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   leerCodigo, conexionDeObjetivo, objetivoDeCriterio, buscarEstatal,
-} from '../backend/src/db/conexiones.js'
+} from '../scripts/lib/conexiones.js'
 
 let fallos = 0
 const ok = (cond, msg, extra = '') => {
