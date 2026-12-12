@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { useAppStore } from '@/store/useAppStore'
 import {
   crearAlumno as dbCrearAlumno, getAlumnosByGrupo,
-  actualizarAlumno, eliminarAlumno,
+  actualizarAlumno, eliminarAlumno, contarDatosDeAlumno, suprimirAlumno,
 } from '@/db/queries'
 import EvidenciasGaleria from '@/components/EvidenciasGaleria'
 import AjustesDatosSensibles from '@/components/AjustesDatosSensibles'
@@ -16,7 +16,7 @@ import { useClaseActiva } from '@/contexto/ClaseActiva'
 import { descargarFichero } from '@/utils/compartir'
 import type { Alumno as DBAlumno } from '@/db/localDb'
 
-import { confirmar } from '@/utils/confirmar'
+import { confirmar, avisar } from '@/utils/confirmar'
 import { AUTONOMIAS } from '@/db/mediosGrupos'
 
 const SEXOS = ['F', 'M', 'X'] as const
@@ -502,6 +502,24 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
     onGuardado()
   }
 
+  /** Supresión de verdad: todo lo suyo, en todas sus clases, vacío. */
+  const suprimir = async () => {
+    const d = await contarDatosDeAlumno(alumno.id!)
+    if (!await confirmar({
+      titulo: tr('suprimir.titulo', { nombre: `${form.nombre} ${form.apellidos}`.trim() }),
+      texto: tr('suprimir.texto', { ...d }), aceptar: tr('suprimir.aceptar'), peligro: true,
+    })) return
+    setGuardando(true)
+    try {
+      const { tutoriasCompartidas } = await suprimirAlumno(alumno.id!)
+      await avisar(tr('suprimir.hecho') + (tutoriasCompartidas ? '\n\n' + tr('suprimir.compartidas', { n: tutoriasCompartidas }) : ''))
+      onGuardado()
+    } catch (e) {
+      setGuardando(false)
+      await avisar(tr('suprimir.fallo', { motivo: e instanceof Error ? e.message : String(e) }))
+    }
+  }
+
   return (
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Editar alumno"
       onClick={e => { if (e.target === e.currentTarget) onCerrar() }}>
@@ -604,6 +622,12 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
             style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer',
                      color: 'var(--rojo-500, var(--mal-fuerte))', fontSize: 13, fontWeight: 600 }}>
             Quitar de la clase
+          </button>
+        </div>
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--borde-suave)', textAlign: 'right' }}>
+          <button type="button" onClick={() => void suprimir()} disabled={guardando} data-alumno-suprimir
+            style={{ background: 'none', border: 'none', cursor: 'pointer', minHeight: 44, color: 'var(--mal-tinta)', fontSize: 12.5, textDecoration: 'underline' }}>
+            {tr('suprimir.boton')}
           </button>
         </div>
       </div>

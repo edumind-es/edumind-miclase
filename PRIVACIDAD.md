@@ -488,7 +488,7 @@ intermediarios y sin plazos de espera:
 |---|---|
 | Acceso | Informes → Informe individual, o exportación CSV |
 | Rectificación | Editar la ficha, la nota o la observación |
-| Supresión | Eliminar la clase o cada evidencia. **Hoy no hay forma de suprimir a un solo alumno**: darlo de baja lo quita de la clase pero conserva su ficha y sus notas (ver la nota de debajo) |
+| Supresión | En la ficha del alumno, «Eliminar definitivamente» (desde el 12/12/2026): deja vacías su ficha, sus notas, registros, evidencias, medidas y tutorías en ese aparato, y en los demás al sincronizar. «Quitar de la clase» solo lo da de baja y conserva sus datos. No alcanza a las copias de seguridad ya exportadas |
 | Portabilidad | Copia de seguridad en JSON (**sin cifrar**: ver 4.1) y exportación CSV |
 | Limitación | No sincronizar: los datos quedan solo en ese dispositivo |
 
@@ -522,8 +522,12 @@ sus evidencias. Eliminar una clase sí retira a su alumnado, si no está en
 otra. La base de la fusión entre aparatos guarda además una copia de la
 última versión de cada fila sincronizada, y una nota sustituida queda como
 «nota anterior». Para vaciar de verdad un aparato hay que borrar los datos
-del sitio en el navegador o desinstalar la app. Una función que suprima por
-completo a un alumno concreto está pendiente.
+del sitio en el navegador o desinstalar la app. Para un alumno concreto existe,
+desde el 12/12/2026, «Eliminar definitivamente» en su ficha: sus filas quedan
+marcadas y además vacías (también en la base de la fusión), y es ese vacío lo
+que viaja a los demás aparatos. De una tutoría que nombraba a más alumnado
+solo sale su identificador: el texto lo revisa el docente. Las copias de
+seguridad y paquetes hechos antes no cambian.
 
 Otras cosas que este documento no decía: «Revisar mis datos» pasa
 comprobaciones en el aparato y su informe copiable solo lleva recuentos e

@@ -338,8 +338,17 @@ console.log('\n14. Familias e hijos: lo que trae PROENS agrupa lo que hace el do
   const conDirecta = calcularNotaArea(1,
     [cal(1, 2, 'CE1.1', 1, 4), cal(1, 21, 'CE1.1', 1, 10)],
     [instr(2, 'Táboa', 100), hijo(21, 2, 'Speaking', 3)], T1)
-  // La nota directa de la familia (de antes de tener hijos) cuenta como un hijo con peso 1: (4·1 + 10·3) / 4 = 8.5
-  ok(conDirecta.criterios[0].trimestres[1] === 8.5, 'una nota puesta en la familia antes de tener hijos sigue contando', String(conDirecta.criterios[0].trimestres[1]))
+  // La nota directa de la familia (de antes de tener hijos) cuenta como un hijo más, con el peso
+  // medio de los que hay: (4·3 + 10·3) / 6 = 7. Con un 1 fijo daba 8,5, y con los hijos en
+  // porcentajes (50 · 50) la nota directa no contaba casi nada (dic 2026).
+  ok(conDirecta.criterios[0].trimestres[1] === 7, 'una nota puesta en la familia antes de tener hijos cuenta como una actividad más', String(conDirecta.criterios[0].trimestres[1]))
+  {
+    const fam = (p: number) => [instr(2, 'Táboa', 100), hijo(21, 2, 'A', p), hijo(22, 2, 'B', p)]
+    const tres = [cal(1, 2, 'CE1.1', 1, 2), cal(1, 21, 'CE1.1', 1, 8), cal(1, 22, 'CE1.1', 1, 8)]
+    const unos = calcularNotaArea(1, tres, fam(1), T1).criterios[0].trimestres[1]
+    const porcentajes = calcularNotaArea(1, tres, fam(50), T1).criterios[0].trimestres[1]
+    ok(unos === 6 && porcentajes === 6, 'y da lo mismo con las actividades en 1 · 1 que en 50 · 50', `${unos} y ${porcentajes}`)
+  }
 
   const huerfano = calcularNotaArea(1,
     [cal(1, 21, 'CE1.1', 1, 10), cal(1, 1, 'CE1.1', 1, 5)],

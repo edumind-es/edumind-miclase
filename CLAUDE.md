@@ -239,10 +239,26 @@ edumind_miclase/
   sella lo vivo, en transacción. (6) Una fila de `calificaciones` retirada
   que se reutiliza empieza de cero (`previa`), y una fila de
   `criterio_instrumentos` que revive pierde `vinculado` y `peso_criterio`.
-  (7) `pages/Planificacion/curriculo.ts` usa `@/curriculo`. **Sin decidir, a
-  propósito:** la nota directa de un instrumento con actividades sigue
-  pesando 1 (`fundirHijosEnFamilias`), aunque las actividades pesen 50 · 50:
-  cambiarlo mueve notas ya calculadas y lo decide Luis.
+  (7) `pages/Planificacion/curriculo.ts` usa `@/curriculo`. La nota directa de un instrumento con actividades se decidió después
+  (12/12/2026): pesa como la media de sus actividades, y «Revisar mis datos»
+  avisa de dónde hay (`notaDirectaConActividades`).
+- **Suprimir a un alumno es vaciar, no solo marcar** (12/12/2026;
+  `suprimirAlumno` y `contarDatosDeAlumno` en `queries.ts`;
+  `suprimir-alumno-ui.test.mjs`, con dos aparatos). `eliminarAlumno` sigue
+  siendo la BAJA (`activo: 0`, todo se conserva). `suprimirAlumno` deja cada
+  fila suya —ficha, `grupo_alumnos`, notas, diario, evidencias, medidas,
+  asistencia, asientos— con `deleted_at` Y sin contenido, porque el borrado
+  lógico conserva los campos y seguían en el aparato y en cada copia. De lo
+  que es de varios solo sale su id: tutorías compartidas (se cuentan y se
+  avisa: el texto lo revisa el docente), valoraciones de sesiones de
+  evaluación, equipos y pares de sus compañeros; la tutoría solo suya se
+  vacía. **La base de la fusión de esas filas pasa a ser la fila vacía, no se
+  borra**: sin base, una nota antigua recibida después «gana al borrado»
+  (`fusionar` sin base) y volvería; con la fila vacía como base, lo anterior
+  llega como obsoleto. Botón `[data-alumno-suprimir]` en `EditarAlumno`, con
+  `confirmar` (cifras, `peligro`); textos `suprimir.*`. No alcanza a copias y
+  paquetes ya exportados, y lo dice. Una tabla nueva con `alumno_id` o con
+  texto de un alumno hay que añadirla ahí.
 - **«Revisar mis datos» mira en el aparato y su informe no lleva datos
   personales** (dic 2026; `db/revisionDatos.ts`, puro; `revision-datos.test.ts`
   y `revisar-datos-ui.test.mjs`). Son las comprobaciones del test de estrés
@@ -417,8 +433,10 @@ edumind_miclase/
   Un hijo nuevo entra con el peso medio de sus hermanos. Luis veía «peso 1»
   y lo leía como 1 %. La familia entra en el área con su peso de siempre. La fusión vive en `fundirHijosEnFamilias`
   (`calculo.ts`) y la usan tanto `calcularNotaArea` como la matriz: una nota
-  directa de la familia (anterior a tener hijos) cuenta como un hijo más con
-  peso 1, y un hijo sin familia viva cuenta como instrumento suelto. Las
+  directa de la familia (anterior a tener hijos) cuenta como un hijo más, con
+  el peso MEDIO de las actividades que reparten nota (`pesoDirectoEnFamilia`,
+  `recuperacion.ts`; hasta la 2.18.1 era un 1 fijo y con actividades en
+  50 · 50 no contaba casi nada: decisión de Luis, 12/12/2026), y un hijo sin familia viva cuenta como instrumento suelto. Las
   notas y el diario se guardan con el id del hijo; la nota de la familia en
   la matriz es **virtual** (`Calificacion.virtual`, sin `id`, nunca se
   guarda). Las familias son lo único que suma el 100 % del gestor

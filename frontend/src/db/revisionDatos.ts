@@ -20,6 +20,7 @@ export const COMPROBACIONES = [
   'notaSinUnidad', 'notaDeOtraArea', 'notaEnOtroTrimestre', 'notaDeAlumnoAjeno',
   'notaSinColumna', 'notaDeUnidadEliminada', 'alumnoSinClase', 'examenesRepetidos',
   'correccionSinExamen', 'derivadaSinRegistros', 'registrosSinNota', 'pesosNoSuman',
+  'notaDirectaConActividades',
 ] as const
 export type Comprobacion = typeof COMPROBACIONES[number]
 
@@ -30,6 +31,7 @@ export const GRAVEDAD: Record<Comprobacion, Gravedad> = {
   notaSinUnidad: 'error', notaDeOtraArea: 'error', notaEnOtroTrimestre: 'aviso', notaDeAlumnoAjeno: 'aviso',
   notaSinColumna: 'aviso', notaDeUnidadEliminada: 'aviso', alumnoSinClase: 'aviso', examenesRepetidos: 'aviso',
   correccionSinExamen: 'aviso', derivadaSinRegistros: 'error', registrosSinNota: 'error', pesosNoSuman: 'aviso',
+  notaDirectaConActividades: 'aviso',
 }
 
 export type Hallazgo = {
@@ -157,6 +159,13 @@ export function revisarDatos(tablas: TablasRevision): Revision {
     return Math.abs(suma - 100) > 0.01
   })
   anotar('pesosNoSuman', 'asignaturas', areasMal)
+
+  // ── Notas puestas al instrumento que además tiene actividades ──
+  // Cuentan como una actividad más (peso medio de las actividades). Hasta la
+  // 2.18.1 contaban con un 1 fijo: donde las actividades pesan en porcentajes,
+  // la nota del instrumento ha cambiado al actualizar.
+  const conActividades = new Set(instr.filter(i => i.familia_id != null && !i.recuperacion && estaVivo(I, i.familia_id)).map(i => i.familia_id))
+  anotar('notaDirectaConActividades', 'calificaciones', cals.filter(c => c.valor != null && conActividades.has(c.instrumento_id)))
 
   const revisadas: Record<string, number> = {}
   for (const [nombre, filas] of Object.entries(tablas)) { const n = (filas ?? []).filter(vivo).length; if (n) revisadas[nombre] = n }
