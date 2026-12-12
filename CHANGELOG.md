@@ -13,6 +13,15 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Eliminar definitivamente a un alumno.** En su ficha, bajo «Quitar de la
+  clase». Borra de verdad todo lo suyo en todas sus clases: la ficha, las
+  notas, el diario, las fotos, audios y vídeos, las medidas y sus tutorías
+  quedan vacías en el aparato, y en los demás aparatos al sincronizar. Sale de
+  equipos, pares y tutorías compartidas. Pregunta antes con cifras y no se
+  puede deshacer. No alcanza a las copias de seguridad hechas antes. «Quitar
+  de la clase» sigue como estaba: lo da de baja y conserva sus datos.
+
 ### Cambiado
 - **La nota puesta directamente a un instrumento que además tiene actividades
   cuenta como una actividad más.** Entraba con un peso fijo de 1: con las

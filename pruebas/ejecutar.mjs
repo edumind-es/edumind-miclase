@@ -423,6 +423,7 @@ async function principal() {
     await suite('recuperar notas de una copia sin importarla', 'node', ['pruebas/recuperar-copia-ui.test.mjs'], entorno)
     await suite('revisar mis datos desde la interfaz', 'node', ['pruebas/revisar-datos-ui.test.mjs'], entorno)
     await suite('auditoría: importar, observaciones y unidad recuperada', 'node', ['pruebas/auditoria-ui.test.mjs'], entorno)
+    await suite('supresión real de un alumno', 'node', ['pruebas/suprimir-alumno-ui.test.mjs'], entorno)
     await suite('borrados: unidad eliminada y clase eliminada', 'node', ['pruebas/unidad-borrada-ui.test.mjs'], entorno)
     await suite('equipos: la nota de un alumno a su equipo', 'node', ['pruebas/equipos-nota-ui.test.mjs'], entorno)
     await suite('recuperación por criterio desde la interfaz', 'node', ['pruebas/recuperacion-ui.test.mjs'], entorno)

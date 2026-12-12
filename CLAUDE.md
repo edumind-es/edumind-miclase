@@ -242,6 +242,23 @@ edumind_miclase/
   (7) `pages/Planificacion/curriculo.ts` usa `@/curriculo`. La nota directa de un instrumento con actividades se decidió después
   (12/12/2026): pesa como la media de sus actividades, y «Revisar mis datos»
   avisa de dónde hay (`notaDirectaConActividades`).
+- **Suprimir a un alumno es vaciar, no solo marcar** (12/12/2026;
+  `suprimirAlumno` y `contarDatosDeAlumno` en `queries.ts`;
+  `suprimir-alumno-ui.test.mjs`, con dos aparatos). `eliminarAlumno` sigue
+  siendo la BAJA (`activo: 0`, todo se conserva). `suprimirAlumno` deja cada
+  fila suya —ficha, `grupo_alumnos`, notas, diario, evidencias, medidas,
+  asistencia, asientos— con `deleted_at` Y sin contenido, porque el borrado
+  lógico conserva los campos y seguían en el aparato y en cada copia. De lo
+  que es de varios solo sale su id: tutorías compartidas (se cuentan y se
+  avisa: el texto lo revisa el docente), valoraciones de sesiones de
+  evaluación, equipos y pares de sus compañeros; la tutoría solo suya se
+  vacía. **La base de la fusión de esas filas pasa a ser la fila vacía, no se
+  borra**: sin base, una nota antigua recibida después «gana al borrado»
+  (`fusionar` sin base) y volvería; con la fila vacía como base, lo anterior
+  llega como obsoleto. Botón `[data-alumno-suprimir]` en `EditarAlumno`, con
+  `confirmar` (cifras, `peligro`); textos `suprimir.*`. No alcanza a copias y
+  paquetes ya exportados, y lo dice. Una tabla nueva con `alumno_id` o con
+  texto de un alumno hay que añadirla ahí.
 - **«Revisar mis datos» mira en el aparato y su informe no lleva datos
   personales** (dic 2026; `db/revisionDatos.ts`, puro; `revision-datos.test.ts`
   y `revisar-datos-ui.test.mjs`). Son las comprobaciones del test de estrés
