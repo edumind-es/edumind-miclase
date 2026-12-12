@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [2.19.0] — 2026-12-12
+
 ### Añadido
 - **Eliminar definitivamente a un alumno.** En su ficha, bajo «Quitar de la
   clase». Borra de verdad todo lo suyo en todas sus clases: la ficha, las
