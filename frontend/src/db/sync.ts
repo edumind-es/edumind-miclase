@@ -17,8 +17,7 @@ import { db, TABLAS_SINC, type TablaSinc } from './localDb'
 import { idDispositivo, sello } from './ids'
 import { LIMITE_ENVIO, LIMITE_SOBRE, LOTE, enMB } from './limites'
 import {
-  transporteServidor,
-  type Cabeceras, type EstadoSync, type RespuestaPush, type Transporte,
+  type EstadoSync, type RespuestaPush, type Transporte,
 } from './transporte'
 import { transporteDirecto, type OpcionesDirecto } from './transporteDirecto'
 import {
@@ -35,9 +34,6 @@ export type { EstadoSync } from './transporte'
  * los otros transportes —una carpeta del docente, o el otro dispositivo
  * directamente— este es el único sitio donde hay que elegir.
  */
-function transporte(headers: Cabeceras): Transporte {
-  return transporteServidor(headers)
-}
 
 const K_CLAVE       = 'sync_clave'
 const K_PULL_SEQ    = 'sync_pull_seq'
@@ -187,31 +183,6 @@ async function descifrar(clave: CryptoKey, iv: string, payload: string): Promise
 
 // ─── Diálogo con el transporte ───────────────────────────────────────────
 
-export async function consultarEstado(headers: Cabeceras): Promise<EstadoSync> {
-  return transporte(headers).estado()
-}
-
-/**
- * Primera vez en esta cuenta: genera sal, deriva la clave y publica el
- * verificador para que los demás dispositivos puedan comprobar que han
- * escrito la contraseña correcta.
- */
-export async function iniciarSincronizacion(
-  password: string, headers: Cabeceras, reiniciar = false
-): Promise<void> {
-  const salt = crypto.getRandomValues(new Uint8Array(16))
-  const clave = await derivar(password, salt)
-  const { iv, payload } = await cifrar(clave, VERIFICADOR)
-
-  const verificador = `${iv}.${payload}`
-  await transporte(headers).configurar(b64(salt), verificador, reiniciar)
-
-  await guardarMeta(K_CLAVE, clave)
-  await guardarConfig(b64(salt), verificador)
-  await guardarMeta(K_PULL_SEQ, 0)
-  await guardarMeta(K_PUSH_DESDE, '')
-}
-
 /**
  * Estrenar la sincronización sin buzón y sin sesión.
  *
@@ -250,48 +221,6 @@ export async function configLocal(): Promise<{ salt: string | null; verificador:
     salt: await leerMeta<string | null>(K_SALT, null),
     verificador: await leerMeta<string | null>(K_VERIFICADOR, null),
   }
-}
-
-/**
- * ¿Este aparato usa otra contraseña que el buzón?
- *
- * Quien estrena la contraseña por un paquete o por el enlace directo se
- * queda con la sal que trae ese paquete; si después conecta una cuenta cuyo
- * buzón ya tenía otra, nadie lo decía: la pantalla enseñaba «desbloqueado»,
- * cada ciclo bajaba los sobres y ninguno se podía descifrar. Luis se encontró
- * un Mac con las notas del iPad (por AirDrop) y sin la clase (del buzón).
- * La sal es pública: compararla basta y no desvela nada.
- */
-export async function contrasenaDistintaDelBuzon(estado: EstadoSync): Promise<boolean> {
-  if (!estado.iniciado || !estado.salt) return false
-  if (!(await claveGuardada())) return false
-  const { salt } = await configLocal()
-  return !!salt && salt !== estado.salt
-}
-
-/**
- * Publicar en el buzón la contraseña que este dispositivo ya tiene.
- *
- * Quien estrenó la sincronización sin buzón (para AirDrop o el enlace directo)
- * y después conecta su cuenta EDUmind se encontraba con «Sin configurar» y un
- * ciclo que fallaba tabla por tabla con «configura primero la contraseña».
- * Pedirle que escribiera otra sería crear una segunda llave: con esto la sal y
- * el verificador que ya tiene suben al buzón y los demás aparatos lo
- * desbloquean con la misma contraseña de siempre. No viaja ningún secreto.
- */
-export async function publicarContrasenaEnBuzon(headers: Cabeceras): Promise<void> {
-  const { salt, verificador } = await configLocal()
-  if (!salt || !verificador || !(await claveGuardada())) {
-    throw new Error('Este dispositivo no tiene contraseña de sincronización que publicar')
-  }
-  const estado = await transporte(headers).estado()
-  if (estado.iniciado) throw new Error('El buzón ya tiene una contraseña: desbloquea con ella')
-  await transporte(headers).configurar(salt, verificador, false)
-}
-
-/** Dispositivo nuevo: descarga la sal, deriva y comprueba el verificador. */
-export async function desbloquear(password: string, headers: Cabeceras): Promise<void> {
-  await desbloquearCon(password, await consultarEstado(headers))
 }
 
 /** El mismo desbloqueo, con la configuración venga de donde venga. */
@@ -859,11 +788,6 @@ async function ejecutar(
 
   await guardarMeta(K_ULTIMA, new Date().toISOString())
   return res
-}
-
-/** Sincronización contra el buzón del servidor. */
-export async function sincronizar(headers: Cabeceras): Promise<ResultadoSync> {
-  return ejecutar(transporte(headers))
 }
 
 /**

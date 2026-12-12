@@ -36,11 +36,6 @@ interface AppState {
   cargando: boolean
   error: string | null
 
-  // Token de sesión (lo actualiza AuthProvider) — sigue siendo necesario para el currículo del servidor
-  _token: string | null
-  _setToken: (token: string | null) => void
-  _headers: () => Record<string, string>
-
   cargarGrupos: () => Promise<void>
   seleccionarGrupo: (grupo: Grupo | null) => void
   cargarAlumnos: (grupo_id: number) => Promise<void>
@@ -57,13 +52,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   alumnos: [],
   cargando: false,
   error: null,
-
-  _token: null,
-  _setToken: (token) => set({ _token: token }),
-  _headers: (): Record<string, string> => {
-    const t = get()._token
-    return t ? { Authorization: `Bearer ${t}` } : {}
-  },
 
   cargarGrupos: async () => {
     set({ cargando: true, error: null })

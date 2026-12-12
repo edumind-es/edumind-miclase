@@ -32,7 +32,6 @@ interface Props {
 }
 
 export default function VolcarSemana({ grupo, asignaturas, lunes, horario, onCerrar, onGuardado }: Props) {
-  const headers = useAppStore(s => s._headers)
   const [texto, setTexto] = useState('')
   const [leida, setLeida] = useState<SemanaLeida | null>(null)
   const [volcado, setVolcado] = useState<Volcado | null>(null)
@@ -117,7 +116,7 @@ export default function VolcarSemana({ grupo, asignaturas, lunes, horario, onCer
       const usadas = asignaturas.filter(a => s.sesiones.some(x => casarArea(x.area, [{ id: a.id!, nombre: a.nombre, nombre_display: a.nombre_display }])))
       const unidades = (await Promise.all(usadas.map(a => getUnidades(a.id!)))).flat()
       const criterios = new Map<number, string[] | null>()
-      await Promise.all(usadas.map(async a => criterios.set(a.id!, await idsDeCriterios(grupo, a, headers()))))
+      await Promise.all(usadas.map(async a => criterios.set(a.id!, await idsDeCriterios(grupo, a))))
       setVolcado(prepararVolcado(s, {
         asignaturas: asignaturas.map(a => ({ id: a.id!, nombre: a.nombre, nombre_display: a.nombre_display })),
         unidades: unidades.map(u => ({ id: u.id!, asignatura_id: u.asignatura_id, nombre: u.nombre })),

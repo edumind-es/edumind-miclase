@@ -33,6 +33,8 @@ export interface MotorTraductor {
   soltar(): void
 }
 
+/** Carpeta del servidor con el modelo: ficheros fijos que reparte nginx. */
+export const RUTA_TRADUCTOR = '/traductor'
 const PREFIJO_CACHE = 'miclase-traductor-'
 const cacheDe = (info: InfoTraductor) => PREFIJO_CACHE + info.version
 
@@ -44,13 +46,21 @@ const real: MotorTraductor = {
   /** Lo que ofrece el servidor, o null si no tiene traductor (o no hay red y no se sabe). */
   async info() {
     try {
-      const r = await fetch(api('/api/traductor/disponible'))
+      // Ficheros fijos del servidor, sin programa detrás: el manifiesto y, al
+      // lado, cada fichero del modelo. Un servidor sin traductor contesta 404
+      // (o la propia app, si es una SPA): entonces no se ofrece.
+      const r = await fetch(api(`${RUTA_TRADUCTOR}/manifiesto.json`), { cache: 'no-store' })
       if (!r.ok) return null
-      const m = await r.json()
-      if (m?.disponible !== true || !Array.isArray(m.ficheros) || !m.ficheros.length) return null
-      const ficheros: FicheroModelo[] = m.ficheros.map((f: any) => ({
-        nombre: String(f.nombre), bytes: Number(f.bytes), sha256: String(f.sha256),
-        url: new URL(api(`/api/traductor/fichero/${encodeURIComponent(m.version)}/${encodeURIComponent(f.nombre)}`), location.href).href,
+      let m: any
+      try { m = JSON.parse(await r.text()) } catch { return null }
+      const nombreValido = (x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9_.-]+$/.test(x) && !x.startsWith('.')
+      if (!nombreValido(m?.version) || !Array.isArray(m.ficheros)) return null
+      const validos = m.ficheros.filter((f: any) => f && nombreValido(f.nombre) && Number.isInteger(f.bytes) && f.bytes > 0 && /^[0-9a-f]{64}$/.test(f.sha256 ?? ''))
+      if (!validos.length || validos.length !== m.ficheros.length) return null
+      // La versión va en la dirección: un modelo nuevo es otra URL y este se puede guardar para siempre
+      const ficheros: FicheroModelo[] = validos.map((f: any) => ({
+        nombre: f.nombre, bytes: f.bytes, sha256: f.sha256,
+        url: new URL(api(`${RUTA_TRADUCTOR}/${encodeURIComponent(f.nombre)}?v=${encodeURIComponent(m.version)}`), location.href).href,
       }))
       const info = { version: String(m.version), motor: String(m.motor ?? ''), bytes: ficheros.reduce((n, f) => n + f.bytes, 0), ficheros }
       try { localStorage.setItem(K_INFO, JSON.stringify(info)) } catch { /* sin almacenamiento */ }

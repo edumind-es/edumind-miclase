@@ -52,16 +52,13 @@ export type DatosGrupo = {
   medidas: Map<string, Medida[]>
 }
 
-type Cabeceras = () => Record<string, string>
-
 /**
- * Criterios del área en el currículo (empaquetado en la app; el servidor, de
- * reserva): su descripción y su conexión con las competencias clave (vacío si
- * no hay de dónde leer). El currículo es público: las cabeceras de sesión ya
- * no hacen falta y se aceptan solo para no cambiar a quien llama.
+ * Criterios del área en el currículo (empaquetado en la app;  ya no hay
+ * servidor de reserva): su descripción y su conexión con las competencias clave (vacío si
+ * no hay de dónde leer).
  */
 export async function curriculoDeArea(
-  grupo: Grupo, asig: Asignatura, _headers?: Cabeceras
+  grupo: Grupo, asig: Asignatura
 ): Promise<{ descripciones: Map<string, string>; conexiones: Map<string, ConexionCriterio> }> {
   try {
     const lista = await curriculo.criterios(asig.nombre, grupo.curso, grupo.etapa, asig.comunidad || grupo.comunidad)
@@ -75,13 +72,13 @@ export async function curriculoDeArea(
 
 /** Descripciones de los criterios del área, del currículo (vacío si no hay de dónde leer). */
 export async function criteriosDeArea(
-  grupo: Grupo, asig: Asignatura, headers?: Cabeceras
+  grupo: Grupo, asig: Asignatura
 ): Promise<Map<string, string>> {
-  return (await curriculoDeArea(grupo, asig, headers)).descripciones
+  return (await curriculoDeArea(grupo, asig)).descripciones
 }
 
 /** Descriptores operativos de la etapa de la clase (vacío si no hay de dónde leer). */
-export async function descriptoresDeEtapa(grupo: Grupo, _headers?: Cabeceras): Promise<Descriptor[]> {
+export async function descriptoresDeEtapa(grupo: Grupo): Promise<Descriptor[]> {
   try {
     return (await curriculo.descriptores(grupo.etapa, grupo.comunidad)).descriptores
   } catch {
@@ -95,7 +92,6 @@ export async function descriptoresDeEtapa(grupo: Grupo, _headers?: Cabeceras): P
  */
 export async function reunirDatosGrupo(
   grupoId: number,
-  headers: Cabeceras,
   trimestre: number | null = null
 ): Promise<DatosGrupo> {
   const grupo = await getGrupo(grupoId)
@@ -106,7 +102,7 @@ export async function reunirDatosGrupo(
     getAsignaturas(grupoId),
     getCalificacionesPorGrupo(grupoId),
     getResumenAsistencia(grupoId, trimestre),
-    descriptoresDeEtapa(grupo, headers),
+    descriptoresDeEtapa(grupo),
     getMedidasDeGrupo(grupoId),
   ])
 
@@ -114,7 +110,7 @@ export async function reunirDatosGrupo(
   for (const asig of asigs) {
     const [instrumentos, { descripciones, conexiones }, unidades] = await Promise.all([
       getInstrumentos(asig.id!),
-      curriculoDeArea(grupo, asig, headers),
+      curriculoDeArea(grupo, asig),
       getUnidades(asig.id!),
     ])
     const pesosCriterio = new Map<string, number>()

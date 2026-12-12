@@ -13,7 +13,6 @@ import {
 } from '@/db/queries'
 import { COPIA_GRANDE, tamanoLegible } from '@/db/almacen'
 import { registrarCopiaEnFichero } from '@/db/copia'
-import { useAuth } from '@/auth/AuthProvider'
 import { imprimir, descargarHTML } from '@/informes/lamina'
 import { descargarFichero } from '@/utils/compartir'
 import { esNativo } from '@/api'
@@ -30,7 +29,6 @@ function normalizar(s: string) {
 }
 
 export default function InformesPage() {
-  const { headers } = useAuth()
 
   const { grupos, grupo, grupoId, cargando: cargandoClase } = useClaseActiva()
   const [datos, setDatos] = useState<DatosGrupo | null>(null)
@@ -56,7 +54,7 @@ export default function InformesPage() {
     setMsg(null)
     // El trimestre entra en la recogida de datos, no solo en el filtrado de
     // notas: la asistencia hay que recontarla del periodo del informe.
-    reunirDatosGrupo(grupoId, headers, trim)
+    reunirDatosGrupo(grupoId, trim)
       .then(d => {
         setDatos(d)
         // Validar contra la clase recién cargada: al cambiar de clase en la
