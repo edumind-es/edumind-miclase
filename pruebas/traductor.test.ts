@@ -11,7 +11,7 @@
  * marca sobreviva a guardar.
  *
  * Con el modelo en el servidor (`MICLASE_TRADUCTOR_DIR`, o
- * `backend/data/traductor`) traduce además las 25 actas inventadas y exige el
+ * `traductor/`) traduce además las 25 actas inventadas y exige el
  * mismo galego que la referencia, letra a letra. En el CI no hay modelo
  * (pesa 143 MB y no está en el repositorio): esa parte se salta y se dice.
  */
@@ -157,7 +157,7 @@ console.log('6. Un texto de varias líneas')
 
 console.log('7. Con el modelo de verdad')
 {
-  const carpeta = process.env.MICLASE_TRADUCTOR_DIR || 'backend/data/traductor'
+  const carpeta = process.env.MICLASE_TRADUCTOR_DIR || 'traductor'
   if (!existsSync(join(carpeta, 'manifiesto.json'))) {
     console.log(`  · sin modelo en ${carpeta}: no se traduce (en el CI es lo normal)`)
   } else {

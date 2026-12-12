@@ -1,15 +1,13 @@
 {
   "name": "edumind-miclase",
-  "version": "2.19.0",
+  "version": "3.0.0",
   "author": "Luis Vilela Acuña <contacto@edumind.es>",
   "private": true,
   "scripts": {
-    "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev",
     "test": "node pruebas/ejecutar.mjs",
     "test:rapido": "node pruebas/ejecutar.mjs --rapido",
     "test:prod": "node pruebas/ejecutar.mjs --produccion",
-    "seed": "cd backend && npm run seed",
     "curriculo": "node scripts/empaquetar_curriculo.mjs",
     "version:subir": "node scripts/version.mjs subir",
     "build": "cd frontend && npm run build",

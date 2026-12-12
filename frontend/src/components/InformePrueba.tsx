@@ -132,7 +132,6 @@ export default function InformePrueba({ instrumentoId, instrumentoNombre, unidad
   const [repaso, setRepaso] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const [conexiones, setConexiones] = useState<Map<string, ConexionCriterio>>()
-  const headers = useAppStore(s => s._headers)
   /** De quién es el informe: del grupo (sin nombres) o de un alumno. */
   const [de, setDe] = useState<'grupo' | 'alumno'>(alumnoInicial != null ? 'alumno' : 'grupo')
   const [alumnoId, setAlumnoId] = useState<number | null>(alumnoInicial ?? null)
@@ -212,9 +211,9 @@ export default function InformePrueba({ instrumentoId, instrumentoNombre, unidad
   useEffect(() => {
     if (!grupo || !asig) return
     let vigente = true
-    curriculoDeArea(grupo, asig, headers).then(c => { if (vigente) setConexiones(c.conexiones) })
+    curriculoDeArea(grupo, asig).then(c => { if (vigente) setConexiones(c.conexiones) })
     return () => { vigente = false }
-  }, [grupo, asig, headers])
+  }, [grupo, asig])
 
   // El prompt de repaso: lo más fallado por el grupo o, con un alumno elegido,
   // lo que falló él. Sin nombres: a la IA va el examen, no el alumnado.

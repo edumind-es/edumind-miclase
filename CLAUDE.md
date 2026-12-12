@@ -1,7 +1,7 @@
 # edumind_miclase — Contexto del proyecto
 
 ## Qué es
-App EDUmind MiClase. **Local-first**: todos los datos de aula (clases, alumnado, calificaciones, asistencia, programación, rúbricas, evidencias) viven en el navegador del docente (IndexedDB vía Dexie) — el servidor NO almacena datos personales en claro. El backend Node/Fastify + SQLite sirve el currículo (datos públicos), la auth (local + Authentik OIDC) y un buzón de sincronización **cifrado de extremo a extremo** que no puede abrir. Frontend React/Vite + TypeScript. Incluye currículum LOMLOE por comunidad autónoma (aragon, canarias, clm, cyl…).
+App EDUmind MiClase. **Local y sin servidor**: todos los datos de aula (clases, alumnado, calificaciones, asistencia, programación, rúbricas, evidencias) viven en el navegador del docente (IndexedDB vía Dexie). **Desde la 3.0.0 (12/12/2026) no hay backend**: un servidor web reparte ficheros —la app, con el currículo LOMLOE por comunidad autónoma dentro, y el modelo del traductor a galego— y la app no le envía nada. No hay cuenta, ni buzón, ni base de datos en el servidor. Frontend React/Vite + TypeScript. Sincronizar es entre aparatos: QR, paquete en fichero y copia en carpeta, cifrados de extremo a extremo.
 
 ## La idea central
 La **programación manda**. Cada unidad decide con qué instrumento se evalúa cada
@@ -12,14 +12,6 @@ nota a ciegas.
 
 ## Arquitectura
 edumind_miclase/
-├── backend/          ← Fastify (Node ESM). Entrada: src/index.js
-│   ├── data/         ← SQLite (miclase.db): currículo + docentes (auth) + buzón de sync cifrado
-│   ├── src/plugins/auth.js  ← auth dual local + Authentik OIDC
-│   ├── src/routes/auth.js
-│   ├── src/routes/sync.js   ← buzón E2E: solo ve tabla, id, fecha y ciphertext
-│   ├── src/db/conexiones.js ← competencia específica → descriptores operativos (puro; lo usa seed.js)
-│   ├── src/routes/traductor.js ← reparte el modelo del traductor a galego (ficheros; no traduce nada)
-│   └── src/routes/programacion.js ← RESERVA: PDF de PROENS → texto con columnas (pdftotext); solo si el docente lo acepta
 ├── frontend/         ← React + Vite + TypeScript
 │   ├── src/db/       ← localDb.ts (esquema Dexie v11) · queries.ts (única fuente de verdad)
 │   │                   calculo.ts (notas ponderadas + perfil competencial)
@@ -50,12 +42,38 @@ edumind_miclase/
 │   ├── src/curriculo/ ← ÚNICA puerta al currículo: fuente.ts (puro) + index.ts (carga y reserva)
 │   └── public/curriculo/ ← el currículo empaquetado (generado en cada build; no se versiona)
 ├── curriculum/       ← currículum por CCAA; _estatal/ = descriptores y conexiones de los RD
+├── traductor/        ← el modelo del traductor a galego (fuera del repositorio; lo coloca scripts/preparar_traductor.mjs y nginx lo sirve tal cual en /traductor/)
 ├── scripts/          ← parse_curriculum.py · extraer_estatal.py · generar_iconos.py (todos los iconos)
+│                       lib/conexiones.js (competencia específica → descriptores operativos; puro; lo usa el empaquetado)
 │                       empaquetar_curriculo.mjs (curriculum/ → frontend/public/curriculo/)
 ├── PRIVACIDAD.md     ← qué datos se tratan y qué ve el servidor
 └── start-dev.sh      ← arranca backend (:3270) + frontend (:5173) juntos
 
 ## Invariantes que no se deben romper
+- **No hay backend, y la app no le pide ni le manda nada a ningún servidor**
+  (3.0.0, 12/12/2026; decisión de Luis: «la app es PWA y 100 % local salvo
+  para servir modelos de IA autoinstalables» y no debe poder haber fugas por
+  errores de construcción). Se retiraron el buzón (`transporteServidor`,
+  `SyncAutomatica`, `db/buzon.ts` y las funciones `sincronizar`,
+  `consultarEstado`, `iniciarSincronizacion`, `desbloquear`,
+  `publicarContrasenaEnBuzon`, `contrasenaDistintaDelBuzon` de `sync.ts`), la
+  cuenta (`auth/AuthProvider`, `pages/Auth/CallbackPage`, las cabeceras de
+  sesión), la reserva del currículo (`curriculo/index.ts` solo lee el
+  paquete) y la del PDF de PROENS (si el aparato no lo lee, se dice y no se
+  envía). El directorio `backend/` ya no existe. **Lo único que la app pide
+  a la red son ficheros fijos**: los suyos y, con la ayuda de traducción
+  encendida, `/traductor/manifiesto.json` y los ficheros que nombra
+  (`traductor/motor.ts`, `RUTA_TRADUCTOR`; la app valida nombres, tamaños y
+  huellas, y la respuesta de una SPA —un HTML con 200— no vale como
+  manifiesto). `sync-directo.test.mjs` y `emparejar-ui.test.mjs` fallan con
+  una sola petición a `/api/`; `traductor-ficheros.test.mjs` vigila el
+  manifiesto. **Un `fetch` nuevo a una ruta que no sea un fichero fijo es un
+  error.** Todo lo que más abajo habla del buzón, de la cuenta, de
+  `MICLASE_BUZON`, de `routes/…` o de reiniciar el backend es historia: se
+  conserva porque explica decisiones, no porque siga existiendo. Las PWA
+  anteriores a la 3.0.0 preguntan `/api/sync/disponible` y un 404 lo toman
+  por «buzón abierto»: el servidor web tiene que seguir contestando
+  `{"abierto":false}` con un fichero fijo.
 - **Ids por rango de dispositivo** (`db/ids.ts`): nunca usar el autoincremento de
   Dexie para crear registros. Todo alta pasa por `nuevo()` en `queries.ts`, que
   asigna `id`, `updated_at` y `deleted_at`. Sin esto, dos dispositivos que
@@ -2747,9 +2765,7 @@ edumind_miclase/
   para abrir Xcode o Android Studio — requieren macOS o Android Studio).
   Capacitor 8 necesita Node ≥ 22: en el servidor (Node 20) solo se compila la web.
 - Compilar iOS sin abrir Xcode: ver DESPLIEGUE.md, «Compilar en el Mac» (xcodebuild)
-- Backend solo: `npm run dev:backend` (puerto 3270)
-- Frontend solo: `npm run dev:frontend` (puerto 5173)
-- Seed DB: `npm run seed`
+- Desarrollo: `npm run dev:frontend` (puerto 5173). No hay backend ni base que sembrar.
 - Empaquetar el currículo para la app a mano: `npm run curriculo` (el build lo hace solo)
 - Build: `npm run build`
 - Subir la versión antes de desplegar: `npm run version:subir -- parche` (o `menor`, `mayor`)
@@ -2757,13 +2773,13 @@ edumind_miclase/
   tras desplegar y subir la etiqueta; `--comprobar` dice si la descarga responde)
 
 ## Archivos críticos — pedir confirmación SIEMPRE antes de tocar
-- `backend/data/miclase.db` — base de datos principal
-- `backend/.env` — nunca tocar sin confirmación explícita
-- `backend/src/plugins/auth.js` / `routes/auth.js` — auth dual local + OIDC, y exportación AES-256
+- La configuración del servidor web (nginx) y cualquier fichero de sistema.
+- `traductor/` — el modelo del traductor que se sirve en producción (no está en el repositorio).
+- `frontend/src/db/sync.ts` y `frontend/src/auth/crypto.ts` — el cifrado de la sincronización y de la copia `.miclase`.
 
 ## Pruebas
-`npm test` monta backend y servidor de desarrollo en puertos libres, corre las
-doce suites y lo apaga todo. Se niega a arrancar contra la BD de producción.
+`npm test` monta el servidor de desarrollo en un puerto libre, corre todas las
+suites y lo apaga. No hay backend ni base de datos que montar.
 `npm run test:rapido` para el bucle corto (4 s), `npm run test:prod` contra la
 web ya desplegada. Las rápidas se lanzan solas en `git commit` y `git push`
 vía `.githooks/`. **La tanda completa (unos 15 min) se pasa una vez, en el CI
@@ -2775,35 +2791,29 @@ fuerzan en el servidor. Decisión de Luis (dic 2026): corría cuatro veces por
 despliegue. Entre pasos, solo la suite afectada: `npm test -- --solo=<nombre>`.
 
 ## Estado — EN PRODUCCIÓN
-Desplegada en https://miclase.edumind.es (verificado 2026-08-24):
-- nginx: `/etc/nginx/sites-enabled/miclase.edumind.es.conf` — sirve `frontend/dist` (SPA + PWA) y proxy `/api` → 127.0.0.1:3270
-  - `miclase-security-headers.inc` — cabeceras de seguridad. **Se incluye dentro de
-    cada `location`**: nginx descarta las heredadas del `server` en cuanto un bloque
-    hijo declara su propio `add_header`, y así la SPA se servía sin CSP.
-  - `miclase-proxy.inc` — ajustes del proxy, compartidos por los cuatro `location` de `/api/`
-  - `/etc/nginx/conf.d/miclase-rate-limit.conf` — zonas `limit_req` (auth 10r/m, sync 120r/m, resto 60r/m; 429)
-- systemd: `edumind-miclase-api.service` — backend Fastify con NODE_ENV=production.
-  Los secretos (`JWT_SECRET`, `AUTHENTIK_CLIENT_SECRET`) **no están en el unit**:
-  viven en `RUTA_SECRETOS/miclase-api.env` con permisos 600.
+Desplegada en https://miclase.edumind.es.
+- El servidor web (nginx) sirve `frontend/dist` (SPA + PWA) y la carpeta
+  `traductor/` como ficheros fijos. Las cabeceras de seguridad se incluyen
+  dentro de cada `location`: nginx descarta las heredadas del `server` en
+  cuanto un bloque hijo declara su propio `add_header`.
+- **No hay servicio de MiClase**: ni proceso Node, ni base de datos, ni
+  secretos. (El servicio `edumind-miclase-api` y el proxy de `/api/` se
+  retiran al desplegar la 3.0.0; ver DESPLIEGUE.md, «Sin backend».)
 - Despliegue: `./desplegar.sh` (pruebas → compila en `frontend/releases/…` →
   cambia el enlace simbólico de golpe → comprueba → vuelve atrás si falla).
   `./desplegar.sh --volver` deshace. Nunca automático.
-- **El árbol de trabajo ES producción**: systemd ejecuta `backend/src` desde
-  este mismo directorio, así que un `git checkout` de otra rama cambia el
-  backend en el siguiente `systemctl restart`. El frontend ya no: `frontend/dist`
-  es un enlace simbólico a la versión publicada en `frontend/releases/`, y solo
-  cambia cuando lo cambia `desplegar.sh`.
+- `frontend/dist` es un enlace simbólico a la versión publicada en
+  `frontend/releases/`, y solo cambia cuando lo cambia `desplegar.sh`: cambiar
+  de rama en el árbol de trabajo no cambia lo que se sirve.
 
 ## Lo que NO hacer
 - No hacer `npm install` sin avisar
 - No compilar a mano sobre `frontend/dist`: usar `./desplegar.sh`
-- No tocar `backend/.env` sin confirmación
 - No asumir que está desplegado en producción sin comprobarlo primero
-- No hacer `fetch` de `/api/curriculum` desde una pantalla: todo pasa por
-  `src/curriculo/`, que lee el currículo empaquetado y deja el servidor de reserva
+- No pedir el currículo por otra vía que `src/curriculo/`, que lee el
+  empaquetado en la app. No hay servidor al que pedírselo
 - No añadir versiones nuevas al esquema Dexie sin un `upgrade()` que selle
   `updated_at` en los registros existentes (la v9 es la de tutorías y la v10 la de planificación y la v11 la de equipos). Una tabla nueva va además en
-  `TABLAS_SINC`, en `exportarDatos`/`importarDatos`, en la lista blanca del
-  backend (`routes/sync.js`) y en las pruebas que leen la versión
+  `TABLAS_SINC`, en `exportarDatos`/`importarDatos`, en `suprimirAlumno` si
+  guarda algo de un alumno, y en las pruebas que leen la versión
   (`migracion.test.mjs`, `e2e.test.mjs`, `diario-ui.test.mjs`)
-- No probar la sincronización contra la BD de producción: usar una copia

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import Marca from '@/components/Marca'
 import { Routes, Route, NavLink, Navigate, useLocation, useSearchParams } from 'react-router-dom'
-import { AuthProvider, useAuth } from '@/auth/AuthProvider'
 import { ClaseActivaProvider, useClaseActiva } from '@/contexto/ClaseActiva'
 import Dashboard from '@/pages/Dashboard/Dashboard'
 import GruposPage from '@/pages/Grupos/GruposPage'
@@ -13,12 +12,10 @@ import TutoriasPage from '@/pages/Tutorias/TutoriasPage'
 import PlanificacionPage from '@/pages/Planificacion/PlanificacionPage'
 import EscanearPage from '@/pages/Escanear/EscanearPage'
 import SincronizarPage from '@/pages/Sincronizar/SincronizarPage'
-import CallbackPage from '@/pages/Auth/CallbackPage'
 import BarraClase from '@/components/BarraClase'
 import ExportImport from '@/components/ExportImport'
 import EstadoConexion from '@/components/EstadoConexion'
 import ActualizacionApp from '@/components/ActualizacionApp'
-import SyncAutomatica from '@/components/SyncAutomatica'
 import CopiaAutomatica from '@/components/CopiaAutomatica'
 import NoEncontrada from '@/pages/NoEncontrada'
 import InstalarPage from '@/pages/Instalar/InstalarPage'
@@ -99,7 +96,6 @@ function IrAlAlumnado() {
 }
 
 function Layout() {
-  const { modo, nombre, iniciarLogin, cerrarSesion, loginDisponible } = useAuth()
   const t = useT()
   const { pathname } = useLocation()
   const barra = usarBarra(pathname)
@@ -144,7 +140,6 @@ function Layout() {
       <Route path="/informes"      element={<InformesPage />} />
       <Route path="/sincronizar"   element={<SincronizarPage />} />
       <Route path="/instalar"      element={<InstalarPage />} />
-      <Route path="/auth/callback" element={<CallbackPage />} />
       {/* Sin esto, una URL desconocida pintaba el marco con el contenido vacío */}
       <Route path="*"              element={<NoEncontrada />} />
     </Routes>
@@ -154,7 +149,6 @@ function Layout() {
       {exportOpen && <ExportImport onClose={() => setExportOpen(false)} />}
       <EstadoConexion />
       <ActualizacionApp />
-      <SyncAutomatica />
       <CopiaAutomatica />
       <ElegirIdioma />
     </>
@@ -207,46 +201,14 @@ function Layout() {
 
         {/* Panel de auth / backup en la parte baja del sidebar */}
         <div className="sidebar-panel">
-          {modo === 'cargando' && (
-            <div className="sidebar-panel-texto" style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{t('menu.cargando')}</div>
-          )}
-
-          {modo === 'local' && (
-            <div>
-              <div className="sidebar-panel-texto" style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
-                {t('menu.modoLocal')}
-              </div>
-              <button className="sidebar-btn" onClick={() => setExportOpen(true)} title={t('menu.exportarTitulo')}>
-                📦 <span className="sidebar-panel-texto">{t('menu.exportar')}</span>
-              </button>
-              {loginDisponible && (
-                <button className="sidebar-btn sidebar-btn--tenue" onClick={iniciarLogin} title={t('menu.conectar')}>
-                  🔑 <span className="sidebar-panel-texto">{t('menu.conectar')}</span>
-                </button>
-              )}
+          <div>
+            <div className="sidebar-panel-texto" style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
+              {t('menu.modoLocal')}
             </div>
-          )}
-
-          {modo === 'authentik' && (
-            <div>
-              <div className="sidebar-panel-texto" style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', fontWeight: 600, marginBottom: 4 }}>
-                🟢 {nombre}
-              </div>
-              <div className="sidebar-panel-texto" style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 8 }}>
-                {t('menu.conectado')}
-              </div>
-              <button className="sidebar-btn" onClick={() => setExportOpen(true)} title={t('menu.exportarTitulo')}>
-                📦 <span className="sidebar-panel-texto">{t('menu.exportar')}</span>
-              </button>
-              <button
-                onClick={cerrarSesion}
-                className="sidebar-panel-texto"
-                style={{ width: '100%', background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', fontSize: 11, cursor: 'pointer', textAlign: 'left', padding: '4px 0' }}
-              >
-                {t('menu.cerrarSesion')}
-              </button>
-            </div>
-          )}
+            <button className="sidebar-btn" onClick={() => setExportOpen(true)} title={t('menu.exportarTitulo')}>
+              📦 <span className="sidebar-panel-texto">{t('menu.exportar')}</span>
+            </button>
+          </div>
           <SelectorIdioma />
           {/* Desde la 2.0.0 el aspecto por defecto es Lámina: quien eligió el de siempre vuelve desde aquí */}
           <button
@@ -291,10 +253,8 @@ function Layout() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ClaseActivaProvider>
-        <Layout />
-      </ClaseActivaProvider>
-    </AuthProvider>
+    <ClaseActivaProvider>
+      <Layout />
+    </ClaseActivaProvider>
   )
 }

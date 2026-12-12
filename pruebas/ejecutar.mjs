@@ -7,12 +7,10 @@
  *   npm test -- --solo=<nombre> --conservar   una suite, y guarda sus capturas
  *
  * Qué resuelve, que antes había que hacer a mano y salía mal:
- *  - Monta el backend y el servidor de desarrollo en puertos libres, espera a
- *    que respondan de verdad y los mata al terminar. Con puertos fijos y `&`
+ *  - Monta el servidor de desarrollo en un puerto libre, espera a que
+ *    responda de verdad y lo mata al terminar. Con puertos fijos y `&`
  *    quedaban procesos vivos entre tandas: una llegó a dar «todo correcto»
- *    contra un backend anterior a los cambios.
- *  - Copia la base de datos a un directorio temporal y **se niega a arrancar**
- *    si alguien apunta a la de producción.
+ *    contra código anterior a los cambios. No hay backend: la app es local.
  *  - Da un resumen al final, no un muro de texto donde el fallo se pierde.
  */
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -21,8 +19,6 @@ import { join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { arrancar, esperarA, pararTodo, puertoLibre, RAIZ } from './lib/entorno.mjs'
 
-const SECRETO = 'clave_de_pruebas_de_al_menos_32_caracteres'
-const BD_PRODUCCION = resolve(RAIZ, 'backend/data/miclase.db')
 
 const argumentos = new Set(process.argv.slice(2))
 const soloRapidas = argumentos.has('--rapido')
@@ -318,30 +314,11 @@ async function principal() {
       { BUNDLE_LECTOR: lectorHoja, HOJA_DEMO: hojaDemo })
   }
 
-  // ── Con backend y servidor de desarrollo ───────────────────────────
+  // ── Con el servidor de desarrollo ──────────────────────────────────
+  // No hay backend que montar: la app es local y el servidor solo reparte
+  // ficheros (se retiró el 12/12/2026).
   if (!soloRapidas && !soloProduccion) {
-    console.log('\nCon backend y servidor de desarrollo')
-
-    const bd = join(scratch, 'prueba.db')
-    if (resolve(bd) === BD_PRODUCCION) throw new Error('jamás contra la BD de producción')
-    cpSync(BD_PRODUCCION, bd)
-    // La copia se vuelve a sembrar con el currículo del árbol de trabajo: si
-    // no, las pruebas verían el de producción, anterior a los cambios. Va
-    // siempre, también con --solo: las suites del currículo dependen de ella.
-    {
-      const inicio = Date.now()
-      const { bien, salida } = await correr('node', ['backend/src/db/seed.js'], { DB_PATH: bd })
-      const seg = ((Date.now() - inicio) / 1000).toFixed(1)
-      console.log(gris('  carga del currículo (seed)… ') + (bien ? verde(`✓ ${seg}s`) : rojo(`✗ ${seg}s`)))
-      if (!bien) resultados.push({ nombre: 'carga del currículo (seed)', bien, salida, seg })
-    }
-
-    const puertoApi = await puertoLibre()
-    const api = `http://127.0.0.1:${puertoApi}`
-    const backend = arrancar('backend de pruebas', 'node', ['backend/src/index.js'], {
-      env: { PORT: String(puertoApi), DB_PATH: bd, NODE_ENV: 'development', JWT_SECRET: SECRETO },
-    })
-    await esperarA(`${api}/api/health`, { proceso: backend })
+    console.log('\nCon el servidor de desarrollo')
 
     const puertoWeb = await puertoLibre()
     const base = `http://127.0.0.1:${puertoWeb}`
@@ -352,35 +329,14 @@ async function principal() {
     // primero a IPv6, y entonces nadie contesta en 127.0.0.1.
     const web = arrancar('servidor de desarrollo', 'npx',
       ['vite', '--host', '127.0.0.1', '--port', String(puertoWeb), '--strictPort'],
-      { cwd: 'frontend', env: { VITE_API_TARGET: api } })
+      { cwd: 'frontend' })
     // Margen amplio: en una máquina limpia, la primera vez que arranca vite
     // tiene que preparar las dependencias y tarda bastante más que aquí.
     await esperarA(base, { proceso: web, intentos: 240 })
-    console.log(gris(`  api ${api} · web ${base}`))
+    console.log(gris(`  web ${base}`))
 
-    const entorno = { SYNC_API: `${api}/api/sync`, API: api, BASE: base }
-    await suite('buzón del servidor', 'node', ['pruebas/sync.test.mjs'], entorno)
-    await suite('competencias clave en el currículo del servidor', 'node', ['pruebas/competencias-clave-api.test.mjs'], entorno)
-    const curriculoVsServidor = join(scratch, 'curriculo-vs-servidor.mjs')
-    await paquete('pruebas/curriculo-vs-servidor.test.ts', curriculoVsServidor, ['--platform=node', '--format=esm'])
-    await suite('currículo empaquetado frente al servidor', 'node', [curriculoVsServidor], entorno)
-
-    // Un segundo backend, sobre su propia copia, con el buzón cerrado.
-    const bdCerrado = join(scratch, 'prueba-cerrado.db')
-    cpSync(BD_PRODUCCION, bdCerrado)
-    const puertoCerrado = await puertoLibre()
-    const dirTraductor = join(scratch, 'traductor-de-mentira')
-    const apiCerrado = `http://127.0.0.1:${puertoCerrado}`
-    const cerrado = arrancar('backend con el buzón cerrado', 'node', ['backend/src/index.js'], {
-      // De paso, con una carpeta del traductor propia y vacía: la llena su prueba
-      env: { PORT: String(puertoCerrado), DB_PATH: bdCerrado, NODE_ENV: 'development', JWT_SECRET: SECRETO, MICLASE_BUZON: 'cerrado', MICLASE_TRADUCTOR_DIR: dirTraductor },
-    })
-    await esperarA(`${apiCerrado}/api/health`, { proceso: cerrado })
-    await suite('buzón cerrado por configuración', 'node', ['pruebas/buzon-cerrado.test.mjs'],
-      { ...entorno, API_CERRADO: apiCerrado, JWT_SECRET: SECRETO })
-    await suite('modelo del traductor a galego en el servidor', 'node', ['pruebas/traductor-api.test.mjs'],
-      { ...entorno, API_TRADUCTOR: apiCerrado, DIR_TRADUCTOR: dirTraductor })
-    await suite('texto de un PDF de PROENS', 'node', ['pruebas/proens-api.test.mjs'], entorno)
+    const entorno = { BASE: base }
+    await suite('modelo del traductor a galego como ficheros fijos', 'node', ['pruebas/traductor-ficheros.test.mjs'], entorno)
     await suite('importar PROENS desde la interfaz', 'node', ['pruebas/proens-ui.test.mjs'], entorno)
     await suite('importar rúbrica desde la interfaz', 'node', ['pruebas/rubrica-importar-ui.test.mjs'], entorno)
     await suite('banco de rúbricas', 'node', ['pruebas/rubrica-banco-ui.test.mjs'], entorno)
@@ -439,8 +395,6 @@ async function principal() {
     await suite('interfaz', 'node', ['pruebas/e2e.test.mjs'], entorno)
     await suite('migración de esquema', 'node', ['pruebas/migracion.test.mjs'], entorno)
     await suite('escáner sin detector nativo', 'node', ['pruebas/escaner-sin-detector.test.mjs'], entorno)
-    await suite('sync por buzón, dos dispositivos', 'node', ['pruebas/sync-dos-dispositivos.test.mjs'], entorno)
-    await suite('buzón: publicar la contraseña creada sin él', 'node', ['pruebas/buzon-publicar-ui.test.mjs'], entorno)
     await suite('sync directa, sin servidor', 'node', ['pruebas/sync-directo.test.mjs'], entorno)
     await suite('emparejamiento por pantalla', 'node', ['pruebas/emparejar-ui.test.mjs'], entorno)
     await suite('sincronizar sin silencios', 'node', ['pruebas/sync-sin-silencios.test.mjs'], entorno)

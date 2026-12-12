@@ -7,15 +7,11 @@
  * por el service worker. Así la PWA califica sin red y sin servidor, con
  * cualquier comunidad de `curriculum/`.
  *
- * El servidor (`/api/curriculum`, por `api()`) queda de reserva: solo se le
- * pide algo si la comunidad no está en el índice o un paquete no se puede
- * leer. Sin paquete y sin servidor, cada función devuelve vacío y lanza, para
- * que la pantalla lo diga (`errorCurriculo`).
- *
- * Nadie más hace `fetch` de `/api/curriculum`: una pantalla que lo hiciera
- * volvería a depender de la red.
+ * No hay servidor de reserva (se retiró el 12/12/2026): si la comunidad no
+ * está en el índice o un paquete no se puede leer, cada función lanza, para
+ * que la pantalla lo diga (`errorCurriculo`). La app no le pide el currículo
+ * a nadie.
  */
-import { api } from '@/api'
 import {
   asignaturasDelIndice, clavePaquete, comunidadesDelIndice, criteriosDelPaquete, cursosDelIndice,
   normalizarCurso, saberesDelPaquete, VERSION_PAQUETE,
@@ -67,29 +63,15 @@ async function paqueteSaberes(clave: string): Promise<PaqueteSaberes> {
   return recordar(`saberes:${clave}`, () => leerJson<PaqueteSaberes>(`${RUTA_PAQUETES}/saberes/${clave}.json`))
 }
 
-/** Reserva: el servidor, por `api()`. Lanza si no responde. */
-async function servidor<T>(ruta: string, q: Record<string, string>): Promise<T> {
-  const r = await fetch(api(`/api/curriculum/${ruta}?${new URLSearchParams(q)}`))
-  if (!r.ok) throw new Error(`servidor: ${r.status}`)
-  return r.json()
-}
-
 /**
- * Primero el paquete; si la comunidad no está en el índice o el paquete no
- * llega, el servidor. Si tampoco, el error del paquete, que es el que explica
- * el caso normal (sin red).
+ * Del paquete que viaja con la app, y de ningún otro sitio. Hasta la 2.19
+ * había un servidor de reserva; se retiró (12/12/2026): la app no le pide
+ * nada a nadie. Una comunidad que no está en el índice no tiene currículo.
  */
-async function conReserva<T>(local: (i: Indice) => Promise<T | null>, remoto: () => Promise<T>): Promise<T> {
-  let fallo: unknown
-  try {
-    const r = await local(await indice())
-    if (r !== null) return r
-  } catch (e) { fallo = e }
-  try {
-    return await remoto()
-  } catch (e) {
-    throw fallo ?? e
-  }
+async function conReserva<T>(local: (i: Indice) => Promise<T | null>): Promise<T> {
+  const r = await local(await indice())
+  if (r === null) throw new Error('Esa comunidad o etapa no tiene currículo en la app.')
+  return r
 }
 
 /** Comunidades con currículo empaquetado, como las escribe cada JSON («MADRID», «CyL»…). */
@@ -100,15 +82,13 @@ export async function comunidades(): Promise<string[]> {
 /** Áreas con currículo para una etapa y comunidad. */
 export function asignaturas(etapa: string, comunidad: string): Promise<AsignaturaCurriculo[]> {
   return conReserva(
-    async i => i.comunidades[comunidad] ? asignaturasDelIndice(i, etapa, comunidad) : null,
-    () => servidor('asignaturas', { etapa, comunidad }))
+    async i => i.comunidades[comunidad] ? asignaturasDelIndice(i, etapa, comunidad) : null)
 }
 
 /** Cursos con currículo para un área. */
 export function cursos(asignatura: string, etapa: string, comunidad: string): Promise<CursoCurriculo[]> {
   return conReserva(
-    async i => i.comunidades[comunidad] ? cursosDelIndice(i, asignatura, etapa, comunidad) : null,
-    () => servidor('cursos', { asignatura, etapa, comunidad }))
+    async i => i.comunidades[comunidad] ? cursosDelIndice(i, asignatura, etapa, comunidad) : null)
 }
 
 /**
@@ -123,16 +103,14 @@ export function criterios(
     async i => {
       const clave = clavePaquete(i, comunidad, etapa)
       return clave ? criteriosDelPaquete(await paqueteCriterios(clave), asignatura, cursoNorm) : null
-    },
-    () => servidor('criterios', { asignatura, curso: cursoNorm, etapa, comunidad }))
+    })
 }
 
 /** Competencias clave y descriptores operativos de la etapa. */
 export function descriptores(etapa: string, comunidad: string): Promise<DescriptoresCurriculo> {
   return conReserva(
     async () => recordar(`descriptores:${etapa}`,
-      () => leerJson<DescriptoresCurriculo>(`${RUTA_PAQUETES}/descriptores/${etapa}.json`)),
-    () => servidor('descriptores', { etapa, comunidad }))
+      () => leerJson<DescriptoresCurriculo>(`${RUTA_PAQUETES}/descriptores/${etapa}.json`)))
 }
 
 /** Bloques y saberes de un área y curso. No se precachean: se bajan al pedirlos. */
@@ -144,6 +122,5 @@ export function saberes(
     async i => {
       const clave = clavePaquete(i, comunidad, etapa)
       return clave ? saberesDelPaquete(await paqueteSaberes(clave), asignatura, cursoNorm) : null
-    },
-    () => servidor('saberes', { asignatura, curso: cursoNorm, etapa, comunidad }))
+    })
 }

@@ -11,7 +11,6 @@ const cache = new Map<string, string[]>()
 
 export async function idsDeCriterios(
   grupo: Pick<Grupo, 'curso' | 'etapa' | 'comunidad'>, asig: Pick<Asignatura, 'nombre' | 'comunidad'>,
-  _headers?: Record<string, string>,
 ): Promise<string[] | null> {
   const comunidad = asig.comunidad || grupo.comunidad
   const clave = `${asig.nombre}|${grupo.curso}|${grupo.etapa}|${comunidad}`

@@ -61,12 +61,12 @@ export type ContextoExamen = {
  * criterios en la unidad del examen) y el área. Devuelve un texto si algo
  * falta, para decirlo en vez de abrir una pantalla vacía.
  */
-export async function resolverContextoExamen(prueba_id: number, trimestre: number, headers: Cabeceras): Promise<ContextoExamen | string> {
+export async function resolverContextoExamen(prueba_id: number, trimestre: number): Promise<ContextoExamen | string> {
   const fila = await getPruebaConContexto(prueba_id)
   if (!fila) return `No hay ningún examen con el código ${prueba_id} en este aparato. Si es de otro, sincroniza primero.`
   const [alumnos, descripciones, matriz] = await Promise.all([
     getAlumnosByGrupo(fila.grupo.id!),
-    criteriosDeArea(fila.grupo, fila.asig, headers),
+    criteriosDeArea(fila.grupo, fila.asig),
     getMatrizEvaluacion(fila.asig.id!, fila.prueba.unidad_id, trimestre),
   ])
   if (!matriz) return 'No se ha podido cargar la clase del examen.'
@@ -91,7 +91,6 @@ interface Props {
 }
 
 export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrectorCerrado }: Props) {
-  const headers = useAppStore(s => s._headers)
   const [lista, setLista] = useState<PruebaConContexto[] | null>(null)
   const [recarga, setRecarga] = useState(0)
   const [ocupado, setOcupado] = useState<number | null>(null)
@@ -136,7 +135,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
   const abrir = async (prueba_id: number, que: 'imprimir' | 'corregir' | 'informe') => {
     setOcupado(prueba_id); setAviso(null)
     try {
-      const ctx = await resolverContextoExamen(prueba_id, trimestre, headers)
+      const ctx = await resolverContextoExamen(prueba_id, trimestre)
       if (typeof ctx === 'string') { setAviso(ctx); return }
       if (que === 'imprimir') setImprimir(ctx); else if (que === 'informe') setInforme(ctx); else setCorregir(ctx)
     } catch (e) {
@@ -193,7 +192,7 @@ export default function ExamenesConHoja({ trimestre, abrirCorrectorDe, onCorrect
     let criteriosCol: { id: string; descripcion: string }[] = []
     try {
       const matriz = await getMatrizEvaluacion(asig.id!, unidad?.id ?? null, trimestre)
-      const descripciones = matriz ? await criteriosDeArea(matriz.grupo, asig, headers) : new Map<string, string>()
+      const descripciones = matriz ? await criteriosDeArea(matriz.grupo, asig) : new Map<string, string>()
       const criterios = matriz ? [...matriz.porCriterio.keys()].map(id => ({ id, descripcion: descripciones.get(id) ?? '' })) : []
       const col = matriz ? columnasPorInstrumento(matriz, criterios).find(c => c.ins.instrumento_id === instrumento.id) : undefined
       criteriosCol = col?.criterios ?? []
@@ -482,7 +481,6 @@ function AreaDeExamenes({ grupo, asig, examenes, recarga, ocupado, onEditarExame
   onCambio: () => void
   onError: (texto: string) => void
 }) {
-  const headers = useAppStore(s => s._headers)
   const [unidades, setUnidades] = useState<UnidadDeArea[] | null>(null)
 
   useEffect(() => {
@@ -491,7 +489,7 @@ function AreaDeExamenes({ grupo, asig, examenes, recarga, ocupado, onEditarExame
       try {
         const us = await getUnidades(asig.id!)
         // Las descripciones vienen del currículo; sin ellas se pintan los códigos.
-        const descripciones = await criteriosDeArea(grupo, asig, headers).catch(() => new Map<string, string>())
+        const descripciones = await criteriosDeArea(grupo, asig).catch(() => new Map<string, string>())
         const filas = await Promise.all(us.map(async unidad => {
           const matriz = await getMatrizEvaluacion(asig.id!, unidad.id!, unidad.trimestre ?? 1)
           const criterios = matriz ? [...matriz.porCriterio.keys()].map(id => ({ id, descripcion: descripciones.get(id) ?? '' })) : []

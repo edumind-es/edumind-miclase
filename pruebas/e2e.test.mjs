@@ -507,7 +507,7 @@ await p.getByRole('link', { name: 'Sincronizar', exact: true }).click()
 await p.waitForTimeout(1400)
 ok(await p.getByText('Cómo funciona').isVisible(), 'explica el modelo de privacidad antes que nada')
 ok(await p.getByText(/no pasan por ningún servidor ni necesitan cuenta/).isVisible(), 'deja claro que el QR y el fichero no necesitan cuenta')
-ok(await p.getByText(/Buzón en el servidor \(opcional/).isVisible(), 'el buzón con cuenta queda como opción plegada, no como requisito')
+ok(await p.locator('[data-sin-servidor]').isVisible() && await p.getByText(/Buzón en el servidor|Conectar con EDUmind/).count() === 0, 'no hay buzón ni cuenta: nada se guarda en ningún servidor')
 ok(await p.getByRole('button', { name: 'Invitar al otro dispositivo' }).isVisible(), 'y el enlace directo está disponible sin sesión')
 await foto('18-sincronizar')
 

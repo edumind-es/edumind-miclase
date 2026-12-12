@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
 set -e
 
+# MiClase no tiene backend: la app es local y el servidor de desarrollo de
+# Vite la sirve entera (currículo empaquetado y, si está la carpeta
+# `traductor/`, el modelo del traductor como ficheros fijos).
 echo "Iniciando EDUmind MiClase en modo desarrollo…"
-echo "Backend:  http://127.0.0.1:3270"
-echo "Frontend: http://127.0.0.1:5173"
+echo "http://127.0.0.1:5173"
 echo ""
 
-# Backend en background
-(cd backend && node src/index.js) &
-BACKEND_PID=$!
-
-# Frontend con Vite
-(cd frontend && npm run dev) &
-FRONTEND_PID=$!
-
-trap "kill $BACKEND_PID $FRONTEND_PID 2>/dev/null" EXIT INT TERM
-wait
+cd frontend && exec npm run dev
