@@ -1045,7 +1045,7 @@ function PuntoDePartida({ asignaturaNombre, nivel, plantillasAbiertas, onPlantil
   )
 }
 
-function BotonPartida({ icono, titulo, texto, recomendado, onClick }: {
+export function BotonPartida({ icono, titulo, texto, recomendado, onClick }: {
   icono: string; titulo: string; texto: string; recomendado?: boolean; onClick: () => void
 }) {
   return (

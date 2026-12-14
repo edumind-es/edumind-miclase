@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado, examenListo } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -91,7 +91,7 @@ try {
   if (await selects.nth(3).inputValue() === '') await selects.nth(3).selectOption({ index: 1 })
   await dialogoNuevo.locator('[data-examen-nuevo-abrir]').click()
   await editor.waitFor({ timeout: 8000 })
-  await aparece(editor.getByLabel('Título del examen'))
+  await examenListo(editor)
   ok(await editor.locator('[data-ia-bloque="planilla"]').count() === 1, 'con puntos por pregunta, el bloque de IA es la planilla de corrección')
   await editor.locator('[data-ia-toggle]').click()
   await editor.locator('#ia-contexto').fill('1. Relaciona cada termo coa súa definición (1 punto)\n2. Elementos dun mapa (1 punto)')
@@ -129,7 +129,7 @@ try {
   await fila.waitFor({ timeout: 8000 })
   await fila.locator('[data-examen-editar]').click()
   ok(await aparece(editor), 'se abre el editor desde la lista')
-  await aparece(editor.getByLabel('Título del examen'))
+  await examenListo(editor)
   ok(await editor.getByLabel('Título del examen').inputValue() === 'Exame UD1 · O mundo que nos rodea', 'con el examen de la fila')
   ok(/O mundo que nos rodea/.test(await editor.locator('[data-destino-texto]').textContent()), 'y su unidad, no el general del instrumento')
   ok(await editor.getByLabel('Clave de la pregunta 1').inputValue() === '1-d · 2-e · 3-a · 4-c · 5-b', 'con la planilla guardada')
