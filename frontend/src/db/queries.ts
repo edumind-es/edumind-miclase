@@ -1342,6 +1342,39 @@ export async function contarColumna(instrumento_id: number, unidad_id: number, t
 export const MOTIVO_COLUMNA_VACIADA = 'Columna vaciada por el docente'
 export const MOTIVO_SUSTITUIDA_POR_EXAMEN_VINCULADO = 'Sustituida al corregir el examen de otra unidad que también cuenta en esta'
 export const MOTIVO_SUSTITUIDA_POR_OTRO_EXAMEN = 'Nota del examen que había antes en esta actividad y unidad'
+export const MOTIVO_NOTA_A_MANO = 'Nota del examen o la rúbrica, sustituida por una nota puesta a mano'
+
+/**
+ * Pone a mano la nota de una casilla que se califica con examen o rúbrica
+ * (dic 2026, petición de Luis: «a lo mejor quiero meter una nota a mano sin
+ * rúbrica ni examen»). Va a los criterios que se le den, con `sinVinculos`,
+ * como la nota directa. Lo que la casilla tenía queda como fantasma con
+ * `MOTIVO_NOTA_A_MANO`, que es también la marca por la que el panel sabe que
+ * la nota se puso a mano: recuperarla devuelve la del examen o la rúbrica.
+ * Las respuestas y las marcas NO se tocan (`niveles_rubrica` no se manda):
+ * el informe del examen sigue contando lo que el alumno contestó. Como la
+ * nota cambia, `saveCalificaciones` le quita `nota_prueba` y el instrumento
+ * cuenta la nota puesta a mano. Volver a corregir el examen la sustituye.
+ * Una casilla que ya tenía el fantasma de una nota a mano lo conserva: si
+ * no, la segunda nota a mano se llevaría la del examen.
+ */
+export async function ponerNotaAMano(
+  base: Omit<CalItem, 'criterio_id' | 'valor'>, criterios: string[], valor: number,
+): Promise<void> {
+  const items: CalItem[] = []
+  for (const criterio_id of criterios) {
+    const c = await getCalificacionUnica(base.alumno_id, base.instrumento_id, criterio_id, base.trimestre, base.unidad_id)
+    const yaAMano = c?.anterior_motivo === MOTIVO_NOTA_A_MANO && c.valor_anterior != null
+    const previo = c?.valor ?? null
+    items.push({
+      ...base, criterio_id, valor,
+      ...(yaAMano ? {}
+        : previo != null && previo !== valor ? { valor_anterior: previo, anterior_motivo: MOTIVO_NOTA_A_MANO }
+        : {}),
+    })
+  }
+  await saveCalificaciones(items, { sinVinculos: true })
+}
 
 /**
  * Lo que `vaciarColumna` ha cambiado, tal como estaba antes: es lo que
@@ -3439,6 +3472,29 @@ export async function recuperarNotaAnterior(calificacion_id: number): Promise<vo
     origen: null,
     nota_prueba: null,
   }))
+}
+
+/**
+ * Deshace `ponerNotaAMano` en los criterios dados: cada casilla que guarda
+ * debajo la nota del examen o la rúbrica vuelve a ella, sin fantasma (la nota
+ * a mano no se guarda: se quitó a propósito). Después se vuelve a anotar la
+ * nota del examen entero (`anotarNotasDePrueba`), para que el instrumento la
+ * cuente como antes. Devuelve cuántas casillas volvieron.
+ */
+export async function quitarNotaAMano(
+  base: { alumno_id: number; instrumento_id: number; trimestre: number; unidad_id: number }, criterios: string[],
+): Promise<number> {
+  let vueltas = 0
+  for (const criterio_id of criterios) {
+    const c = await getCalificacionUnica(base.alumno_id, base.instrumento_id, criterio_id, base.trimestre, base.unidad_id)
+    if (!c?.id || c.anterior_motivo !== MOTIVO_NOTA_A_MANO || c.valor_anterior == null) continue
+    await db.calificaciones.update(c.id, tocado({
+      valor: c.valor_anterior, valor_anterior: null, anterior_motivo: null, origen: null, nota_prueba: null,
+    }))
+    vueltas++
+  }
+  if (vueltas) await anotarNotasDePrueba()
+  return vueltas
 }
 
 /** Quita la nota fantasma. La nota que cuenta no se toca. */

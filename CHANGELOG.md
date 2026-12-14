@@ -13,6 +13,13 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Añadido
+- **Nota a mano sobre un examen o una rúbrica.** El panel de la casilla
+  lleva «Nota a mano» junto a la herramienta: IN · SU · BI · NT · SB o la
+  nota exacta. Con examen va a todos sus criterios; la del examen o la
+  rúbrica queda debajo y «Volver a la del examen» la devuelve. Las
+  respuestas corregidas no se borran.
+
 ## [3.0.1] — 2026-12-14
 
 ### Añadido

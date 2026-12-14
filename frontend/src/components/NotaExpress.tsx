@@ -35,16 +35,23 @@ interface Props {
   onNota: (valor: number | null) => Promise<boolean>
   /** Pasa al alumno siguiente; sin él (el último) se queda. */
   onSiguiente?: () => void
+  /**
+   * 'mano': la nota a mano sobre un examen o una rúbrica (`ponerNotaAMano`).
+   * Los mismos botones, con su texto, sin pasar de alumno y sin quitar la
+   * nota al repetir: quitarla es recuperar la del examen, desde el fantasma.
+   */
+  modo?: 'express' | 'mano'
 }
 
-export default function NotaExpress({ valor, deshabilitado, onNota, onSiguiente }: Props) {
+export default function NotaExpress({ valor, deshabilitado, onNota, onSiguiente, modo = 'express' }: Props) {
+  const aMano = modo === 'mano'
   const t = useT()
   // El panel lo monta con `key` por alumno: lo escrito para otro no se arrastra.
   const [exacta, setExacta] = useState('')
 
   const poner = async (v: number | null) => {
     // Si no se guardó, el panel ya lo dice y no se pasa de alumno.
-    if (await onNota(v) && v != null) onSiguiente?.()
+    if (await onNota(v) && v != null && !aMano) onSiguiente?.()
   }
 
   const ponerExacta = async () => {
@@ -54,9 +61,9 @@ export default function NotaExpress({ valor, deshabilitado, onNota, onSiguiente 
   }
 
   return (
-    <div data-nota-express style={{ marginBottom: 14 }}>
+    <div {...(aMano ? { 'data-nota-a-mano': '' } : { 'data-nota-express': '' })} style={{ marginBottom: 14 }}>
       <div style={{ fontSize: 12, color: 'var(--gris-600)', marginBottom: 8, lineHeight: 1.5 }}>
-        {t('celda.express.ayuda')}
+        {aMano ? t('celda.mano.ayuda') : t('celda.express.ayuda')}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {ESCALA_RAPIDA.map(e => {
@@ -64,7 +71,7 @@ export default function NotaExpress({ valor, deshabilitado, onNota, onSiguiente 
           return (
             <button key={e.sigla} type="button" data-express-calificativo={e.sigla} aria-pressed={marcado} disabled={deshabilitado}
               title={`${e.etiqueta}: ${formato(e.nota)}`}
-              onClick={() => poner(marcado ? null : e.nota)}
+              onClick={() => { if (!(aMano && marcado)) void poner(marcado ? null : e.nota) }}
               style={{
                 flex: '1 1 64px', minWidth: 56, minHeight: 52, cursor: 'pointer', fontWeight: 800, fontSize: 16,
                 border: `2px solid ${marcado ? calificativo(e.nota).color : 'var(--gris-300)'}`,
