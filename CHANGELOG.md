@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [3.1.0] — 2026-12-14
+
 ### Añadido
 - **Nota a mano sobre un examen o una rúbrica.** El panel de la casilla
   lleva «Nota a mano» junto a la herramienta: IN · SU · BI · NT · SB o la
