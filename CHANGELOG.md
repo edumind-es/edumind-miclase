@@ -20,6 +20,20 @@ sitios y sella esa sección con la versión y la fecha.
   rúbrica queda debajo y «Volver a la del examen» la devuelve. Las
   respuestas corregidas no se borran.
 
+### Cambiado
+- **Un examen nuevo pregunta por dónde empezar, como la rúbrica**: importar
+  un fichero (.md, .xlsx, .csv o .json), pegarlo, volcarlo con IA, elegir de
+  mi banco o empezar en blanco. El banco se mira en lugar del formulario, no
+  encima, y «Importar», «Mi banco» y las descargas están arriba, no al fondo.
+- **La ficha de la actividad separa «Qué es» de «Con qué la corriges»**, y
+  «Rúbrica» ya no se ofrece como tipo de actividad (las que lo tenían lo
+  conservan).
+- **«Pesos del área» enseña cuánto cuenta cada actividad en cada unidad**
+  (UD1 · UD2…), avisa de las actividades que no se usan en ninguna unidad y
+  cada botón dice qué toca: «+ Actividad en una unidad» (lleva a «Por
+  unidad»), «+ Actividad en todas las unidades» y «Proponer actividades
+  típicas». Con unidades, ya no ofrece el examen y la rúbrica generales.
+
 ## [3.0.1] — 2026-12-14
 
 ### Añadido
