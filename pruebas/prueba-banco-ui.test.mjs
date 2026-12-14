@@ -9,7 +9,7 @@
  * la copia del banco sobreviva al borrado del instrumento.
  */
 import { mkdirSync } from 'node:fs'
-import { navegadorChromium, aceptarConfirmaciones, gestorEnPesosDelArea } from './lib/entorno.mjs'
+import { navegadorChromium, aceptarConfirmaciones, gestorEnPesosDelArea, examenListo } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -86,9 +86,12 @@ try {
 
   let editor = await nuevaPrueba('Proba escrita')
   ok(!(await editor.locator('[data-banco-pruebas]').isVisible().catch(() => false)), 'con el banco vacío, el editor no lo abre solo')
-  await editor.getByRole('button', { name: '📚 Mi banco' }).click()
+  ok(await aparece(editor.locator('[data-examen-inicio]')), 'el examen vacío pregunta por dónde empezar, como la rúbrica')
+  await editor.locator('[data-examen-partida="banco"] button').click()
   ok(await aparece(editor.getByText(/Todavía no hay exámenes en tu banco/)), 'el banco vacío lo dice y explica cómo se llena')
+  ok(!(await editor.getByLabel('Título del examen').isVisible().catch(() => false)), 'el banco se mira en lugar del formulario, no encima')
   await editor.getByRole('button', { name: 'Cerrar el banco' }).click()
+  await examenListo(editor)
   await editor.getByLabel('Título del examen').fill('Os ríos de Galicia')
   // Un test con tres preguntas de 1 punto: «Repartir» deja tres; luego la clave.
   await editor.locator('label').filter({ hasText: /^Test/ }).locator('input[type="radio"]').check()
@@ -111,7 +114,11 @@ try {
 
   console.log('\n2. Elegirlo desde otro instrumento')
   editor = await nuevaPrueba('Proba de repaso')
-  ok(await aparece(editor.locator('[data-banco-pruebas]')), 'sin examen aquí y con uno en el banco, el editor abre con el banco a la vista')
+  ok(await aparece(editor.locator('[data-examen-inicio]')) && /Elegir de mi banco · 1/.test(await editor.locator('[data-examen-partida="banco"]').innerText())
+    && /recomendado/.test(await editor.locator('[data-examen-partida="banco"]').innerText()),
+    'sin examen aquí y con uno en el banco, el inicio recomienda elegirlo del banco')
+  await editor.locator('[data-examen-partida="banco"] button').click()
+  ok(await aparece(editor.locator('[data-banco-pruebas]')), 'y lo abre')
   const tarjeta = editor.locator('[data-prueba-banco="Os ríos de Galicia"]')
   await tarjeta.waitFor({ timeout: 5000 })
   ok(await tarjeta.getByText(/3 preguntas · 3 puntos · Test · con clave/).isVisible(), 'el banco lo lista con sus preguntas, puntos, tipo y clave')
@@ -136,9 +143,13 @@ try {
   ok(await editor.locator('[data-prueba-banco]').count() === 1, 'en una sola tarjeta')
 
   console.log('\n4. Guardar en el banco')
+  // El banco se mira en lugar del formulario: se cierra para volver a él.
+  await editor.getByRole('button', { name: 'Cerrar el banco' }).click()
   await editor.getByRole('button', { name: '⭐ Guardar en mi banco' }).click()
   await editor.getByText(/guardado en tu banco/).waitFor({ timeout: 5000 })
+  await editor.getByRole('button', { name: '📚 Mi banco' }).click()
   ok(await aparece(tarjeta.getByText('⭐ En el banco')), 'la tarjeta pasa a «En el banco»')
+  await editor.getByRole('button', { name: 'Cerrar el banco' }).click()
   bd = await examenesEnBD()
   const copia = bd.find(r => r.instrumento_id === 0)
   ok(bd.length === 3 && copia?.tipo === 'prueba' && copia?.area === 'Ciencias Sociales' && /6/.test(copia?.nivel || '') && copia.n === 3,
@@ -164,6 +175,7 @@ try {
   console.log('\n6. Borrar el instrumento conserva su examen en el banco')
   // Se quita la copia del banco para ver que el borrado deja una nueva.
   editor = await nuevaPrueba('Otra proba')
+  await editor.locator('[data-examen-partida="banco"] button').click()
   await editor.locator('[data-prueba-banco="Os ríos de Galicia"]').getByRole('button', { name: 'Quitar del banco' }).click()
   await editor.getByText(/quitado del banco/).waitFor({ timeout: 5000 })
   ok((await examenesEnBD()).filter(r => r.instrumento_id === 0).length === 0, 'sin copia en el banco')
@@ -179,6 +191,7 @@ try {
   ok(salvados.length === 1 && salvados[0].tipo === 'prueba' && salvados[0].area === 'Ciencias Sociales',
     'al borrar queda UNA copia en el banco (no una por instrumento), con su área', JSON.stringify(bd))
   editor = await nuevaPrueba('Nueva')
+  await editor.locator('[data-examen-partida="banco"] button').click()
   const superviviente = editor.locator('[data-prueba-banco="Os ríos de Galicia"]')
   ok(await aparece(superviviente.getByText('⭐ En el banco')), 'sigue en el banco')
   ok(!(await superviviente.getByText(/En uso en/).isVisible().catch(() => false)), 'ya sin usos')

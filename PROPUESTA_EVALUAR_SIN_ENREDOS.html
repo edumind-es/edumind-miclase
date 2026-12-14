@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta: evaluar sin enredos · EDUmind MiClase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== EDUmind-Lámina v1.0 — hoja base canónica ===== */
+:root{
+  --paper:#ece9e1; --paper-2:#e4e0d6; --card:#f4f2ec;
+  --ink:#17181a; --ink-2:#3d3f42; --ink-3:#5c5a55;
+  --rule:#17181a; --hair:#c9c4b8;
+  --m-emocional:#c05f3c; --m-social:#c19a2e; --m-fisico:#7ba24f;
+  --m-mental:#6c8fb3; --m-interior:#4a5f68;
+  --ok:#4f7a3f; --alert:#b03a2e;
+  --font-display:'Archivo','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --font-body:'Archivo','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,'SF Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;border-radius:0 !important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font:400 16.5px/1.55 var(--font-body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(20px,4vw,56px)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:52px;align-items:start}
+.aside{position:sticky;top:32px}
+
+.worlds-bar{display:grid;grid-template-columns:repeat(5,1fr);height:6px}
+.worlds-bar i:nth-child(1){background:var(--m-emocional)}
+.worlds-bar i:nth-child(2){background:var(--m-social)}
+.worlds-bar i:nth-child(3){background:var(--m-fisico)}
+.worlds-bar i:nth-child(4){background:var(--m-mental)}
+.worlds-bar i:nth-child(5){background:var(--m-interior)}
+
+.topbar{border-bottom:2px solid var(--rule);background:var(--paper)}
+.topbar .wrap{display:flex;justify-content:space-between;gap:16px;padding-top:14px;padding-bottom:14px}
+.mono{font:400 11px/1.4 var(--font-mono);text-transform:uppercase;letter-spacing:.14em;color:var(--ink-3)}
+.mono-ink{color:var(--ink);font-weight:500}
+
+.eyebrow{font:500 13px/1 var(--font-mono);letter-spacing:.06em;color:var(--ink-2);margin:44px 0 14px;text-transform:uppercase}
+h1{font-family:var(--font-display);font-weight:800;letter-spacing:-.035em;line-height:.92;
+  font-size:clamp(2.9rem,7vw,5.2rem);margin:0 0 18px;max-width:14ch}
+h1 .light{font-weight:400}
+.lede{font-size:19px;line-height:1.45;color:var(--ink-2);max-width:46ch;margin:0 0 28px}
+
+.btn{display:inline-block;background:var(--ink);color:var(--paper);text-decoration:none;
+  font:500 12px/1 var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
+  padding:17px 22px;border:2px solid var(--ink);cursor:pointer;transition:background .15s ease,color .15s ease}
+.btn:hover{background:transparent;color:var(--ink)}
+.btn-block{display:block;width:100%;text-align:center}
+.stamp{display:inline-block;border:1px solid var(--alert);color:var(--alert);
+  font:400 11px/1 var(--font-mono);text-transform:uppercase;letter-spacing:.11em;padding:11px 14px;margin-left:10px}
+
+.metastrip{display:flex;flex-wrap:wrap;border-top:1px solid var(--hair);margin-top:34px}
+.metastrip span{font:400 13px/1 var(--font-mono);color:var(--ink-2);padding:14px 22px 14px 0;
+  border-right:1px solid var(--hair);margin-right:22px}
+.metastrip span:last-child{border-right:0}
+
+.sec{margin:74px 0}
+.sec-head{display:flex;align-items:flex-start;gap:22px;margin-bottom:26px}
+.sec-num{font-family:var(--font-display);font-weight:800;font-size:40px;line-height:.9;
+  color:var(--m-mental);letter-spacing:-.03em}
+.sec-head h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:26px;
+  letter-spacing:-.02em;padding-top:12px;border-top:2px solid var(--rule);flex:1}
+.sec-lede{font-size:20px;line-height:1.45;font-weight:500;margin:0 0 26px;max-width:60ch}
+.sec p{max-width:68ch}
+
+.rules{list-style:none;margin:0 0 30px;padding:0}
+.rules li{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--hair);
+  font-size:16px;line-height:1.5}
+.rules li .dash{color:var(--ink-3);flex:none}
+
+.blabel{font:400 11px/1 var(--font-mono);text-transform:uppercase;letter-spacing:.14em;
+  color:var(--ink-3);margin:34px 0 12px}
+
+.spec{border-top:2px solid var(--rule);margin-top:26px}
+.spec div{padding:14px 0;border-bottom:1px solid var(--hair)}
+.spec dt{font:400 11px/1.3 var(--font-mono);text-transform:uppercase;letter-spacing:.14em;color:var(--ink-3);margin-bottom:5px}
+.spec dd{margin:0;font-weight:600;font-size:16px}
+
+.note{background:var(--card);border-left:3px solid var(--c,var(--ink));padding:20px 22px;margin:26px 0}
+.note .tag{display:inline-block;border:1px solid var(--c,var(--ink));color:var(--ink);
+  font:400 10px/1 var(--font-mono);text-transform:uppercase;letter-spacing:.12em;padding:5px 8px;margin-bottom:10px}
+.note p{margin:0;color:var(--ink-2)}
+.note.alert{--c:var(--alert)}
+
+.panel{border:1px solid var(--hair);background:var(--card);padding:18px}
+.panel-head{display:flex;justify-content:space-between;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:14px}
+
+table{width:100%;border-collapse:collapse;margin:24px 0;font-size:15px}
+th{background:var(--ink);color:var(--paper);font:500 11px/1.3 var(--font-mono);
+  text-transform:uppercase;letter-spacing:.1em;text-align:left;padding:12px 14px}
+td{padding:13px 14px;border-bottom:1px solid var(--hair);vertical-align:top}
+td.num{font:500 15px/1.4 var(--font-mono);white-space:nowrap}
+
+footer{border-top:2px solid var(--rule);margin-top:90px;padding:34px 0 0}
+footer .tm{font-size:11.5px;line-height:1.6;color:var(--ink-3);max-width:70ch;margin:14px 0 34px}
+
+/* ── Ampliación de esta lámina: maquetas ─────────────────────────────── */
+.mock-par{display:grid;grid-template-columns:1fr;gap:14px;margin:22px 0 8px}
+.mock{border:1px solid var(--ink);background:var(--card)}
+.mock-cab{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--ink)}
+.mock-cab.hoy{background:var(--paper-2)}
+.mock-cab.prop{background:var(--ink)}
+.mock-cab.prop .mono{color:var(--paper)}
+.mock-cuerpo{padding:12px}
+.mk-fila{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;align-items:center}
+.mk{border:1px solid var(--ink-3);font:400 11px/1 var(--font-mono);padding:6px 7px;color:var(--ink-2);background:var(--paper)}
+.mk.pri{background:var(--ink);color:var(--paper);border-color:var(--ink);padding:11px 14px;font-size:12px}
+.mk.gr{padding:11px 14px;font-size:12px}
+.mk.act{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.mk.aviso{border-color:var(--alert);color:var(--alert);width:100%}
+.mk-matriz{display:grid;gap:3px;margin-top:6px}
+.mk-matriz span{border:1px solid var(--hair);background:var(--paper);height:22px;font:400 10px/20px var(--font-mono);text-align:center;color:var(--ink-2)}
+.mk-matriz span.c{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.mk-matriz span.n{text-align:left;padding-left:6px}
+.mk-nota{font:400 12px/1.45 var(--font-body);color:var(--ink-2);margin:8px 0 0}
+.mk-alumno{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);padding:7px 0;font-size:13px}
+.mk-alumno.sel{border:2px solid var(--ink);padding:7px 8px;font-weight:600}
+.mk-niveles{display:flex;gap:4px}
+.mk-niveles span{border:1px solid var(--ink-3);font:500 11px/1 var(--font-mono);padding:8px 9px}
+.mk-niveles span.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.muestra{display:inline-block;width:64px;padding:8px 0;text-align:center;color:#fff;font:500 13px/1 var(--font-mono)}
+.fase{font:500 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--ink);padding:5px 8px;white-space:nowrap}
+
+@media (max-width:900px){
+  .cols{grid-template-columns:1fr;gap:34px}
+  .aside{position:static}
+  .sec{margin:52px 0}
+  .mock-par{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+@media print{
+  .aside,.topbar{position:static}
+  body{background:#fff}
+  .btn{display:none}
+  .mock,.sec-head,tr{break-inside:avoid}
+}
+</style>
+<style>
+.mk.tach{text-decoration:line-through;color:var(--ink-3)}
+.rej{display:grid;grid-template-columns:150px repeat(4,1fr);border-top:1px solid var(--ink);font:400 12px/1.3 var(--font-mono)}
+.rej span{border-bottom:1px solid var(--hair);padding:8px 6px}
+.rej span.h{background:var(--ink);color:var(--paper);text-transform:uppercase;letter-spacing:.08em;font-size:10.5px}
+.rej span.n{font-family:var(--font-body);font-size:13px}
+.rej span.v{color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div class="worlds-bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<header class="topbar"><div class="wrap">
+  <span class="mono mono-ink">EDUMIND · LÁMINA DE APLICACIÓN</span>
+  <span class="mono">FIG. XX — QUÉ EVALÚO · PROPUESTA 14/12/2026</span>
+</div></header>
+
+<main class="wrap">
+<p class="eyebrow">Mundo mental · organización del trabajo docente</p>
+<h1>Evaluar<br><span class="light">sin enredos</span></h1>
+<p class="lede">«Qué evalúo» mezcla tres preguntas distintas en una sola pantalla: cuánto pesa cada cosa, qué hago en cada unidad y con qué lo corrijo. La propuesta es separarlas, y que cada pantalla responda solo a una.</p>
+<div class="metastrip"><span>5 problemas</span><span>4 fases</span><span>Sin cambio de esquema</span><span>Ninguna nota cambia</span></div>
+
+<!-- 01 -->
+<section class="sec">
+<div class="sec-head"><span class="sec-num">01</span><h2>Qué falla hoy</h2></div>
+<ul class="rules">
+<li><span class="dash">—</span><span><strong>«Pesos del área» enseña un reparto que no existe en ninguna unidad.</strong> Las seis actividades de «Prueba escrita» salen juntas, a 25 · 25 · 25 · 25 %. Pero en la UD1 solo hay «Examenes» y «Recuperación»: allí «Examenes» cuenta el 100 % de la prueba escrita. El cálculo reparte entre las actividades que tienen nota en cada unidad; la pantalla no lo dice. Y aparecen actividades con «0 unidades · 0 notas» mezcladas con las de verdad.</span></li>
+<li><span class="dash">—</span><span><strong>«¿Qué haces dentro?» y «+ Actividad» no dicen qué tocan.</strong> No se sabe en qué unidad entrará la actividad ni qué criterios tendrá. En «Por unidad» la misma acción sí lo sabe.</span></li>
+<li><span class="dash">—</span><span><strong>El desplegable de tipo mezcla qué es con cómo se corrige.</strong> En una prueba escrita ofrece «Rúbrica», «Diario de aprendizaje», «Autoevaluación»… La rúbrica no es un tipo de actividad: es una herramienta para corregirla, igual que el examen.</span></li>
+<li><span class="dash">—</span><span><strong>«Examen» y «Rúbrica» abren dos pantallas que no se parecen, y las dos son la GENERAL.</strong> La rúbrica pregunta por dónde empezar (IA, plantilla, banco, fichero, en blanco). El examen abre con el banco entero desplegado, y «Importar» (que sí acepta .md) está al fondo, debajo de todas las preguntas. Además, desde la cabecera del instrumento ambos abren la herramienta «de todas las unidades», que desde el 8/12 ya no se ofrece a los exámenes nuevos.</span></li>
+<li><span class="dash">—</span><span><strong>No se puede poner una nota a mano sobre un examen.</strong> Con rúbrica, la nota a mano existe pero escondida tras el modo express; con examen, no existe.</span></li>
+</ul>
+</section>
+
+<!-- 02 -->
+<section class="sec">
+<div class="sec-head"><span class="sec-num">02</span><h2>La idea: tres preguntas, tres sitios</h2></div>
+<table>
+<tr><th>Pregunta del docente</th><th>Dónde se responde</th><th>Qué deja de estar ahí</th></tr>
+<tr><td>¿Cuánto pesa cada cosa en el área?</td><td><strong>Pesos del área</strong>: solo porcentajes, y cómo quedan en cada unidad</td><td>Criterios, colores, crear actividades, botones de examen y rúbrica</td></tr>
+<tr><td>¿Qué hago en esta unidad?</td><td><strong>Por unidad</strong>: crear, traer, quitar actividades y sus criterios (ya existe)</td><td>—</td></tr>
+<tr><td>¿Con qué lo corrijo?</td><td><strong>La ficha de la actividad</strong>: una sola puerta, igual para examen y rúbrica</td><td>El selector de tipo con «Rúbrica» y «Diario» dentro</td></tr>
+</table>
+</section>
+
+<!-- 03 -->
+<section class="sec">
+<div class="sec-head"><span class="sec-num">03</span><h2>Pesos del área, repartidos por unidad</h2></div>
+<p class="sec-lede">Arriba, lo que pesa cada instrumento en el área. Debajo, una rejilla: cada actividad y lo que cuenta de verdad en cada unidad.</p>
+<div class="mock-par">
+ <div class="mock"><div class="mock-cab prop"><span class="mono">Propuesta · Pesos del área · Matemáticas</span></div>
+ <div class="mock-cuerpo">
+  <div class="mk-fila"><span class="mk gr">Prueba escrita</span><span class="mk gr act">80 %</span><span class="mk gr">Táboa de indicadores</span><span class="mk gr act">20 %</span><span class="mk">Trimestres · Varios registros · Ajustes ▸</span></div>
+  <p class="blabel">Prueba escrita · cómo cuenta cada actividad en cada unidad</p>
+  <div class="rej">
+   <span class="h">Actividad</span><span class="h">UD1</span><span class="h">UD2</span><span class="h">UD3</span><span class="h">UD4</span>
+   <span class="n">Examenes</span><span>100 %</span><span>33 %</span><span>50 %</span><span>100 %</span>
+   <span class="n">Prueba de problemas</span><span class="v">—</span><span>33 %</span><span class="v">—</span><span class="v">—</span>
+   <span class="n">UD2 y 3 · 9/12</span><span class="v">—</span><span>33 %</span><span>50 %</span><span class="v">—</span>
+   <span class="n">Recuperación</span><span>recupera</span><span class="v">—</span><span>recupera</span><span class="v">—</span>
+  </div>
+  <div class="mk-fila" style="margin-top:12px"><span class="mk aviso">«Examen 9/12/2026» no se usa en ninguna unidad · 0 notas · [Quitar] [Llevarla a una unidad]</span></div>
+  <p class="mk-nota">Los porcentajes de dentro (25 · 25 · 25 · 25) se siguen editando, en una fila plegada «Peso relativo de cada actividad». La rejilla es lo que el cálculo ya hace: no cambia ninguna nota. La recuperación no reparte porcentaje: mejora lo de su instrumento. Pulsar una casilla lleva a esa unidad en «Por unidad».</p>
+ </div></div>
+</div>
+<div class="note"><span class="tag">Decidido al hacerlo · 14/12</span><p>Crear desde «Pesos del área» se queda, con nombres que dicen qué tocan: «+ Actividad en una unidad» (lleva a «Por unidad»), «+ Actividad en todas las unidades» (un cuaderno, la actitud…) y «Proponer actividades típicas» (el asistente, que crea un examen por unidad). Quitarlos perdía dos cosas que «Por unidad» no hace de una vez.</p></div>
+</section>
+
+<!-- 04 -->
+<section class="sec">
+<div class="sec-head"><span class="sec-num">04</span><h2>Qué es · con qué se corrige</h2></div>
+<p class="sec-lede">Dos preguntas, dos controles, en la ficha de la actividad.</p>
+<div class="mock-par">
+ <div class="mock"><div class="mock-cab hoy"><span class="mono">Hoy · un solo desplegable</span></div><div class="mock-cuerpo">
+  <div class="mk-fila"><span class="mk">Prueba escrita ✓</span><span class="mk">Rúbrica</span><span class="mk">Trabajo / Proyecto</span><span class="mk">Observación directa</span><span class="mk">Expresión oral</span><span class="mk">Autoevaluación</span><span class="mk">Actitud</span><span class="mk">Diario de aprendizaje</span><span class="mk">Portfolio</span><span class="mk">Otro</span></div>
+ </div></div>
+ <div class="mock"><div class="mock-cab prop"><span class="mono">Propuesta · ficha de la actividad</span></div><div class="mock-cuerpo">
+  <p class="blabel" style="margin-top:0">Qué es</p>
+  <div class="mk-fila"><span class="mk act">Prueba escrita</span><span class="mk">Trabajo / Proyecto</span><span class="mk">Expresión oral</span><span class="mk">Observación</span><span class="mk">Autoevaluación</span><span class="mk">Portfolio</span><span class="mk">Otro</span></div>
+  <p class="blabel">Con qué la corriges</p>
+  <div class="mk-fila"><span class="mk gr act">Examen</span><span class="mk gr">Rúbrica · lista · escala</span><span class="mk gr">Observaciones fechadas</span><span class="mk gr">Solo la nota</span></div>
+  <p class="mk-nota">El tipo propone la herramienta (prueba escrita → examen; observación → observaciones), pero el docente elige. «Rúbrica» y «Diario» salen de la lista de tipos: las actividades que ya los tengan siguen funcionando y su etiqueta se conserva.</p>
+ </div></div>
+</div>
+</section>
+
+<!-- 05 -->
+<section class="sec">
+<div class="sec-head"><span class="sec-num">05</span><h2>Una sola puerta para examen y rúbrica</h2></div>
+<p class="sec-lede">El examen vacío abre con la misma pantalla que ya tiene la rúbrica. El banco deja de tapar el formulario.</p>
+<div class="mock-par">
+ <div class="mock"><div class="mock-cab prop"><span class="mono">Propuesta · Examen de «UD3 · Potencias» · vacío</span></div><div class="mock-cuerpo">
+  <div class="mk-alumno"><span><strong>Importar un fichero</strong> · .md, .xlsx, .csv o .json (tu planilla de corrección tal cual)</span><span class="mk">Elegir fichero</span></div>
+  <div class="mk-alumno"><span><strong>Pegar el examen</strong> · texto, tabla o lo que devuelva una IA</span></div>
+  <div class="mk-alumno"><span><strong>Prepararlo con IA</strong> · copia el prompt con el área, el curso y los criterios</span></div>
+  <div class="mk-alumno"><span><strong>Elegir de mi banco</strong> · primero los de Matemáticas de 6º, con buscador</span></div>
+  <div class="mk-alumno"><span><strong>Empezar en blanco</strong></span></div>
+  <p class="mk-nota">Con un examen ya guardado se abre directo en las preguntas, y arriba (no al fondo) una barra fija: Importar · Banco · Guardar en mi banco · Imprimir. El banco se abre en su propia capa, no encima del título.</p>
+ </div></div>
+</div>
+<div class="note"><span class="tag">Por decidir</span><p>En un área con unidades, quitar los botones «Examen» y «Rúbrica» de la cabecera del instrumento (abren la versión general). La herramienta se define en cada actividad y unidad. Los generales que ya existen siguen contando y se pueden abrir desde «Exámenes y pruebas».</p></div>
+</section>
+
+<!-- 06 -->
+<section class="sec">
+<div class="sec-head"><span class="sec-num">06</span><h2>Nota a mano, siempre a la vista</h2></div>
+<div class="mock-par">
+ <div class="mock"><div class="mock-cab prop"><span class="mono">Propuesta · panel de la casilla · con examen</span></div><div class="mock-cuerpo">
+  <div class="mk-fila"><span class="mk gr act">Examen · 6,4</span><span class="mk gr">Corregir</span><span class="mk gr">Nota a mano</span></div>
+  <div class="mk-fila"><span class="mk">IN 3</span><span class="mk">SU 5</span><span class="mk">BI 6</span><span class="mk">NT 7,5</span><span class="mk">SB 9,5</span><span class="mk">Nota exacta: ___</span></div>
+  <p class="mk-nota">Guarda como la nota directa de siempre (mismos criterios, sin vínculos). La que había queda como fantasma, recuperable. Las respuestas del examen se conservan y la casilla dice «puesta a mano · el examen daba 6,4». Con rúbrica es lo mismo, sin tener que activar el modo express.</p>
+ </div></div>
+</div>
+<div class="note"><span class="tag">Por decidir</span><p>Con una nota a mano sobre un examen corregido, ¿el informe del examen sigue contando a ese alumno por sus respuestas? Propongo que sí: el informe mira lo que contestó; la nota del área, lo que tú decidiste.</p></div>
+</section>
+
+<!-- 07 -->
+<section class="sec">
+<div class="sec-head"><span class="sec-num">07</span><h2>Fases</h2></div>
+<table>
+<tr><th>Fase</th><th>Qué</th><th>Riesgo</th></tr>
+<tr><td class="num">1</td><td>Nota a mano visible en el panel (también con examen)</td><td>Bajo: usa el guardado de siempre</td></tr>
+<tr><td class="num">2</td><td>Puerta única del examen; importar y banco arriba</td><td>Bajo: solo cambia el orden de la pantalla</td></tr>
+<tr><td class="num">3</td><td>Separar «qué es» de «con qué se corrige» en la ficha</td><td>Medio: toca la ficha y los formularios de alta</td></tr>
+<tr><td class="num">4</td><td>Pesos del área: rejilla por unidad, crear solo en «Por unidad», sin botones de herramienta general</td><td>Medio: reorganiza el gestor; el cálculo no se toca</td></tr>
+</table>
+<p>Como siempre: un commit por fase y un solo PR al final. Ninguna fase cambia el esquema ni una nota ya calculada.</p>
+</section>
+</main>
+
+<footer><div class="wrap"><span class="mono">EDUmind MiClase · propuesta de diseño · sin implementar</span>
+<p class="tm">EDUmind® es una marca registrada. Documento de trabajo.</p></div></footer>
+</body></html>

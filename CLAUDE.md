@@ -1634,6 +1634,45 @@ edumind_miclase/
   el modelo ni otras actividades. «Exámenes y pruebas» los enseña en
   `[data-modelo-serie]`. Los exámenes del banco se siguen eligiendo dentro
   del editor de examen. Prueba: `rubrica-unidad-ui.test.mjs`.
+- **«Evaluar sin enredos»** (14/12/2026, `PROPUESTA_EVALUAR_SIN_ENREDOS.html`;
+  Luis: «Qué evalúo» mezclaba pesos, unidades y herramientas). (1) **Nota a
+  mano sobre examen o rúbrica**: `[data-nota-a-mano-abrir]` en el panel de la
+  casilla abre `NotaExpress` con `modo="mano"` (`[data-nota-a-mano]`, sin
+  pasar de alumno ni quitar al repetir) y guarda con `ponerNotaAMano`
+  (`queries.ts`): con examen, en todos sus criterios; la nota anterior queda
+  como fantasma con `MOTIVO_NOTA_A_MANO`, que es también la marca de «puesta
+  a mano» (`data-nota-de="mano"`, `[data-nota-puesta-a-mano]`); una segunda
+  nota a mano conserva el fantasma del examen. Las respuestas no se tocan;
+  `nota_prueba` cae al cambiar la nota. `quitarNotaAMano`
+  (`[data-nota-a-mano-quitar]`, «Volver a la del examen») devuelve la nota y
+  llama a `anotarNotasDePrueba`. Recorregir el examen la sustituye. (2) **Un
+  examen sin guardar ni tocar abre con `InicioExamen`** (`[data-examen-inicio]`,
+  `[data-examen-partida="importar|pegar|ia|banco|blanco"]`, con `BotonPartida`
+  de `RubricaEditor`): ojo, un examen nuevo ya trae diez preguntas de
+  plantilla, así que «vacío» es `cargadaId == null && !sucio && !partida`. El
+  banco ya no se abre solo: el inicio lo recomienda si hay alguno, y abierto
+  SUSTITUYE al formulario. «Mi banco», «Importar», las descargas y
+  «Compartir» van en `[data-examen-barra]`, arriba. Las pruebas esperan al
+  editor con `examenListo(editor)` de `pruebas/lib/entorno.mjs`, que pulsa
+  «Empezar en blanco» si sale el inicio. (3) **Qué es · con qué se corrige**:
+  la ficha dice «Qué es» y «Con qué la corriges» (antes del peso), y los
+  selectores de tipo de una ACTIVIDAD (`FamiliaHijos`, `FichaActividad`,
+  `QueEvaluoPorUnidad`) usan `tiposParaElegir(actual)`, que quita «Rúbrica»
+  (`TIPOS_RETIRADOS_DE_LA_ELECCION`) salvo a quien ya la tiene. Los de un
+  INSTRUMENTO siguen con la lista entera: crear uno de tipo rúbrica abre su
+  rúbrica. (4) **«Pesos
+  del área» por unidad**: con unidades, `FamiliaHijos` recibe `onIrPorUnidad`
+  y enseña `[data-reparto-unidades]` (`repartoPorUnidad`, `db/repartoUnidades.ts`,
+  puro: porcentajes de `porcentajesEnFamilia` entre las actividades que se
+  usan en cada unidad, «recupera» para la recuperación; cabeceras con
+  `etiquetaCortaDeUnidad`, que comparte `numeroDeUnidad` con el Calificador),
+  `[data-actividades-sin-unidad]` y `[data-ir-por-unidad]`. **No se quitó
+  crear desde «Pesos del área»** (era la propuesta): «+ Actividad en todas
+  las unidades» (`[data-hijo-nuevo]`) y el asistente («Proponer actividades
+  típicas») hacen lo que «Por unidad» no hace de una vez. Con unidades, el
+  gestor ya no enseña «Examen» y «Rúbrica» generales en la cabecera del
+  instrumento. Pruebas: `nota-a-mano-ui`, `pesos-por-unidad-ui`,
+  `reparto-unidades.test.ts`.
 - **El informe de una prueba se calcula entero en el aparato y es del grupo,
   no de nadie.** `db/informePrueba.ts` (puro, `informe-prueba.test.ts`)
   recibe la definición y las respuestas que ya guarda cada nota

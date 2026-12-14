@@ -11,6 +11,7 @@
  * billete de salida, que es como el docente corrige de verdad). El panel de la
  * casilla es el mismo en las dos; lo que cambia es por dónde se entra.
  */
+import { numeroDeUnidad } from '@/db/repartoUnidades'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import {
@@ -103,14 +104,6 @@ function recordarUnidad(asignaturaId: number, unidadId: number | null) {
     else todo[asignaturaId] = unidadId
     localStorage.setItem(CLAVE_UNIDAD, JSON.stringify(todo))
   } catch { /* sin almacenamiento: se olvida y ya */ }
-}
-/**
- * El número de la unidad: el que lleve en el nombre («UD 3», «Unidade 3.»,
- * «3. Terror na cociña») y, si no lleva ninguno, su posición en la programación.
- */
-function numeroDeUnidad(nombre: string, posicion: number): number {
-  const m = nombre.match(/^\s*(?:u\.?\s*d\.?|unidade?|ud|tema|t)?\s*(\d{1,2})\b/i)
-  return m ? Number(m[1]) : posicion + 1
 }
 /** Competencias plegadas por área, en este aparato. */
 const CLAVE_PLEGADAS = 'miclase.calificador.plegadas'

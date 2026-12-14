@@ -256,6 +256,9 @@ async function principal() {
     const nombreActividad = join(scratch, 'nombre-actividad.mjs')
     await paquete('pruebas/nombre-actividad.test.ts', nombreActividad, ['--platform=node', '--format=esm'])
     await suite('nombre de una actividad por unidad', 'node', [nombreActividad])
+    const repartoUnidades = join(scratch, 'reparto-unidades.mjs')
+    await paquete('pruebas/reparto-unidades.test.ts', repartoUnidades, ['--platform=node', '--format=esm'])
+    await suite('reparto de las actividades por unidad', 'node', [repartoUnidades])
 
     const directo = join(scratch, 'transporte-directo.mjs')
     await paquete('pruebas/transporte-directo.test.ts', directo, ['--platform=node', '--format=esm'])
@@ -343,6 +346,8 @@ async function principal() {
     await suite('banco de pruebas', 'node', ['pruebas/prueba-banco-ui.test.mjs'], entorno)
     await suite('copiar y vincular criterios', 'node', ['pruebas/copiar-vincular-ui.test.mjs'], entorno)
     await suite('modo express del panel de la casilla', 'node', ['pruebas/nota-express-ui.test.mjs'], entorno)
+    await suite('nota a mano sobre un examen', 'node', ['pruebas/nota-a-mano-ui.test.mjs'], entorno)
+    await suite('pesos del área repartidos por unidad', 'node', ['pruebas/pesos-por-unidad-ui.test.mjs'], entorno)
     await suite('copia automática en carpeta, de punta a punta', 'node', ['pruebas/copia-ui.test.mjs'], entorno)
     await suite('diario de evaluación desde la interfaz', 'node', ['pruebas/diario-ui.test.mjs'], entorno)
     await suite('calificador por instrumento', 'node', ['pruebas/calificador-instrumentos-ui.test.mjs'], entorno)
