@@ -292,6 +292,7 @@ export default function TutoriasPage() {
           inicial={editando}
           alumnos={alumnos}
           grupo={grupo}
+          trimestre={trimestre}
           onCerrar={() => { setEditando(null); cargar() }}
           onGuardado={() => cargar()}
         />

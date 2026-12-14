@@ -13,6 +13,15 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [3.0.1] — 2026-12-14
+
+### Añadido
+- **«Rellenar desde sus notas» en el formulario de la tutoría.** Con un solo
+  alumno elegido, pone en «Temas tratados» el mismo borrador que «Preparar
+  tutoría» (sus puntos fuertes y débiles del trimestre de la barra), sin
+  pisar lo escrito ni guardar nada. Antes solo se llegaba desde Seguimiento →
+  Por alumno o desde el expediente, y quedaba escondido.
+
 ## [3.0.0] — 2026-12-12
 
 ### Cambiado: MiClase ya no tiene servidor propio
