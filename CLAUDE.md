@@ -2559,6 +2559,11 @@ edumind_miclase/
   con `conTextoDePartida` (`db/tutorias.ts`, puro): en «Temas tratados», si
   no en el primer apartado, y nunca encima de algo escrito. Sin notas, la
   tutoría empieza en blanco y se dice. No guarda nada.
+  **El mismo borrador se pide desde el formulario** (14/12/2026; Luis lo
+  daba por desaparecido porque solo estaba en Seguimiento y el expediente):
+  `[data-tutoria-rellenar]` en el bloque de alumnado de `TutoriaEditor`, solo
+  con un alumno elegido y fuera de las sesiones; recibe `trimestre` de
+  `TutoriasPage`. Usa `conTextoDePartida`, no duplica si ya está y no guarda.
   **Los acuerdos pendientes van con el historial** (`HistorialTutorias`,
   `[data-historial-pendientes]`, `[data-historial-acuerdo]`: cada uno abre
   su tutoría), que además de en la ficha (`EditarAlumno`) sale en la ficha
