@@ -13,6 +13,30 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [3.1.1] — 2026-12-18
+
+### Corregido
+- **El plano de clase habla el idioma de MiClase.** AulaMap tomaba el del
+  navegador y en uno en inglés salía «Classroom plan». Ahora sigue a MiClase
+  (castellano o galego), salvo que el docente haya elegido otro idioma en el
+  selector del propio plano.
+- **Pegar tu propio examen ya no lo marca como hecho con IA.** «Pegar el
+  examen» ponía siempre «Borrador generado con IA». Ahora, junto a «Cargar
+  como examen», la casilla «Lo ha escrito una IA» dice de dónde viene: se
+  marca sola al copiar el prompt, al entrar por «Generar con IA» o al generar
+  en la app, y sale sin marcar al entrar por «Pegar el examen». Se puede
+  corregir antes de cargar.
+- **La ayuda del QR de mesa ya no manda a «Evaluar QR»**, una entrada que no
+  existe: nombra «Exámenes y pruebas» tal como sale en el menú, en castellano
+  o galego. Lo mismo en la galería de evidencias.
+- **La copia de seguridad habla bien de lo que lleva.** «Backup exportado con
+  1 grupos» pasa a «Copia de seguridad exportada con 1 clase y 1 alumno», y
+  al importar, «1 clase, 1 alumno y 0 calificaciones». En castellano y galego.
+- **El pase de lista cabe en la tablet en vertical.** Con el iPad en
+  vertical y el menú ancho, «Todos R» se salía de la tarjeta. Hasta 1024 px el
+  historial va encima del pase de lista, los botones «Todos …» saltan de línea
+  si no caben y miden 44 px de alto.
+
 ## [3.1.0] — 2026-12-14
 
 ### Añadido
