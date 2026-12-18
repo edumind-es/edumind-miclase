@@ -15,6 +15,8 @@ import EquiposClase from '@/components/EquiposClase'
 
 import { confirmar, avisar } from '@/utils/confirmar'
 import Pestanas from '@/components/comunes/Pestanas'
+import { useT } from '@/i18n'
+
 const COLORES = ['#1a4a7a','#27a35a','#d94040','#e07b10','#7b4fa6','#2ea8a0','#c07b1a']
 const CURSOS_PRIMARIA = ['1','2','3','4','5','6']
 const CURSOS_ESO = ['1','2','3','4']
@@ -405,6 +407,8 @@ function DatosClase({ grupo, onGuardado }: { grupo: any; onGuardado: () => Promi
 // ─── Pestaña: plano y QR ────────────────────────────────────────────────────
 
 function PlanoYQR({ grupo, modoAnon }: { grupo: any; modoAnon: boolean }) {
+  // El nombre de la entrada del menú sale de i18n: así no se desfasa
+  const t = useT()
   const [qrVisible, setQrVisible] = useState(false)
 
   const imprimir = async () => {
@@ -430,7 +434,7 @@ function PlanoYQR({ grupo, modoAnon }: { grupo: any; modoAnon: boolean }) {
         </h2>
         <p style={{ fontSize: 13.5, color: 'var(--gris-600)', lineHeight: 1.65, marginBottom: 12 }}>
           Imprime la hoja de QR y pega uno en cada mesa. Con el móvil o la tablet, entra en
-          <strong> Evaluar QR</strong>, apunta la cámara al código y se abre directamente el panel de ese alumno:
+          <strong> {t('menu.examenes')}</strong>, apunta la cámara al código y se abre directamente el panel de ese alumno:
           eliges el criterio, pulsas la nota y, si quieres, haces una foto de la producción como evidencia.
           Los códigos son anónimos — no llevan el nombre, así que la hoja puede estar a la vista.
         </p>

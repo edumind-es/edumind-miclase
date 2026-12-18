@@ -70,6 +70,8 @@ try {
   ok(await credito.locator('a[href="https://aulamap.github.io"]').count() === 1, 'con enlace a aulamap.github.io')
   ok(await credito.locator('a[href*="github.com/jjdeharo"]').count() === 1, 'y al autor')
   ok(await p.getByRole('button', { name: /Imprimir QR de mesas/ }).count() === 1, 'los QR de mesa siguen en la pestaña')
+  const ayudaQR = await p.getByText(/Imprime la hoja de QR/).innerText()
+  ok(/Exámenes y pruebas/.test(ayudaQR) && !/Evaluar QR/.test(ayudaQR), 'la ayuda del QR de mesa nombra la entrada del menú que existe', ayudaQR)
 
   console.log('\n2. Vista: la cuadrícula de antes, ya en mesas de AulaMap')
   await p.locator('[data-plano-mostrar]').click()

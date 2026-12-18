@@ -24,6 +24,9 @@ sitios y sella esa sección con la versión y la fecha.
   marca sola al copiar el prompt, al entrar por «Generar con IA» o al generar
   en la app, y sale sin marcar al entrar por «Pegar el examen». Se puede
   corregir antes de cargar.
+- **La ayuda del QR de mesa ya no manda a «Evaluar QR»**, una entrada que no
+  existe: nombra «Exámenes y pruebas» tal como sale en el menú, en castellano
+  o galego. Lo mismo en la galería de evidencias.
 
 ## [3.1.0] — 2026-12-14
 
