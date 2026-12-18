@@ -18,6 +18,19 @@
   }
   if (!anfitrion) return;
 
+  // Idioma: el plano habla el idioma de MiClase (es · gl), no el del
+  // navegador, salvo que el docente haya elegido otro en el selector de
+  // AulaMap (que lo guarda en «classe-lang»). No se guarda: es solo seguir
+  // a MiClase en esta apertura.
+  try {
+    var idiomaMiClase = localStorage.getItem('miclase.idioma');
+    var elegidoEnAulaMap = localStorage.getItem('classe-lang');
+    if (window.i18n && (idiomaMiClase === 'es' || idiomaMiClase === 'gl') &&
+        (!elegidoEnAulaMap || elegidoEnAulaMap === 'auto')) {
+      window.i18n.setPreference(idiomaMiClase, { save: false });
+    }
+  } catch (e) { /* sin almacenamiento: se queda la detección de AulaMap */ }
+
   var modo = anfitrion.modo === 'vista' ? 'vista' : 'editar';
   document.documentElement.classList.add('miclase', 'miclase-' + modo);
 

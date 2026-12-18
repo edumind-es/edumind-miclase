@@ -35,7 +35,10 @@ AGPL v3, sección 5: estos son los cambios respecto al original.
    a `tema-inicial.js` (la CSP de MiClase no deja ejecutar scripts en línea),
    y se cargan `miclase-puente.css` y `miclase-puente.js`.
 3. **Ficheros nuevos**: `miclase-puente.js` (el puente con MiClase y el modo
-   «vista», en el que tocar a un alumno abre su evaluación),
+   «vista», en el que tocar a un alumno abre su evaluación; además pone el
+   plano en el idioma de MiClase, es · gl, con `i18n.setPreference(…, { save:
+   false })`, salvo que el docente haya elegido otro en el selector de
+   AulaMap: `i18n.js` no se toca),
    `miclase-puente.css` (dentro de MiClase esconde lo que allí no tiene sentido:
    el selector de clases, exportar, importar, compartir y la edición de la
    lista del alumnado, que viene de MiClase), `tema-inicial.js` y este fichero.

@@ -13,6 +13,12 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Corregido
+- **El plano de clase habla el idioma de MiClase.** AulaMap tomaba el del
+  navegador y en uno en inglés salía «Classroom plan». Ahora sigue a MiClase
+  (castellano o galego), salvo que el docente haya elegido otro idioma en el
+  selector del propio plano.
+
 ## [3.1.0] — 2026-12-14
 
 ### Añadido
