@@ -474,8 +474,9 @@ export default function PruebaEditor({
     return { prueba: r.def, avisos: [...avisos, ...mas] }
   }
   const copiarPrompt = async () => {
-    await navigator.clipboard.writeText(prompt)
+    // Se marca antes de esperar al portapapeles: quien copia el prompt va a pegar lo de una IA
     setPegadoIA(true)
+    await navigator.clipboard.writeText(prompt)
     setPromptCopiado(true)
     setTimeout(() => setPromptCopiado(false), 2000)
   }

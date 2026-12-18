@@ -101,7 +101,9 @@ try {
   ok(await editor.locator('[data-borrador-ia]').count() === 0, 'el examen propio pegado no lleva el aviso de borrador de IA')
   await editor.locator('#ia-contexto').fill('1. Relaciona cada termo coa súa definición (1 punto)\n2. Elementos dun mapa (1 punto)')
   await editor.locator('[data-ia-copiar]').click()
-  ok(await editor.locator('[data-pegado-ia]').isChecked(), 'tras «Copiar prompt», «Lo ha escrito una IA» se marca sola')
+  // El portapapeles es asíncrono: se espera a la casilla en vez de mirarla al instante
+  const marcada = await p.waitForFunction(() => document.querySelector('[data-pegado-ia]')?.checked, null, { timeout: 5000 }).then(() => true, () => false)
+  ok(marcada, 'tras «Copiar prompt», «Lo ha escrito una IA» se marca sola')
   const prompt = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '')
   ok(prompt.includes('PLANILLA DE CORRECCIÓN') && prompt.includes('Relaciona cada termo') && prompt.includes('| Clave | Puntuación | Nivel 1 |'), 'el prompt lleva el examen del docente y pide la planilla con clave, puntuación y niveles')
 
