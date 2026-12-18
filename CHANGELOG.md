@@ -18,6 +18,12 @@ sitios y sella esa sección con la versión y la fecha.
   navegador y en uno en inglés salía «Classroom plan». Ahora sigue a MiClase
   (castellano o galego), salvo que el docente haya elegido otro idioma en el
   selector del propio plano.
+- **Pegar tu propio examen ya no lo marca como hecho con IA.** «Pegar el
+  examen» ponía siempre «Borrador generado con IA». Ahora, junto a «Cargar
+  como examen», la casilla «Lo ha escrito una IA» dice de dónde viene: se
+  marca sola al copiar el prompt, al entrar por «Generar con IA» o al generar
+  en la app, y sale sin marcar al entrar por «Pegar el examen». Se puede
+  corregir antes de cargar.
 
 ## [3.1.0] — 2026-12-14
 

@@ -151,6 +151,13 @@ export default function PruebaEditor({
   const [iaRespuesta, setIaRespuesta] = useState('')
   const [iaError, setIaError] = useState('')
   const [promptCopiado, setPromptCopiado] = useState(false)
+  /**
+   * ¿Lo que se pega en la caja lo escribió una IA? Marca la casilla
+   * `[data-pegado-ia]`: se marca sola al copiar el prompt, al entrar por
+   * «Generar con IA» o al generar aquí, y no al entrar por «Pegar el examen».
+   * El docente la corrige. Decide la marca del AI Act (art. 50.2).
+   */
+  const [pegadoIA, setPegadoIA] = useState(false)
   const ai = useLocalAI()
   /** Preguntas del test con las opciones desplegadas. */
   const [opcionesAbiertas, setOpcionesAbiertas] = useState<Set<string>>(new Set())
@@ -468,11 +475,16 @@ export default function PruebaEditor({
   }
   const copiarPrompt = async () => {
     await navigator.clipboard.writeText(prompt)
+    setPegadoIA(true)
     setPromptCopiado(true)
     setTimeout(() => setPromptCopiado(false), 2000)
   }
-  /** La respuesta de la IA —pegada o generada aquí— pasa a ser el examen en pantalla. */
-  const cargarRespuesta = async (texto: string) => {
+  /**
+   * Lo pegado —el examen del docente o la respuesta de una IA— o lo generado
+   * aquí pasa a ser el examen en pantalla. `deIA` decide la marca: solo lleva
+   * `generada_ia` lo que viene de una IA.
+   */
+  const cargarRespuesta = async (texto: string, deIA: boolean) => {
     setIaError('')
     try {
       // La respuesta puede venir como test escrito, como tabla o como JSON: se lee lo que sea.
@@ -480,7 +492,7 @@ export default function PruebaEditor({
       // Leída sin error: ahora sí, antes de ponerla encima de un examen guardado.
       if (!await puedeCargarEncima(false)) return
       const { prueba, avisos } = conUnidadesCasadas(leida.prueba, leida.avisos)
-      setDef({ ...prueba, titulo: prueba.titulo || def.titulo, penalizacion: prueba.tipo === 'test' ? def.penalizacion ?? prueba.penalizacion : undefined, generada_ia: true })
+      setDef({ ...prueba, titulo: prueba.titulo || def.titulo, penalizacion: prueba.tipo === 'test' ? def.penalizacion ?? prueba.penalizacion : undefined, generada_ia: deIA ? true : undefined })
       setSucio(true)
       setGenN(prueba.preguntas.length)
       setGenTotal(puntosTotales(prueba))
@@ -499,7 +511,9 @@ export default function PruebaEditor({
     try {
       const respuesta = await ai.generate(prompt, setIaRespuesta)
       if (!respuesta.trim()) { setIaError('Generación detenida: no dio tiempo a escribir nada.'); return }
-      await cargarRespuesta(respuesta)
+      // Generado en la app: siempre es de la IA.
+      setPegadoIA(true)
+      await cargarRespuesta(respuesta, true)
     } catch (e: any) {
       setIaError(e.message || 'La IA local no ha podido generar el test.')
     }
@@ -821,8 +835,8 @@ export default function PruebaEditor({
                 esTest={esTest}
                 bancoCuantos={bancoCuantos}
                 onImportar={() => importRef.current?.click()}
-                onPegar={() => { setPartida(true); setIaAbierta(true); setFocoPegar(true) }}
-                onIA={() => { setPartida(true); setIaAbierta(true) }}
+                onPegar={() => { setPartida(true); setIaAbierta(true); setFocoPegar(true); setPegadoIA(false) }}
+                onIA={() => { setPartida(true); setIaAbierta(true); setPegadoIA(true) }}
                 onBanco={() => setBancoAbierto(true)}
                 onBlanco={() => setPartida(true)}
                 ayuda={ayuda}
@@ -1097,10 +1111,14 @@ export default function PruebaEditor({
                           : 'Pega aquí la tabla que devuelve la IA. Formato:\n\n| Ítem | Pregunta | Criterio | Tipo | Máximo | Clave | Puntuación | Nivel 1 | … | Notas |\n|---|---|---|---|---|---|---|---|---|---|\n| 1 | Relaciona cada termo | CE1.1 | Respuesta cerrada | 1 | 1-d · 2-e · 3-a | 0,2 cada acerto | | | |\n\nTambién vale la tabla corta: | Pregunta | Puntos | Criterio | Clave | Corrección |'} />
                     </div>
                     {iaError && <div style={{ color: 'var(--mal-tinta)', fontSize: 12.5 }}>❌ {iaError}</div>}
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="btn-primary" style={{ fontSize: 12.5 }} onClick={() => cargarRespuesta(iaRespuesta)} disabled={!iaRespuesta.trim()} data-ia-cargar>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button className="btn-primary" style={{ fontSize: 12.5 }} onClick={() => cargarRespuesta(iaRespuesta, pegadoIA)} disabled={!iaRespuesta.trim()} data-ia-cargar>
                         📥 Cargar como examen
                       </button>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, minHeight: 44, cursor: 'pointer' }}>
+                        <input type="checkbox" data-pegado-ia checked={pegadoIA} onChange={e => setPegadoIA(e.target.checked)} />
+                        Lo ha escrito una IA
+                      </label>
                       <span style={{ fontSize: 11.5, color: 'var(--gris-500)', alignSelf: 'center' }}>Sustituye las preguntas de abajo. Después, revisa y guarda.{esTest ? '' : ' Al corregir, cada pregunta enseña su clave y su reparto.'}</span>
                     </div>
                   </div>
