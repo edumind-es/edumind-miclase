@@ -10,7 +10,7 @@ import {
   type CopiaLeida, type GrupoRecuperable, type ExamenRecuperable,
 } from '@/db/recuperarDeCopia'
 import { confirmar } from '@/utils/confirmar'
-import { useT } from '@/i18n'
+import { useT, type Clave } from '@/i18n'
 import RevisarDatos from './RevisarDatos'
 
 interface Props { onClose: () => void }
@@ -20,6 +20,8 @@ type Paso = 'menu' | 'exportar' | 'importar' | 'importar_preview' | 'recuperar' 
 export default function ExportImport({ onClose }: Props) {
   const [paso, setPaso] = useState<Paso>('menu')
   const tr = useT()
+  /** La cifra con su palabra en singular o plural: «1 clase», «2 clases». */
+  const cuantos = (n: number, uno: Clave, varios: Clave) => tr(n === 1 ? uno : varios, { n })
   /** «Revisar mis datos»: un diálogo propio, encima de este. */
   const [revisando, setRevisando] = useState(false)
   const [password, setPassword] = useState('')
@@ -65,7 +67,11 @@ export default function ExportImport({ onClose }: Props) {
       if (resultado === 'cancelado') { setMsg({ tipo: 'error', texto: 'Copia cancelada: no se ha guardado nada.' }); return }
       await registrarCopiaEnFichero()
 
-      setMsg({ tipo: 'ok', texto: `Backup exportado con ${datos.grupos?.length || 0} grupos y ${datos.alumnos?.length || 0} alumnos${conEvidencias ? '' : ', sin fotos, audios ni vídeos'}. Guárdalo en un lugar seguro.` })
+      setMsg({ tipo: 'ok', texto: tr('copia.exportada', {
+        clases: cuantos(datos.grupos?.length || 0, 'copia.clase', 'copia.clases'),
+        alumnos: cuantos(datos.alumnos?.length || 0, 'copia.alumno', 'copia.alumnos'),
+        sinEvidencias: conEvidencias ? '' : tr('copia.sinEvidencias'),
+      }) })
     } catch (e: any) {
       setMsg({ tipo: 'error', texto: e.message || 'Error al exportar.' })
     } finally {
@@ -122,7 +128,11 @@ export default function ExportImport({ onClose }: Props) {
 
       setMsg({
         tipo: 'ok',
-        texto: `Importación completada: ${datos.grupos?.length || 0} grupos, ${datos.alumnos?.length || 0} alumnos, ${datos.calificaciones?.length || 0} calificaciones.`,
+        texto: tr('copia.importada', {
+          clases: cuantos(datos.grupos?.length || 0, 'copia.clase', 'copia.clases'),
+          alumnos: cuantos(datos.alumnos?.length || 0, 'copia.alumno', 'copia.alumnos'),
+          notas: cuantos(datos.calificaciones?.length || 0, 'copia.calificacion', 'copia.calificaciones'),
+        }),
       })
     } catch (e: any) {
       if (e.name === 'OperationError') {

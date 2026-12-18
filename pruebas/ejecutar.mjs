@@ -382,6 +382,7 @@ async function principal() {
     await suite('medios grupos equilibrados desde la interfaz', 'node', ['pruebas/medios-grupos-ui.test.mjs'], entorno)
     await suite('traer pares y equipos de Hilo desde la interfaz', 'node', ['pruebas/hilo-ui.test.mjs'], entorno)
     await suite('recuperar notas de una copia sin importarla', 'node', ['pruebas/recuperar-copia-ui.test.mjs'], entorno)
+    await suite('mensajes de la copia de seguridad: singular y plural', 'node', ['pruebas/copia-mensajes-ui.test.mjs'], entorno)
     await suite('revisar mis datos desde la interfaz', 'node', ['pruebas/revisar-datos-ui.test.mjs'], entorno)
     await suite('auditoría: importar, observaciones y unidad recuperada', 'node', ['pruebas/auditoria-ui.test.mjs'], entorno)
     await suite('supresión real de un alumno', 'node', ['pruebas/suprimir-alumno-ui.test.mjs'], entorno)

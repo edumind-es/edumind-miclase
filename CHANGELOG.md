@@ -27,6 +27,9 @@ sitios y sella esa sección con la versión y la fecha.
 - **La ayuda del QR de mesa ya no manda a «Evaluar QR»**, una entrada que no
   existe: nombra «Exámenes y pruebas» tal como sale en el menú, en castellano
   o galego. Lo mismo en la galería de evidencias.
+- **La copia de seguridad habla bien de lo que lleva.** «Backup exportado con
+  1 grupos» pasa a «Copia de seguridad exportada con 1 clase y 1 alumno», y
+  al importar, «1 clase, 1 alumno y 0 calificaciones». En castellano y galego.
 
 ## [3.1.0] — 2026-12-14
 
