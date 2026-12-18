@@ -235,14 +235,15 @@ export default function SesionesPage() {
 
         {sesionActiva ? (
           <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            {/* Título y botones saltan de línea si no caben (tablet en vertical) */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
               <h3 style={{ fontSize: 15, fontWeight: 600 }}>
                 Pase de lista — {sesiones.find(s => s.id === sesionActiva)?.fecha}
               </h3>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-marcar-todos>
                 {ESTADOS.map(e => (
                   <button key={e.value} onClick={() => marcarTodos(e.value)}
-                    style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12, cursor: 'pointer', fontWeight: 700, background: e.bg, color: e.color, border: `1px solid ${e.color}30` }}>
+                    style={{ minHeight: 44, padding: '0 12px', borderRadius: 6, fontSize: 13, cursor: 'pointer', fontWeight: 700, background: e.bg, color: e.color, border: `1px solid ${e.color}30` }}>
                     Todos {e.label}
                   </button>
                 ))}

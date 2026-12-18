@@ -30,6 +30,10 @@ sitios y sella esa sección con la versión y la fecha.
 - **La copia de seguridad habla bien de lo que lleva.** «Backup exportado con
   1 grupos» pasa a «Copia de seguridad exportada con 1 clase y 1 alumno», y
   al importar, «1 clase, 1 alumno y 0 calificaciones». En castellano y galego.
+- **El pase de lista cabe en la tablet en vertical.** Con el iPad en
+  vertical y el menú ancho, «Todos R» se salía de la tarjeta. Hasta 1024 px el
+  historial va encima del pase de lista, los botones «Todos …» saltan de línea
+  si no caben y miden 44 px de alto.
 
 ## [3.1.0] — 2026-12-14
 
