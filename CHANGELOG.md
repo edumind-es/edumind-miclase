@@ -13,6 +13,24 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Corregido
+- **La traducción a galego ya no se come frases.** Con varias frases cortas en
+  un mismo párrafo, el traductor podía dejar alguna fuera o cambiarla sin
+  avisar («Le cuesta resumir. Lee despacio. La familia ayuda en casa.» salía
+  «A familia axuda en casa.»). Ahora traduce frase a frase. Conviene repasar
+  las actas traducidas antes de esta versión.
+- **El traductor conoce «Revisamos», «Acordamos», «Quedamos»…** Las dejaba sin
+  traducir y avisaba de «símbolos que no conoce». Ese aviso queda para los
+  símbolos de verdad.
+- **«1 área», no «1 áreas».** Las cifras del Inicio, la puesta en marcha, el
+  Calificador, Informes, el traductor y otros avisos concuerdan con su palabra,
+  en castellano y galego.
+
+### Cambiado
+- **La cita de David Cordones en los medios grupos** tiene la misma forma que
+  la de AulaMap: el nombre de su programa en el idioma de la app y un enlace a
+  su perfil (elCordones), además de la licencia y el código fuente.
+
 ## [3.1.1] — 2026-12-18
 
 ### Corregido
