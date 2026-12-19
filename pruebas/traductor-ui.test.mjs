@@ -212,7 +212,7 @@ try {
     ok(/^A titora informa de que Uxía mellorou a súa comprensión lectora\.\nAcórdase que a familia revisará a axenda cada venres\.$/.test(galego), 'traduce en el navegador con el modelo de Nós')
     const acuerdo = await ed.locator('[data-acuerdo-texto]').inputValue()
     ok(/^Ler quince minutos cada noite ★$/.test(acuerdo), 'y un símbolo que el modelo no conoce se queda en su sitio', acuerdo)
-    ok(/símbolos/.test(await ed.locator('[data-tutoria-msg]').innerText()), 'y lo dice')
+    ok(/(Hay|Hai) 1 símbolo que/.test(await ed.locator('[data-tutoria-msg]').innerText()), 'y lo dice, en singular')
     ok(preguntas2.some(t => /MB/.test(t)), 'preguntó antes de descargar', preguntas2[0]?.slice(0, 80))
     ok(fuera.length === 0, 'ninguna petición sale del origen', fuera.slice(0, 3).join(' '))
     const enCache = await q.evaluate(async () => {
