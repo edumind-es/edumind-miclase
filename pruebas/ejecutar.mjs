@@ -398,6 +398,7 @@ async function principal() {
     await suite('corregir por cámara desde la interfaz', 'node', ['pruebas/escaner-ui.test.mjs'], { ...entorno, HOJA_DEMO: hojaDemoUi })
     await suite('evaluación rápida: vínculos y examen', 'node', ['pruebas/evaluacion-rapida-examen.test.mjs'], entorno)
     await suite('plano de clase con AulaMap desde la interfaz', 'node', ['pruebas/plano-aulamap-ui.test.mjs'], entorno)
+    await suite('el Inicio concuerda cifras y palabras', 'node', ['pruebas/inicio-plurales-ui.test.mjs'], entorno)
     await suite('castellano o galego, e instalar MiClase', 'node', ['pruebas/idioma-ui.test.mjs'], entorno)
     await suite('interfaz', 'node', ['pruebas/e2e.test.mjs'], entorno)
     await suite('migración de esquema', 'node', ['pruebas/migracion.test.mjs'], entorno)

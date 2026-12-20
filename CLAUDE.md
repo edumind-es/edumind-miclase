@@ -1193,8 +1193,11 @@ edumind_miclase/
   repositorio (`CreditoMediosGrupos`, `[data-credito-medios-grupos]`) va
   siempre a la vista en la pestaña «Equipos» y en el diálogo, y la cabecera
   del fichero dice qué es suyo y qué cambió MiClase; las dos pruebas fallan
-  si se quita. Su repositorio declara la licencia en el README y no trae
-  fichero LICENSE: **antes de publicar en tiendas, o si Luis aún no le ha
+  si se quita. La cita tiene la misma forma que la de AulaMap: programa (con
+  su nombre en el idioma de la app, `medios.creditoPrograma`; él lo tiene en
+  los dos), autor con su perfil, licencia y código fuente. Comprobado el
+  18/12/2026: su repositorio trae `LICENSE` (AGPL-3.0); los contenidos, CC
+  BY-SA 4.0. **Antes de publicar en tiendas, o si Luis aún no le ha
   escrito, confirmarlo con el autor**. Reparte en DOS mitades, no en N
   equipos. El diálogo es `GenerarMediosGrupos` (`[data-medios-grupos-abrir]`
   en cada agrupamiento → `[data-medios-grupos]`: `[data-medios-preajuste]`,
@@ -2396,7 +2399,8 @@ edumind_miclase/
   el castellano elegido para que la pregunta no tape nada;
   `idioma-ui.test.mjs` la borra para verla. Los informes impresos y el
   currículo no se traducen (el currículo ya viene en el idioma de cada
-  comunidad).
+  comunidad). **Un plural se escribe dentro del texto**:
+  `{n} {n|alumno|alumnos}` (`traducir`), no con dos claves.
 - **MiClase se puede instalar sin EDUmind, para siempre** (nov 2026, como la
   versión descargable de Liga de Valores). `/instalar` (`InstalarPage`,
   entrada «Instalar MiClase» del menú) ofrece tres caminos: la PWA (el
@@ -2645,9 +2649,14 @@ edumind_miclase/
   una pieza distinta el modelo traduce otra cosa. Dos cosas que el motor
   original no hacía: una palabra con una pieza fuera del vocabulario (un
   emoji, «★») NO pasa por el modelo —no escribe `<unk>`, se inventa una
-  palabra— y vuelve tal cual a su sitio (`tramos`); y un párrafo de más de
-  `LIMITE_PIEZAS` (150, las del entrenamiento) se parte por frases
-  (`trocear`, `partirEnFrases`, sin `(?<=…)`: iOS 15 no lo entiende).
+  palabra— y vuelve tal cual a su sitio (`tramos`), pero antes se intenta
+  escribir con piezas más pequeñas que sí conoce (`BPE.conVocabulario`, el
+  filtro de vocabulario de subword-nmt: «Revisamos» → «Revis@@ amos»); y
+  **se traduce SIEMPRE frase a frase** (`trocear`, `partirEnFrases`, sin
+  `(?<=…)`: iOS 15 no lo entiende). Con el párrafo entero el modelo se comía
+  frases cortas sin avisar —«Le cuesta resumir. Lee despacio. La familia
+  ayuda en casa.» salía «A familia axuda en casa.»— (dic 2026): no volver a
+  juntarlas. Una frase de más de `LIMITE_PIEZAS` (150) se parte por palabras.
   **El modelo no está en el repositorio**: el backend lo reparte desde
   `MICLASE_TRADUCTOR_DIR` (`routes/traductor.js`: `/disponible`, público, y
   `/fichero/<versión>/<nombre>`, que solo sirve lo que nombra

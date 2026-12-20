@@ -78,6 +78,13 @@ try {
   ok(enlaces.includes('https://elcordones.github.io/generador-mitjos-grups/'), 'con enlace a su programa')
   ok(enlaces.includes('https://github.com/elcordones/generador-mitjos-grups'), 'y a su repositorio')
   ok(enlaces.some(h => h.includes('agpl-3.0')), 'y a su licencia')
+  ok(enlaces.includes('https://github.com/elCordones') && (await cita.innerText()).includes('(elCordones)'), 'y a su perfil, como la cita de AulaMap')
+  ok((await cita.innerText()).includes('Generador de Medios Grupos'), 'con el nombre del programa en castellano', await cita.innerText())
+  const ponerIdioma = i => p.evaluate(async i => (await import('/src/i18n/index.ts')).fijarIdioma(i), i)
+  await ponerIdioma('gl')
+  await cita.filter({ hasText: 'Xerador de Medios Grupos' }).waitFor({ timeout: 5000 }).catch(() => {})
+  ok((await cita.innerText()).includes('Xerador de Medios Grupos, de David Cordones (elCordones)'), 'y en galego, el suyo', await cita.innerText())
+  await ponerIdioma('es')
 
   console.log('\n2. Con los datos para agrupar apagados')
   ok(await dialogo.locator('[data-medios-apagado]').count() === 1, 'lo dice')

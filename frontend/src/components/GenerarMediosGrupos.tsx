@@ -25,6 +25,7 @@ import Dialogo from './comunes/Dialogo'
 import Boton from './comunes/Boton'
 
 export const URL_GENERADOR = 'https://elcordones.github.io/generador-mitjos-grups/'
+export const URL_AUTOR_GENERADOR = 'https://github.com/elCordones'
 export const URL_FUENTE_GENERADOR = 'https://github.com/elcordones/generador-mitjos-grups'
 
 const SEXOS = ['F', 'M', 'X'] as const
@@ -37,8 +38,9 @@ export function CreditoMediosGrupos() {
   return (
     <p data-credito-medios-grupos style={{ fontSize: 12, color: 'var(--gris-600)', margin: '6px 0 0', lineHeight: 1.5 }}>
       {tr('medios.creditoAntes')}{' '}
-      <a href={URL_GENERADOR} target="_blank" rel="noopener noreferrer">Generador de Mitjos Grups</a>
-      {tr('medios.creditoDe')} David Cordones.{' '}
+      <a href={URL_GENERADOR} target="_blank" rel="noopener noreferrer">{tr('medios.creditoPrograma')}</a>
+      {tr('medios.creditoDe')} David Cordones
+      {' '}(<a href={URL_AUTOR_GENERADOR} target="_blank" rel="noopener noreferrer">elCordones</a>).{' '}
       {tr('medios.creditoLicencia')}{' '}
       <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL v3</a>
       {' '}· <a href={URL_FUENTE_GENERADOR} target="_blank" rel="noopener noreferrer">{tr('medios.creditoFuente')}</a>.

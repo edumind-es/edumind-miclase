@@ -306,7 +306,7 @@ export default function InformesPage() {
             </select>
           </label>
           <span style={{ fontSize: 13, color: 'var(--gris-600)' }}>
-            {alumnos.length} alumnos · {areas.length} áreas
+            {alumnos.length} {alumnos.length === 1 ? 'alumno' : 'alumnos'} · {areas.length} {areas.length === 1 ? 'área' : 'áreas'}
           </span>
           <div style={{ flex: 1 }} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--gris-600)', cursor: 'pointer' }}>

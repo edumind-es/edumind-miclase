@@ -61,11 +61,12 @@ console.log('2. Párrafos largos: por frases y sin perder nada')
   ok(partirEnFrases('Acude a las 9.30 h con el 5.º curso y obtiene un 6,5.').length === 1, 'un punto dentro de una cifra o de «5.º curso» no corta')
   ok(partirEnFrases('Dijo «vale.» Y se fue.').length === 2 && partirEnFrases('Dijo «vale.» Y se fue.')[0] === 'Dijo «vale.» ', 'el cierre de comillas va con su frase')
   const palabras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length
-  ok(igual(trocear('Una frase corta.', palabras, 5), ['Una frase corta.']), 'lo que cabe va entero')
+  ok(igual(trocear('Una frase corta.', palabras, 5), ['Una frase corta.']), 'una frase que cabe va entera')
+  ok(trocear('Le cuesta resumir. Lee despacio. La familia ayuda en casa.', palabras).length === 3, 'un párrafo que cabe se parte igual por frases: juntas, el modelo se come alguna')
   const largo = 'Uno dos tres cuatro. Cinco seis. Siete ocho nueve diez once doce trece. Fin.'
   const trozos = trocear(largo, palabras, 6)
   ok(trozos.join('') === largo && trozos.every(t => palabras(t) <= 6), 'lo que no cabe se parte en trozos que caben, sin perder texto', JSON.stringify(trozos))
-  ok(trozos[0] === 'Uno dos tres cuatro. Cinco seis. ', 'y junta las frases mientras quepan')
+  ok(trozos[0] === 'Uno dos tres cuatro. ' && trozos[1] === 'Cinco seis. ', 'y no junta frases')
   ok(LIMITE_PIEZAS === 150, 'el límite es el del entrenamiento del modelo: 150 piezas')
 }
 
@@ -78,6 +79,17 @@ console.log('3. Lo que el modelo no conoce')
     'un símbolo desconocido no pasa por el modelo: se traduce lo de antes y lo de después', JSON.stringify(r))
   ok(igual(tramos(['fue', 'bien'], piezasDe, p => conocidas.has(p)), [{ piezas: ['fue', 'bien'] }]), 'sin nada raro, un solo tramo: la frase entera')
   ok(igual(tramos(['★', '★'], piezasDe, p => conocidas.has(p)), [{ literal: '★' }, { literal: '★' }]) && tramos([], piezasDe, () => true).length === 0, 'y solo símbolos, o nada, no pide traducir nada')
+}
+
+{
+  // Códigos de juguete: «rev»+«is» y «revis»+«amos» forman «revisamos», que no está en el vocabulario
+  const bpe = new BPE('#version: 0.2\nr e\nre v\ni s\nrev is\na m\no s</w>\nam os</w>\nrevis amos</w>\n')
+  const voc = new Set(['revis@@', 'amos', 'r@@', 'e@@'])
+  const conocida = (p: string) => voc.has(p)
+  ok(igual(bpe.aplicar(['revisamos']), ['revisamos']), 'el BPE, solo, deja «revisamos» en una pieza')
+  ok(igual(bpe.conVocabulario('revisamos', conocida), ['revis@@', 'amos']), 'con el vocabulario se escribe con las piezas que el modelo conoce')
+  ok(igual(bpe.conVocabulario('★', conocida), ['★']) && igual(bpe.conVocabulario('revisamos★', conocida), bpe.aplicar(['revisamos★'])), 'un símbolo sigue siendo desconocido, y la palabra que lo lleva, entera')
+  ok(igual(bpe.conVocabulario('revisamos', () => true), ['revisamos']), 'y una palabra que ya conoce no se toca')
 }
 
 console.log('4. Qué se traduce de una tutoría')
@@ -180,6 +192,16 @@ console.log('7. Con el modelo de verdad')
     ok(distintas.length === 0, `las ${es.length} actas inventadas salen como en la referencia de Nós completo`, distintas[0] ?? '')
     const raro = await t.traducir('La reunión fue muy bien ★ y se acuerda repetirla.')
     ok(raro.texto === 'A reunión foi moi ben ★ e acórdase repetila.' && raro.desconocidas === 1, 'un símbolo que el modelo no conoce se queda en su sitio y no se inventa nada', raro.texto)
+    for (const [es, gl] of [
+      ['Revisamos los acuerdos del trimestre anterior.', 'Revisamos os acordos do trimestre anterior.'],
+      ['Revisamos los acuerdos. Quedamos en vernos en febrero. La familia está conforme.', 'Revisamos os acordos. Quedamos en vernos en febreiro. A familia está conforme.'],
+      ['Le cuesta resumir. Lee despacio. La familia ayuda en casa.', 'Cústalle resumir. Le devagar. A familia axuda na casa.'],
+    ]) {
+      const r = await t.traducir(es)
+      ok(r.texto === gl && r.desconocidas === 0, `«${es}» sale entero y sin avisos`, r.texto)
+    }
+    const lista = await t.traducir('1. Revisar la agenda.')
+    ok(lista.texto.startsWith('1. ') && /axenda/.test(lista.texto), 'el número de un punto de una lista se queda delante', lista.texto)
     const largo = Array.from({ length: 12 }, (_, i) => `En la reunión número ${i + 1} la familia y la tutora revisan los acuerdos del trimestre anterior y proponen otros nuevos.`).join(' ')
     const rl = await t.traducir(largo)
     ok(t.piezas(largo).length > LIMITE_PIEZAS && (rl.texto.match(/reunión número/g) ?? []).length === 12 && rl.texto.includes('número 12'),
