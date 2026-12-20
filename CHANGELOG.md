@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [3.1.2] — 2026-12-20
+
 ### Corregido
 - **La traducción a galego ya no se come frases.** Con varias frases cortas en
   un mismo párrafo, el traductor podía dejar alguna fuera o cambiarla sin
