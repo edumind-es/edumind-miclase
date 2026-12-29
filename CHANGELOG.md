@@ -13,6 +13,8 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+## [3.1.3] — 2026-12-29
+
 ### Corregido
 - **Importar de PROENS ya no pierde una unidad cuya vecina no acaba en
   punto.** En la tabla 3.1 centrada, si la descripción de una unidad no
