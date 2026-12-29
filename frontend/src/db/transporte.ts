@@ -5,12 +5,10 @@
  * debe saber *dónde* viven los sobres. Todo eso pasa por esta interfaz, que es
  * el único punto de contacto con el exterior.
  *
- * Hoy hay una sola implementación —el buzón de EDUmind— y se comporta
- * exactamente igual que antes. La razón de separarla es que el buzón deje de
- * ser obligatorio: un docente de un centro público no debería tener que dejar
- * datos de su alumnado en un servidor ajeno, ni siquiera cifrados (ver el
- * punto 0.b del ROADMAP). Las otras dos implementaciones previstas son una
- * carpeta del propio docente y un canal directo entre sus dispositivos.
+ * Hay dos familias, y ninguna deja nada en un servidor: el enlace directo
+ * entre dos aparatos (`transporteDirecto.ts`) y un fichero —paquete o copia en
+ * carpeta— (`transporteFichero.ts`). El buzón de EDUmind, que fue la primera
+ * implementación, se retiró el 12/12/2026.
  *
  * Contrato que cualquier transporte debe cumplir:
  *  - Los sobres son opacos: `iv` y `payload` van cifrados y no se tocan.
@@ -20,7 +18,6 @@
  *    Un contador a secas no vale: sin saber cuál falló, `sync.ts` no puede
  *    decidir si mover el cursor, y una evidencia se perdería en silencio.
  */
-import { api } from '@/api'
 
 /** Sobre tal como sale de este dispositivo. */
 export type SobreEnvio = {
@@ -98,99 +95,4 @@ export interface Transporte {
   configDelOtro?(): Promise<{ salt: string | null; verificador: string | null }>
   /** `[id, updated_at]` de las evidencias que ya tiene el OTRO aparato. */
   inventarioDelOtro?(): Promise<Array<[string, string]>>
-}
-
-export type Cabeceras = () => Record<string, string>
-
-// ─── Buzón de EDUmind ────────────────────────────────────────────────────
-
-/** Cuántas veces se vuelve a intentar una petición frenada con 429. */
-const REINTENTOS_429 = 4
-/** Espera entre intentos si el servidor no dice cuánto (`Retry-After`). */
-const ESPERA_429_MS = 15_000
-
-const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-async function pedir(ruta: string, headers: Cabeceras, init: RequestInit = {}) {
-  // El `content-type` describe el cuerpo: sin cuerpo no debe ir. Fastify 5
-  // responde 400 a un `application/json` vacío, y el DELETE de vaciado no
-  // lleva cuerpo. Antes se mandaba siempre y funcionaba de milagro.
-  const tipo: Record<string, string> =
-    init.body === undefined ? {} : { 'Content-Type': 'application/json' }
-  let res: Response
-  for (let intento = 0; ; intento++) {
-    res = await fetch(api(`/api/sync${ruta}`), {
-      ...init,
-      headers: { ...tipo, ...headers(), ...(init.headers || {}) },
-    })
-    // 429 es nginx frenando por exceso de peticiones (120 por minuto): bajar
-    // un buzón de miles de sobres son decenas de tandas seguidas, y con otro
-    // aparato sincronizando desde la misma red se agota el margen. Antes se
-    // paraba en seco con «Error 429» y había que volver a pulsar a mano;
-    // ahora espera y sigue. La petición es la misma, así que repetirla no
-    // duplica nada.
-    if (res.status !== 429 || intento >= REINTENTOS_429) break
-    const segundos = Number(res.headers.get('Retry-After'))
-    await dormir(segundos > 0 ? segundos * 1000 : ESPERA_429_MS)
-  }
-  const cuerpo = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    const err: any = new Error(cuerpo.error || `Error ${res.status}`)
-    err.codigo = cuerpo.codigo
-    err.status = res.status
-    throw err
-  }
-  return cuerpo
-}
-
-/**
- * El buzón alojado en el servidor de EDUmind, que almacena y reparte sobres
- * sin poder abrirlos. Exige sesión EDUmind: de ahí las cabeceras.
- */
-export function transporteServidor(headers: Cabeceras): Transporte {
-  return {
-    id: 'servidor',
-    nombre: 'Buzón de EDUmind',
-    esBuzon: true,
-
-    estado() {
-      return pedir('/config', headers)
-    },
-
-    async configurar(salt, verificador, reiniciar) {
-      await pedir('/config', headers, {
-        method: 'POST',
-        body: JSON.stringify({ salt, verificador, reiniciar }),
-      })
-    },
-
-    async empujar(deviceId, registros) {
-      const r = await pedir('/push', headers, {
-        method: 'POST',
-        body: JSON.stringify({ device_id: deviceId, registros }),
-      })
-      return {
-        escritos: r.escritos ?? 0,
-        descartados: r.descartados ?? 0,
-        aceptados: Array.isArray(r.aceptados) ? r.aceptados : [],
-        rechazados: Array.isArray(r.rechazados) ? r.rechazados : [],
-        cuota: r.cuota,
-      }
-    },
-
-    async traer(desde, limite, excluirDevice) {
-      const r = await pedir(
-        `/pull?desde=${desde}&limite=${limite}&excluir_device=${encodeURIComponent(excluirDevice)}`,
-        headers)
-      return {
-        registros: Array.isArray(r.registros) ? r.registros : [],
-        seq: r.seq ?? desde,
-        hay_mas: !!r.hay_mas,
-      }
-    },
-
-    async vaciar() {
-      await pedir('/', headers, { method: 'DELETE' })
-    },
-  }
 }

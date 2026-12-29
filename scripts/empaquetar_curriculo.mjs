@@ -22,7 +22,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { conexionDeObjetivo, objetivoDeCriterio } from '../backend/src/db/conexiones.js'
+import { conexionDeObjetivo, objetivoDeCriterio } from './lib/conexiones.js'
 
 const RAIZ = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 export const CURRICULUM_POR_DEFECTO = join(RAIZ, 'curriculum')

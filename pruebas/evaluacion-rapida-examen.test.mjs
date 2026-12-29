@@ -11,7 +11,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado, examenListo } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -149,7 +149,7 @@ try {
   await abrirCelda(0, e1, ini.examen.nombre)
   await panel.getByRole('button', { name: /Definir examen/ }).click()
   const editor = p.getByRole('dialog', { name: /^Examen de / })
-  await aparece(editor.getByLabel('Título del examen'))
+  await examenListo(editor)
   const md = `# Examen rápido\n\n| Pregunta | Puntos | Criterio |\n|---|---|---|\n| Uno | 4 | ${e1} |\n| Dos | 2 | ${e1} |\n| Tres | 4 | ${e2} |\n`
   await editor.locator('input[data-uso="examen"]').setInputFiles({ name: 'examen.md', mimeType: 'text/markdown', buffer: Buffer.from(md) })
   await aparece(editor.getByText(/importado: 3 preguntas, 10 puntos/))

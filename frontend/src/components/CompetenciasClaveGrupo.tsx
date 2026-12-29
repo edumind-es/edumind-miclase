@@ -7,7 +7,6 @@
  * niveles de `db/competenciasClave.ts`, igual que en el informe.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { useAuth } from '@/auth/AuthProvider'
 import {
   COMPETENCIAS_CLAVE, NOMBRES_COMPETENCIA, NIVELES_DESARROLLO, nivelDesarrollo, notaEnPeriodo, tablaDeCompetencias,
   type FilaCompetencias,
@@ -34,7 +33,6 @@ function Notas({ fila }: { fila: FilaCompetencias }) {
 }
 
 export default function CompetenciasClaveGrupo({ grupoId }: { grupoId: number }) {
-  const { headers } = useAuth()
   const [datos, setDatos] = useState<DatosGrupo | null>(null)
   const [error, setError] = useState(false)
   const [sel, setSel] = useState('grupo')
@@ -43,7 +41,7 @@ export default function CompetenciasClaveGrupo({ grupoId }: { grupoId: number })
   useEffect(() => {
     let vigente = true
     setDatos(null); setError(false); setSel('grupo'); setAbierta(null)
-    reunirDatosGrupo(grupoId, headers, null)
+    reunirDatosGrupo(grupoId, null)
       .then(d => { if (vigente) setDatos(d) })
       .catch(() => { if (vigente) setError(true) })
     return () => { vigente = false }

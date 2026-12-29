@@ -45,6 +45,31 @@ const NOMBRES: Record<string, string> = {
   'latin':                            'Latín',
   'religion':                         'Religión',
   'valores-civicos':                  'Valores Cívicos y Éticos',
+  // Madrid, Canarias y Castilla-La Mancha: el identificador de la matriz perdió
+  // los acentos («biolog-a-y-geolog-a») y sin esto salía «Biolog A Y Geolog A».
+  'biolog-a-y-geolog-a':               'Biología y Geología',
+  'ciencias-de-la-computaci-n':        'Ciencias de la Computación',
+  'cultura-cl-sica':                   'Cultura Clásica',
+  'digitalizaci-n':                    'Digitalización',
+  'econom-a-y-emprendimiento':         'Economía y Emprendimiento',
+  'educaci-n-art-stica':               'Educación Artística',
+  'educaci-n-emocional-y-para-la-creatividad': 'Educación Emocional y para la Creatividad',
+  'educaci-n-en-valores-c-vicos-y-ticos': 'Educación en Valores Cívicos y Éticos',
+  'educaci-n-f-sica':                  'Educación Física',
+  'educaci-n-pl-stica-visual-y-audiovisual': 'Educación Plástica, Visual y Audiovisual',
+  'expresi-n-art-stica':               'Expresión Artística',
+  'f-sica-y-qu-mica':                  'Física y Química',
+  'filosof-a':                         'Filosofía',
+  'formaci-n-y-orientaci-n-personal-y-profesional': 'Formación y Orientación Personal y Profesional',
+  'geograf-a-e-historia':              'Geografía e Historia',
+  'lengua-extranjera-ingl-s':          'Lengua Extranjera (Inglés)',
+  'm-sica':                            'Música',
+  'matem-ticas':                       'Matemáticas',
+  'matematicas-matem-ticas-a-de':      'Matemáticas A',
+  'matematicas-matem-ticas-b-de':      'Matemáticas B',
+  'tecnolog-a':                        'Tecnología',
+  'tecnolog-a-y-digitalizaci-n':       'Tecnología y Digitalización',
+  'tecnolog-a-y-rob-tica':             'Tecnología y Robótica',
 }
 
 interface Instrumento {

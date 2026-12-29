@@ -50,6 +50,9 @@ function entradasDelZip(datos: ArrayBuffer): Entrada[] {
   return entradas
 }
 
+/** Lo máximo que puede ocupar UNA entrada del zip ya descomprimida. */
+const LIMITE_DESCOMPRIMIDO = 60 * 1024 * 1024
+
 async function bytesDe(datos: ArrayBuffer, e: Entrada): Promise<ArrayBuffer> {
   const v = new DataView(datos)
   if (v.getUint32(e.posLocal, true) !== FIRMA_LOCAL) throw new Error('La hoja de cálculo está dañada.')
@@ -62,8 +65,25 @@ async function bytesDe(datos: ArrayBuffer, e: Entrada): Promise<ArrayBuffer> {
   if (typeof DecompressionStream === 'undefined') {
     throw new Error('Este navegador no puede abrir ficheros .xlsx. Actualízalo, o guarda la rúbrica como Markdown (.md).')
   }
-  const flujo = new Blob([trozo]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-  return new Response(flujo).arrayBuffer()
+  // Con tope: un fichero de pocos KB puede declarar gigas al descomprimirse y
+  // colgar la pestaña. Ninguna hoja, .docx u .odt de verdad se acerca.
+  const lector = new Blob([trozo]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  const partes: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lector.read()
+    if (done) break
+    total += value.byteLength
+    if (total > LIMITE_DESCOMPRIMIDO) {
+      await lector.cancel().catch(() => {})
+      throw new Error('El fichero es demasiado grande al descomprimirse: no se abre.')
+    }
+    partes.push(value)
+  }
+  const salida = new Uint8Array(total)
+  let pos = 0
+  for (const parte of partes) { salida.set(parte, pos); pos += parte.byteLength }
+  return salida.buffer
 }
 
 async function contenido(datos: ArrayBuffer, e: Entrada): Promise<string> {

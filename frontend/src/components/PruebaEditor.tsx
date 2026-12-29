@@ -33,6 +33,7 @@ import { useLocalAI, hasWebGPU } from '@/ia/useLocalAI'
 import { TIPO_XLSX } from './AyudaImportarRubrica'
 import { descargarFichero } from '@/utils/compartir'
 import BancoPruebas from './BancoPruebas'
+import { BotonPartida } from './RubricaEditor'
 import { AvisoContextoIA, AvisoBorradorIA, AvisoLimitesIALocal } from './AvisoIA'
 
 import { confirmar, elegir } from '@/utils/confirmar'
@@ -129,6 +130,15 @@ export default function PruebaEditor({
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [ayuda, setAyuda] = useState(false)
+  /**
+   * El docente ya eligió por dónde empezar un examen vacío (en blanco, con IA
+   * o pegando). Mientras no, el editor pregunta como la rúbrica.
+   */
+  const [partida, setPartida] = useState(false)
+  /** Exámenes en el banco: el inicio recomienda elegir de él si hay alguno. */
+  const [bancoCuantos, setBancoCuantos] = useState(0)
+  /** «Pegar el examen»: al abrirse el bloque, el foco va al cuadro de la respuesta. */
+  const [focoPegar, setFocoPegar] = useState(false)
   // Generador: cuántas preguntas y cuánto suma el examen.
   const [genN, setGenN] = useState(10)
   const [genTotal, setGenTotal] = useState(10)
@@ -141,6 +151,13 @@ export default function PruebaEditor({
   const [iaRespuesta, setIaRespuesta] = useState('')
   const [iaError, setIaError] = useState('')
   const [promptCopiado, setPromptCopiado] = useState(false)
+  /**
+   * ¿Lo que se pega en la caja lo escribió una IA? Marca la casilla
+   * `[data-pegado-ia]`: se marca sola al copiar el prompt, al entrar por
+   * «Generar con IA» o al generar aquí, y no al entrar por «Pegar el examen».
+   * El docente la corrige. Decide la marca del AI Act (art. 50.2).
+   */
+  const [pegadoIA, setPegadoIA] = useState(false)
   const ai = useLocalAI()
   /** Preguntas del test con las opciones desplegadas. */
   const [opcionesAbiertas, setOpcionesAbiertas] = useState<Set<string>>(new Set())
@@ -214,7 +231,7 @@ export default function PruebaEditor({
           enBlanco()
           setDef(pruebaVacia(''))
           setNuevaActividad(true)
-          return getBancoPruebas().then(banco => setBancoAbierto(banco.length > 0))
+          return getBancoPruebas().then(banco => setBancoCuantos(banco.length))
         }).catch(() => abrirGuardada(elegida)).finally(() => setCargando(false))
         return
       }
@@ -226,6 +243,7 @@ export default function PruebaEditor({
       enBlanco()
       if (primera && modelo) {
         ponerCopia(modelo)
+        setPartida(true)
         setMsg({ tipo: 'ok', texto: `«${modelo.titulo}» copiado de tu banco. Adáptalo si hace falta y pulsa «Guardar examen».` })
         setCargando(false)
         return
@@ -233,7 +251,7 @@ export default function PruebaEditor({
       // Sin examen aquí todavía: si el banco tiene alguno, elegirlo es lo
       // primero que se ofrece, antes que definir uno de cero.
       getBancoPruebas()
-        .then(banco => setBancoAbierto(banco.some(b => b.enBanco || b.instrumentoIds.some(id => id !== instrumentoId))))
+        .then(banco => setBancoCuantos(banco.filter(b => b.enBanco || b.instrumentoIds.some(id => id !== instrumentoId)).length))
         .catch(() => {})
         .finally(() => setCargando(false))
     }).catch((e: unknown) => {
@@ -301,7 +319,8 @@ export default function PruebaEditor({
     setDef(pruebaVacia(''))
     setSucio(false)
     setMsg(null)
-    getBancoPruebas().then(banco => setBancoAbierto(banco.length > 0)).catch(() => {})
+    setPartida(false)
+    getBancoPruebas().then(banco => setBancoCuantos(banco.length)).catch(() => {})
   }
 
   const editar = (fn: (d: PruebaDef) => PruebaDef) => { setSucio(true); setDef(fn) }
@@ -418,6 +437,17 @@ export default function PruebaEditor({
   // Un test se GENERA desde un tema; un examen de puntos o niveles ya existe
   // (el docente lo tiene en papel) y lo que se pide es su planilla de corrección.
   const esTest = def.tipo === 'test'
+  /**
+   * Examen nuevo, sin tocar y sin elegir aún por dónde empezar: se pregunta.
+   * (Un examen nuevo ya trae diez preguntas de plantilla: se mira si está
+   * guardado o tocado, no si tiene preguntas.)
+   */
+  const enInicio = !cargando && cargadaId == null && !sucio && !partida
+  useEffect(() => {
+    if (!focoPegar || !iaAbierta) return
+    setFocoPegar(false)
+    document.getElementById('ia-respuesta')?.focus()
+  }, [focoPegar, iaAbierta])
   const prompt = esTest
     ? generarPromptTest({
       asignatura: asignaturaNombre ?? instrumentoNombre, nivel: nivel ?? 'Educación Primaria',
@@ -444,12 +474,18 @@ export default function PruebaEditor({
     return { prueba: r.def, avisos: [...avisos, ...mas] }
   }
   const copiarPrompt = async () => {
+    // Se marca antes de esperar al portapapeles: quien copia el prompt va a pegar lo de una IA
+    setPegadoIA(true)
     await navigator.clipboard.writeText(prompt)
     setPromptCopiado(true)
     setTimeout(() => setPromptCopiado(false), 2000)
   }
-  /** La respuesta de la IA —pegada o generada aquí— pasa a ser el examen en pantalla. */
-  const cargarRespuesta = async (texto: string) => {
+  /**
+   * Lo pegado —el examen del docente o la respuesta de una IA— o lo generado
+   * aquí pasa a ser el examen en pantalla. `deIA` decide la marca: solo lleva
+   * `generada_ia` lo que viene de una IA.
+   */
+  const cargarRespuesta = async (texto: string, deIA: boolean) => {
     setIaError('')
     try {
       // La respuesta puede venir como test escrito, como tabla o como JSON: se lee lo que sea.
@@ -457,7 +493,7 @@ export default function PruebaEditor({
       // Leída sin error: ahora sí, antes de ponerla encima de un examen guardado.
       if (!await puedeCargarEncima(false)) return
       const { prueba, avisos } = conUnidadesCasadas(leida.prueba, leida.avisos)
-      setDef({ ...prueba, titulo: prueba.titulo || def.titulo, penalizacion: prueba.tipo === 'test' ? def.penalizacion ?? prueba.penalizacion : undefined, generada_ia: true })
+      setDef({ ...prueba, titulo: prueba.titulo || def.titulo, penalizacion: prueba.tipo === 'test' ? def.penalizacion ?? prueba.penalizacion : undefined, generada_ia: deIA ? true : undefined })
       setSucio(true)
       setGenN(prueba.preguntas.length)
       setGenTotal(puntosTotales(prueba))
@@ -476,7 +512,9 @@ export default function PruebaEditor({
     try {
       const respuesta = await ai.generate(prompt, setIaRespuesta)
       if (!respuesta.trim()) { setIaError('Generación detenida: no dio tiempo a escribir nada.'); return }
-      await cargarRespuesta(respuesta)
+      // Generado en la app: siempre es de la IA.
+      setPegadoIA(true)
+      await cargarRespuesta(respuesta, true)
     } catch (e: any) {
       setIaError(e.message || 'La IA local no ha podido generar el test.')
     }
@@ -725,18 +763,14 @@ export default function PruebaEditor({
 
             {ayuda && <AyudaImportarPrueba onCerrar={() => setAyuda(false)} />}
 
-            {bancoAbierto && (
+            {/* El banco se mira en lugar del formulario, no encima: cerrarlo vuelve
+                a donde se estaba (dic 2026, «el banco tapaba todo»). */}
+            {bancoAbierto ? (
               <BancoPruebas instrumentoId={instrumentoId} refresco={refrescoBanco}
                 onElegir={cargarDelBanco} onCerrar={() => setBancoAbierto(false)} />
-            )}
+            ) : (<>
 
             {def.generada_ia && <div style={{ marginBottom: 14 }}><AvisoBorradorIA que="examen" /></div>}
-
-            <div style={{ marginBottom: 14 }}>
-              <label style={etiqueta}>Título del examen</label>
-              <input value={def.titulo} onChange={e => editar(d => ({ ...d, titulo: e.target.value }))}
-                aria-label="Título del examen" style={{ width: '100%', fontSize: 15, fontWeight: 600 }} />
-            </div>
 
             {/* Dónde vive el examen. Cambiarlo y guardar lo MUEVE: misma fila,
                 otro instrumento o unidad; las notas ya puestas no se mueven. */}
@@ -796,6 +830,67 @@ export default function PruebaEditor({
                 </div>
               </div>
             )}
+            {/* Examen vacío: la misma pregunta que la rúbrica, «¿por dónde empiezo?». */}
+            {enInicio ? (
+              <InicioExamen
+                esTest={esTest}
+                bancoCuantos={bancoCuantos}
+                onImportar={() => importRef.current?.click()}
+                onPegar={() => { setPartida(true); setIaAbierta(true); setFocoPegar(true); setPegadoIA(false) }}
+                onIA={() => { setPartida(true); setIaAbierta(true); setPegadoIA(true) }}
+                onBanco={() => setBancoAbierto(true)}
+                onBlanco={() => setPartida(true)}
+                ayuda={ayuda}
+                onAyuda={() => setAyuda(v => !v)}
+              />
+            ) : (<>
+            {/* Lo que se hace con el examen entero, arriba y no al fondo. */}
+            <div data-examen-barra style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => setBancoAbierto(v => !v)} aria-expanded={bancoAbierto}
+                title="Elegir un examen ya definido en cualquiera de tus clases: se copia aquí">
+                📚 Mi banco
+              </button>
+              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={guardarEnMiBanco} disabled={def.preguntas.length === 0}
+                title="Guardar una copia en tu banco, que no desaparece si borras el instrumento o la clase">
+                ⭐ Guardar en mi banco
+              </button>
+              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => importRef.current?.click()}
+                title="Definir el examen desde una hoja de cálculo (.xlsx o .csv), un Markdown (.md) o un JSON (.json)">
+                📥 Importar
+              </button>
+              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => setAyuda(v => !v)} aria-expanded={ayuda}
+                title="Qué forma debe tener el fichero, con plantillas para descargar">
+                ❓ Cómo importar
+              </button>
+              <button className="btn-secondary" style={{ fontSize: 12 }} disabled={def.preguntas.length === 0}
+                onClick={() => descargar(`examen-${nombreFichero}.xlsx`, pruebaAXlsx(normalizarPrueba(def), unidadesNombradas), TIPO_XLSX)}
+                title="Descargar el examen como hoja de cálculo">
+                ⬇ .xlsx
+              </button>
+              <button className="btn-secondary" style={{ fontSize: 12 }} disabled={def.preguntas.length === 0}
+                onClick={() => descargar(`examen-${nombreFichero}.md`, pruebaAMarkdown(normalizarPrueba(def), unidadesNombradas), 'text/markdown;charset=utf-8')}>
+                ⬇ .md
+              </button>
+              {def.tipo === 'test' && def.preguntas.some(p => p.opciones?.length) && (
+                <button className="btn-secondary" style={{ fontSize: 12 }}
+                  onClick={() => descargar(`examen-${nombreFichero}-alumnado.md`, examenAMarkdown(normalizarPrueba(def)), 'text/markdown;charset=utf-8')}
+                  title="El examen con sus opciones, sin la clave, para el alumnado">
+                  ⬇ Para el alumnado
+                </button>
+              )}
+              <button className="btn-secondary" style={{ fontSize: 12 }} disabled={def.preguntas.length === 0}
+                onClick={() => descargar(`${nombreFichero}.eduprueba.json`, pruebaAJson(normalizarPrueba(def), unidadesNombradas), 'application/json')}
+                title="Guardar el examen en un fichero para compartirlo con otro docente">
+                📤 Compartir
+              </button>
+            </div>
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={etiqueta}>Título del examen</label>
+              <input value={def.titulo} onChange={e => editar(d => ({ ...d, titulo: e.target.value }))}
+                aria-label="Título del examen" style={{ width: '100%', fontSize: 15, fontWeight: 600 }} />
+            </div>
+
             <div style={{ marginBottom: 14 }} data-destino-examen data-instrumento={destino.instrumentoId} data-unidad={destino.unidadId ?? ''}>
               <span style={etiqueta}>Este examen es de</span>
               {!nuevaActividad && (
@@ -1017,10 +1112,14 @@ export default function PruebaEditor({
                           : 'Pega aquí la tabla que devuelve la IA. Formato:\n\n| Ítem | Pregunta | Criterio | Tipo | Máximo | Clave | Puntuación | Nivel 1 | … | Notas |\n|---|---|---|---|---|---|---|---|---|---|\n| 1 | Relaciona cada termo | CE1.1 | Respuesta cerrada | 1 | 1-d · 2-e · 3-a | 0,2 cada acerto | | | |\n\nTambién vale la tabla corta: | Pregunta | Puntos | Criterio | Clave | Corrección |'} />
                     </div>
                     {iaError && <div style={{ color: 'var(--mal-tinta)', fontSize: 12.5 }}>❌ {iaError}</div>}
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="btn-primary" style={{ fontSize: 12.5 }} onClick={() => cargarRespuesta(iaRespuesta)} disabled={!iaRespuesta.trim()} data-ia-cargar>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button className="btn-primary" style={{ fontSize: 12.5 }} onClick={() => cargarRespuesta(iaRespuesta, pegadoIA)} disabled={!iaRespuesta.trim()} data-ia-cargar>
                         📥 Cargar como examen
                       </button>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, minHeight: 44, cursor: 'pointer' }}>
+                        <input type="checkbox" data-pegado-ia checked={pegadoIA} onChange={e => setPegadoIA(e.target.checked)} />
+                        Lo ha escrito una IA
+                      </label>
                       <span style={{ fontSize: 11.5, color: 'var(--gris-500)', alignSelf: 'center' }}>Sustituye las preguntas de abajo. Después, revisa y guarda.{esTest ? '' : ' Al corregir, cada pregunta enseña su clave y su reparto.'}</span>
                     </div>
                   </div>
@@ -1286,45 +1385,8 @@ export default function PruebaEditor({
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <button className="btn-secondary" style={{ fontSize: 12 }} onClick={addPregunta}>+ Añadir pregunta</button>
-              <div style={{ flex: 1 }} />
-              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => setBancoAbierto(v => !v)} aria-expanded={bancoAbierto}
-                title="Elegir un examen ya definido en cualquiera de tus clases: se copia aquí">
-                📚 Mi banco
-              </button>
-              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={guardarEnMiBanco} disabled={def.preguntas.length === 0}
-                title="Guardar una copia en tu banco, que no desaparece si borras el instrumento o la clase">
-                ⭐ Guardar en mi banco
-              </button>
-              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => importRef.current?.click()}
-                title="Definir el examen desde una hoja de cálculo (.xlsx o .csv), un Markdown (.md) o un JSON (.json)">
-                📥 Importar
-              </button>
-              <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => setAyuda(v => !v)} aria-expanded={ayuda}
-                title="Qué forma debe tener el fichero, con plantillas para descargar">
-                ❓ Cómo importar
-              </button>
-              <button className="btn-secondary" style={{ fontSize: 12 }} disabled={def.preguntas.length === 0}
-                onClick={() => descargar(`examen-${nombreFichero}.xlsx`, pruebaAXlsx(normalizarPrueba(def), unidadesNombradas), TIPO_XLSX)}
-                title="Descargar el examen como hoja de cálculo">
-                ⬇ .xlsx
-              </button>
-              <button className="btn-secondary" style={{ fontSize: 12 }} disabled={def.preguntas.length === 0}
-                onClick={() => descargar(`examen-${nombreFichero}.md`, pruebaAMarkdown(normalizarPrueba(def), unidadesNombradas), 'text/markdown;charset=utf-8')}>
-                ⬇ .md
-              </button>
-              {def.tipo === 'test' && def.preguntas.some(p => p.opciones?.length) && (
-                <button className="btn-secondary" style={{ fontSize: 12 }}
-                  onClick={() => descargar(`examen-${nombreFichero}-alumnado.md`, examenAMarkdown(normalizarPrueba(def)), 'text/markdown;charset=utf-8')}
-                  title="El examen con sus opciones, sin la clave, para el alumnado">
-                  ⬇ Para el alumnado
-                </button>
-              )}
-              <button className="btn-secondary" style={{ fontSize: 12 }} disabled={def.preguntas.length === 0}
-                onClick={() => descargar(`${nombreFichero}.eduprueba.json`, pruebaAJson(normalizarPrueba(def), unidadesNombradas), 'application/json')}
-                title="Guardar el examen en un fichero para compartirlo con otro docente">
-                📤 Compartir
-              </button>
             </div>
+            </>)}</>)}
           </div>
 
           <div style={{
@@ -1396,6 +1458,58 @@ function AyudaImportarPrueba({ onCerrar }: { onCerrar: () => void }) {
         <button className="btn-secondary" style={{ fontSize: 11.5 }}
           onClick={() => descargar('ejemplo.eduprueba.json', pruebaAJson(PRUEBA_EJEMPLO), 'application/json')}>⬇ Ejemplo .json</button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Por dónde empezar un examen vacío: los mismos caminos y la misma forma que
+ * la rúbrica (`BotonPartida`), para que examen y rúbrica no se parezcan solo
+ * en el nombre. Importar va primero: es lo que el docente ya tiene hecho.
+ */
+function InicioExamen({ esTest, bancoCuantos, onImportar, onPegar, onIA, onBanco, onBlanco, ayuda, onAyuda }: {
+  esTest: boolean; bancoCuantos: number
+  onImportar: () => void; onPegar: () => void; onIA: () => void; onBanco: () => void; onBlanco: () => void
+  ayuda: boolean; onAyuda: () => void
+}) {
+  return (
+    <div data-examen-inicio>
+      <p style={{ fontSize: 13.5, color: 'var(--gris-600)', lineHeight: 1.6, margin: '0 0 14px' }}>
+        Este examen todavía está vacío. Elige por dónde empezar:
+      </p>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <span data-examen-partida="importar" style={{ display: 'contents' }}>
+          <BotonPartida icono="📥" titulo="Importar un fichero" recomendado={bancoCuantos === 0}
+            texto="Tu examen o tu planilla de corrección tal cual: Markdown (.md), hoja de cálculo (.xlsx o .csv) o el .json que te pasó otro docente."
+            onClick={onImportar} />
+        </span>
+        <span data-examen-partida="pegar" style={{ display: 'contents' }}>
+          <BotonPartida icono="📋" titulo="Pegar el examen"
+            texto="Copia el texto o la tabla de tu documento, o lo que te devolvió una IA, y pégalo: se lee pregunta a pregunta."
+            onClick={onPegar} />
+        </span>
+        <span data-examen-partida="ia" style={{ display: 'contents' }}>
+          <BotonPartida icono="🤖" titulo={esTest ? 'Generar el test con IA' : 'Volcarlo con IA'}
+            texto={esTest
+              ? 'Desde la unidad, un tema o un texto. Copias el prompt, o lo genera la IA local si tu aparato puede.'
+              : 'Pegas el examen que ya tienes y la IA lo ordena en una planilla con la clave y el reparto de puntos de cada pregunta.'}
+            onClick={onIA} />
+        </span>
+        <span data-examen-partida="banco" style={{ display: 'contents' }}>
+          <BotonPartida icono="📚" titulo={`Elegir de mi banco${bancoCuantos ? ` · ${bancoCuantos}` : ''}`} recomendado={bancoCuantos > 0}
+            texto="Los exámenes que ya tienes, de cualquier clase y área. Se copia aquí y lo adaptas."
+            onClick={onBanco} />
+        </span>
+        <span data-examen-partida="blanco" style={{ display: 'contents' }}>
+          <BotonPartida icono="✏️" titulo="Empezar en blanco"
+            texto="Escribes tú las preguntas y sus puntos, una a una."
+            onClick={onBlanco} />
+        </span>
+      </div>
+      <button type="button" onClick={onAyuda} aria-expanded={ayuda}
+        style={{ background: 'none', border: 'none', color: 'var(--azul-500)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', padding: '10px 0', textDecoration: 'underline', minHeight: 44 }}>
+        ¿Cómo preparo el fichero para importarlo?
+      </button>
     </div>
   )
 }

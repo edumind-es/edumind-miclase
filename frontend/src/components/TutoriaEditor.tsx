@@ -12,7 +12,7 @@ import type { Alumno } from '@/db/localDb'
 import {
   TIPOS_TUTORIA, MODALIDADES, ROLES_ASISTENTE, ESTADOS_ACUERDO,
   acuerdosPendientes, fechaLegible, claveNueva, diaLocal, sinAlumnado, APARTADO_GENERAL,
-  modelosElegibles, modelosParaPasar, pasarAModelo,
+  modelosElegibles, modelosParaPasar, pasarAModelo, conTextoDePartida,
   type Tutoria, type AcuerdoTutoria, type AcuerdoPendiente, type EstadoAcuerdo, type ModeloElegible,
 } from '@/db/tutorias'
 import { guardarTutoria, eliminarTutoria, getTutoriasDeAlumno, revisarAcuerdo, getTutoria, getModeloTutoria, getModelosTutoria } from '@/db/queries'
@@ -68,10 +68,12 @@ async function contextoDeActa(t: Tutoria, grupo: { nombre: string; curso_escolar
   return { ...ctx, nivel, identidad: t.formato ? (await modeloDeCentroDe(t))?.identidad : undefined }
 }
 
-export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGuardado }: {
+export default function TutoriaEditor({ inicial, alumnos, grupo, trimestre, onCerrar, onGuardado }: {
   inicial: BorradorTutoria
   alumnos: Alumno[]
   grupo: { nombre: string; curso_escolar?: string; curso?: string }
+  /** El trimestre de la barra: de él sale «Rellenar desde sus notas». Sin él, el botón no sale. */
+  trimestre?: number
   onCerrar: () => void
   onGuardado: (id: number | null) => void
 }) {
@@ -205,6 +207,32 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
     } catch (e: any) {
       setMsg(tr('sesion.noSePudo', { motivo: e?.message ?? String(e) }))
     } finally { setProponiendo(false) }
+  }
+
+  /**
+   * «Rellenar desde sus notas»: lo mismo que «Preparar tutoría» de
+   * Seguimiento, pero desde el propio formulario y con el alumno ya elegido.
+   * El texto va en «Temas tratados» si está vacío y, si no, en un apartado
+   * aparte: nunca encima de lo escrito. No guarda nada.
+   */
+  const [rellenando, setRellenando] = useState(false)
+  const unAlumno = !esGrupo && !esSesion && t.alumnos.length === 1 ? t.alumnos[0] : null
+  const rellenar = async () => {
+    if (!unAlumno || !trimestre) return
+    setRellenando(true)
+    setMsg('')
+    try {
+      const b = borradorDeSesion(await areasDeSesion(t.grupo_id), alumnosOrdenados.map(a => a.id!), String(trimestre) as Evaluacion,
+        idiomaActa, { verNeae: verNeae(), destinatario: 'familia' })
+      const suyo = b.alumnos.find(v => v.alumno_id === unAlumno)
+      if (!suyo?.conNota) { setMsg(tr('tutoria.rellenarSinNotas', { n: trimestre })); return }
+      if (t.apartados.some(a => a.texto.includes(suyo.texto.trim()))) { setMsg(tr('tutoria.rellenarYaEsta')); return }
+      const nueva = conTextoDePartida(t, suyo.texto, tr('seguimiento.prepararTitulo'))
+      poner({ apartados: nueva.apartados })
+      setMsg(tr('tutoria.rellenada', { n: trimestre }))
+    } catch (e: any) {
+      setMsg(tr('sesion.noSePudo', { motivo: e?.message ?? String(e) }))
+    } finally { setRellenando(false) }
   }
 
   const alternarAlumno = (id: number) =>
@@ -403,6 +431,16 @@ export default function TutoriaEditor({ inicial, alumnos, grupo, onCerrar, onGua
                     </label>
                   ))}
                 </div>}
+            {trimestre != null && (
+              <div style={{ marginTop: 8, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }} data-tutoria-rellenar-bloque>
+                <Boton variante="secundario" data-tutoria-rellenar disabled={!unAlumno || rellenando} onClick={rellenar}>
+                  {rellenando ? tr('tutoria.rellenando') : tr('tutoria.rellenar')}
+                </Boton>
+                <span style={{ fontSize: 12, color: 'var(--gris-600)', lineHeight: 1.4 }}>
+                  {unAlumno ? tr('tutoria.rellenarAyuda', { n: trimestre }) : tr('tutoria.rellenarUnAlumno')}
+                </span>
+              </div>
+            )}
           </fieldset>
         )}
 

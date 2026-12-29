@@ -29,7 +29,8 @@ const errores = []
 const ajenas = []
 
 try {
-  const ctx = await navegador.newContext({ viewport: { width: 1400, height: 1000 } })
+  // Navegador en inglés a propósito: el plano tiene que seguir a MiClase, no al navegador.
+  const ctx = await navegador.newContext({ viewport: { width: 1400, height: 1000 }, locale: 'en-US' })
   const p = await ctx.newPage()
   p.on('pageerror', e => errores.push('PAGEERROR: ' + e.message))
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource.*\/api\//.test(m.text())) errores.push('CONSOLA: ' + m.text()) })
@@ -69,6 +70,8 @@ try {
   ok(await credito.locator('a[href="https://aulamap.github.io"]').count() === 1, 'con enlace a aulamap.github.io')
   ok(await credito.locator('a[href*="github.com/jjdeharo"]').count() === 1, 'y al autor')
   ok(await p.getByRole('button', { name: /Imprimir QR de mesas/ }).count() === 1, 'los QR de mesa siguen en la pestaña')
+  const ayudaQR = await p.getByText(/Imprime la hoja de QR/).innerText()
+  ok(/Exámenes y pruebas/.test(ayudaQR) && !/Evaluar QR/.test(ayudaQR), 'la ayuda del QR de mesa nombra la entrada del menú que existe', ayudaQR)
 
   console.log('\n2. Vista: la cuadrícula de antes, ya en mesas de AulaMap')
   await p.locator('[data-plano-mostrar]').click()
@@ -172,6 +175,26 @@ try {
   ok(!/miclase/.test(await suelto.locator('html').getAttribute('class') || ''), 'sin las clases de MiClase')
   ok(await suelto.locator('.class-picker').isVisible(), 'con su selector de clases')
   await suelto.close()
+  console.log('\n8. El plano habla el idioma de MiClase, no el del navegador (en-US)')
+  const idiomaDelPlano = async () => {
+    await p.goto(`${BASE}/grupos/${grupo}?pestana=plano`, { waitUntil: 'networkidle' })
+    await p.locator('[data-plano-mostrar]').click()
+    const m = p.frameLocator('iframe[data-aulamap="vista"]')
+    await m.locator('#room-svg [data-seat]').first().waitFor({ timeout: 15000 })
+    return { lang: await m.locator('html').getAttribute('lang'), alumnado: (await m.locator('[data-i18n="tab_students"]').first().textContent())?.trim() }
+  }
+  await p.evaluate(() => { localStorage.setItem('miclase.idioma', 'es'); localStorage.removeItem('classe-lang') })
+  const enEs = await idiomaDelPlano()
+  ok(enEs.lang === 'es' && enEs.alumnado === 'Alumnado', 'con MiClase en castellano, el plano en castellano', JSON.stringify(enEs))
+  await p.evaluate(() => localStorage.setItem('miclase.idioma', 'gl'))
+  const enGl = await idiomaDelPlano()
+  ok(enGl.lang === 'gl', 'con MiClase en galego, el plano en galego', JSON.stringify(enGl))
+  ok(await p.evaluate(() => localStorage.getItem('classe-lang')) === null, 'seguir a MiClase no guarda preferencia en AulaMap')
+  await p.evaluate(() => { localStorage.setItem('miclase.idioma', 'es'); localStorage.setItem('classe-lang', 'en') })
+  const elegido = await idiomaDelPlano()
+  ok(elegido.lang === 'en' && elegido.alumnado === 'Students', 'si el docente eligió otro idioma en AulaMap, se respeta', JSON.stringify(elegido))
+  await p.evaluate(() => localStorage.removeItem('classe-lang'))
+
   await ctx.close()
 } catch (e) {
   console.error(e)

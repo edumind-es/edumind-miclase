@@ -334,3 +334,16 @@ export async function areasEnLaBarra(p) {
   return n
 }
 
+
+/**
+ * Espera al editor de examen. Un examen vacío abre preguntando por dónde
+ * empezar (`[data-examen-inicio]`, como la rúbrica): se elige «Empezar en
+ * blanco», que deja el formulario de siempre. Uno guardado abre directo.
+ */
+export async function examenListo(editor) {
+  const titulo = editor.getByLabel('Título del examen')
+  const inicio = editor.locator('[data-examen-inicio]')
+  await titulo.or(inicio).first().waitFor({ timeout: 10000 })
+  if (await inicio.isVisible().catch(() => false)) await inicio.locator('[data-examen-partida="blanco"] button').click()
+  await titulo.waitFor({ timeout: 6000 })
+}

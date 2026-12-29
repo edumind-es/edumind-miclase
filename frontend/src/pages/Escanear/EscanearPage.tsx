@@ -61,7 +61,7 @@ export default function EscanearPage() {
       abrirPorCodigo(c)
       setParams({}, { replace: true })
     } else if (alumnoId) {
-      db.alumnos.get(Number(alumnoId)).then(a => { if (a) abrirAlumno(a) })
+      db.alumnos.get(Number(alumnoId)).then(a => { if (a && !a.deleted_at) abrirAlumno(a) })
       setParams({}, { replace: true })
     }
   }, [])

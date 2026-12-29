@@ -3,7 +3,7 @@
  * Es la pieza que decide qué se conserva cuando dos dispositivos han tocado
  * el mismo registro, así que conviene tenerla clavada.
  */
-import { fusionarTresBandas } from '../frontend/src/db/sync'
+import { fusionarTresBandas, esEcoDeLoFundido } from '../frontend/src/db/sync'
 
 let fallos = 0
 const ok = (c: boolean, m: string, extra = '') => {
@@ -138,6 +138,27 @@ console.log('\n11. En una casilla, una nota editada gana al borrado')
 
   const otraTabla = fusionarTresBandas(base, retirada, editada)
   ok(!!otraTabla.registro.deleted_at, 'y fuera de las notas el borrado sigue mandando')
+}
+
+console.log('\n12. Lo local era más reciente y aun así cambia: sello nuevo')
+{
+  // El iPad pone un 3; el Mac, después, vuelve a guardar el 7 que ya tenía.
+  // El resultado toma el 3 (es lo único que cambió) y no puede quedarse con la
+  // fecha del 7 del Mac: el iPad ya tiene ese 7 con esa fecha y no lo soltaría.
+  const base   = { id: 1, valor: 7, updated_at: T(0) }
+  const local  = { id: 1, valor: 7, updated_at: T(2) }
+  const remoto = { id: 1, valor: 3, updated_at: T(1) }
+  const { registro } = fusionarTresBandas(base, local, remoto)
+  ok(registro.valor === 3, 'se toma el único cambio de verdad', String(registro.valor))
+  ok(registro.updated_at > T(2), 'con un sello posterior al local', registro.updated_at)
+}
+
+console.log('\n13. La versión que una fusión ya superó, devuelta por el otro aparato')
+{
+  const superada = { id: 1, valor: 7, fecha: 'x', updated_at: T(2) }
+  ok(esEcoDeLoFundido(superada, { ...superada }), 'idéntica: es un eco y no se aplica')
+  ok(!esEcoDeLoFundido(superada, { ...superada, observacion: 'vista', updated_at: T(4) }), 'editada después allí: es un cambio de verdad')
+  ok(!esEcoDeLoFundido(null, superada), 'sin fusión anterior no hay eco')
 }
 
 console.log(`\n${fallos === 0 ? '✅ TODO CORRECTO' : `❌ ${fallos} FALLO(S)`}\n`)

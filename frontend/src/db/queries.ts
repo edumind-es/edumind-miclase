@@ -1,5 +1,7 @@
+import Dexie from 'dexie'
 import { db, TABLAS_SINC, INSTRUMENTO_BANCO, VERSION_ESQUEMA, TODAS_LAS_CLASES, type MiClaseDB } from './localDb'
 import { SIN_UNIDAD, asignarUnidades, prepararContexto, unidadParaFila, anotar, resumenVacio, criteriosDeRegistro, type ResumenMigracion } from './migracionUnidades'
+import { revisarDatos, type Revision } from './revisionDatos'
 import { nuevoId, sello } from './ids'
 import { LIMITE_EVIDENCIA, LIMITE_EVIDENCIA_SINC, enMB } from './limites'
 import {
@@ -217,7 +219,7 @@ export async function eliminarGrupo(id: number): Promise<void> {
     [db.grupos, db.grupo_alumnos, db.asignaturas, db.instrumentos,
      db.calificaciones, db.diario, db.sesiones, db.asistencia, db.unidades, db.unidad_criterios,
      db.criterio_instrumentos, db.rubricas, db.evidencias, db.planos, db.asientos, db.tutorias,
-     db.planificacion, db.eventos, db.agrupamientos],
+     db.planificacion, db.eventos, db.agrupamientos, db.medidas, db.alumnos],
     async () => {
       const marcar = { deleted_at: t, updated_at: t }
       await db.agrupamientos.where('grupo_id').equals(id).modify(marcar)
@@ -233,6 +235,8 @@ export async function eliminarGrupo(id: number): Promise<void> {
           await db.rubricas.where('instrumento_id').equals(i.id!).modify(marcar)
         }
         await db.instrumentos.where('asignatura_id').equals(a.id!).modify(marcar)
+        // Las medidas son del alumno en esta área: sin área no son de nada.
+        await db.medidas.where('asignatura_id').equals(a.id!).modify(marcar)
 
         const unis = await db.unidades.where('asignatura_id').equals(a.id!).toArray()
         for (const u of unis) {
@@ -255,7 +259,12 @@ export async function eliminarGrupo(id: number): Promise<void> {
         const otros = await db.grupo_alumnos.where('alumno_id').equals(ga.alumno_id).toArray()
         const enOtroGrupo = otros.some(o => o.grupo_id !== id && o.activo && !o.deleted_at)
         if (!enOtroGrupo) {
-          await db.evidencias.where('alumno_id').equals(ga.alumno_id).modify(marcar)
+          // Sin contenido, como `eliminarEvidencia`: una evidencia borrada no lo guarda.
+          await db.evidencias.where('alumno_id').equals(ga.alumno_id).filter(ev => !ev.deleted_at)
+            .modify(ev => { ev.deleted_at = t; ev.updated_at = t; ev.blob = new Blob([], { type: ev.mime || 'application/octet-stream' }) })
+          // Y el propio alumno: sin clase no hay pantalla que lo enseñe, pero
+          // su nombre seguía en el aparato y viajando en copias y paquetes.
+          await db.alumnos.update(ga.alumno_id, marcar)
         }
       }
 
@@ -516,6 +525,146 @@ export async function eliminarAlumno(alumno_id: number, grupo_id: number): Promi
     .modify({ activo: 0, updated_at: sello() })
 }
 
+/** Lo que el aparato guarda de un alumno: para que suprimirlo diga cifras. */
+export type DatosDeAlumno = { clases: number; notas: number; registros: number; evidencias: number; medidas: number; tutorias: number }
+
+export async function contarDatosDeAlumno(alumno_id: number): Promise<DatosDeAlumno> {
+  const [ga, cals, regs, evs, meds, tuts] = await Promise.all([
+    db.grupo_alumnos.where('alumno_id').equals(alumno_id).toArray(),
+    db.calificaciones.where('alumno_id').equals(alumno_id).toArray(),
+    db.diario.where('alumno_id').equals(alumno_id).toArray(),
+    db.evidencias.where('alumno_id').equals(alumno_id).primaryKeys(),
+    db.medidas.where('alumno_id').equals(alumno_id).toArray(),
+    db.tutorias.where('alumnos').equals(alumno_id).toArray(),
+  ])
+  return {
+    clases: vivos(ga).length, notas: cals.filter(c => c.valor != null || c.valor_anterior != null).length, registros: regs.length,
+    evidencias: evs.length, medidas: meds.length, tutorias: vivos(tuts).length,
+  }
+}
+
+/**
+ * Supresión de un alumno (art. 17 RGPD): lo que «quitar de la clase» no hace.
+ *
+ * El borrado de la app es lógico —la fila se marca para que el borrado viaje a
+ * los demás aparatos— y una fila marcada conserva su contenido: seguía en el
+ * aparato y en cada copia. Aquí cada fila del alumno queda marcada Y VACÍA:
+ * la ficha sin nombre ni nada más, las notas sin valor ni observación, las
+ * evidencias sin contenido, las medidas sin texto. Al sincronizar, los demás
+ * aparatos reciben la fila vacía y pierden también el contenido.
+ *
+ * Lo que es de varios no se borra, se le quita: de una tutoría con más
+ * alumnado sale su id (el texto que el docente escribió no se puede revisar
+ * solo, y se dice); la suya propia se vacía; de equipos, pares y sesiones de
+ * evaluación sale su id y su valoración.
+ *
+ * NO alcanza a las copias de seguridad y paquetes ya exportados. No se puede
+ * deshacer. Nunca se llama sola.
+ */
+export async function suprimirAlumno(alumno_id: number): Promise<{ tutoriasCompartidas: number }> {
+  const t = sello()
+  let tutoriasCompartidas = 0
+  const bases: string[] = []
+  await db.transaction('rw',
+    [db.alumnos, db.grupo_alumnos, db.calificaciones, db.diario, db.evidencias, db.medidas,
+     db.asistencia, db.asientos, db.tutorias, db.agrupamientos, db.sync_base],
+    async () => {
+      const marca = { deleted_at: t, updated_at: t }
+      const anotar = (tabla: string, id: number | undefined) => { if (id != null) bases.push(`${tabla}:${id}`) }
+
+      for (const c of await db.calificaciones.where('alumno_id').equals(alumno_id).toArray()) {
+        anotar('calificaciones', c.id)
+        await db.calificaciones.update(c.id!, {
+          ...marca, valor: null, observacion: null, niveles_rubrica: null, prueba_id: null, nota_prueba: null,
+          origen: null, valor_anterior: null, anterior_motivo: null,
+        })
+      }
+      for (const r of await db.diario.where('alumno_id').equals(alumno_id).toArray()) {
+        anotar('diario', r.id)
+        await db.diario.update(r.id!, { ...marca, valor: 0, nota: null, niveles_rubrica: null, observacion: null })
+      }
+      for (const ev of await db.evidencias.where('alumno_id').equals(alumno_id).toArray()) {
+        anotar('evidencias', ev.id)
+        await db.evidencias.update(ev.id!, { ...marca, descripcion: '', blob: new Blob([], { type: ev.mime || 'application/octet-stream' }) })
+      }
+      for (const m of await db.medidas.where('alumno_id').equals(alumno_id).toArray()) {
+        anotar('medidas', m.id)
+        await db.medidas.update(m.id!, { ...marca, descripcion: null, pesos_json: null, criterios_json: null, curso_referencia: null })
+      }
+      for (const a of await db.asistencia.where('alumno_id').equals(alumno_id).toArray()) {
+        anotar('asistencia', a.id)
+        await db.asistencia.update(a.id!, { ...marca, estado: '' })
+      }
+      for (const a of await db.asientos.filter(x => x.alumno_id === alumno_id).toArray()) {
+        anotar('asientos', a.id)
+        await db.asientos.update(a.id!, marca)
+      }
+      for (const ga of await db.grupo_alumnos.where('alumno_id').equals(alumno_id).toArray()) {
+        anotar('grupo_alumnos', ga.id)
+        await db.grupo_alumnos.update(ga.id!, { ...marca, activo: 0 })
+      }
+
+      // Tutorías: la suya se vacía; de las compartidas y de las sesiones de
+      // evaluación solo sale él.
+      for (const tu of await db.tutorias.toArray()) {
+        const suya = (tu.alumnos ?? []).includes(alumno_id)
+        const conValoracion = (tu.valoraciones ?? []).some(v => v.alumno_id === alumno_id)
+        if (!suya && !conValoracion) continue
+        anotar('tutorias', tu.id)
+        if (suya && tu.alumnos.length === 1) {
+          await db.tutorias.update(tu.id!, {
+            ...marca, alumnos: [], asistentes: [], orden_dia: [], apartados: [], acuerdos: [], campos: {},
+            valoraciones: [], proxima_cita: null, proxima_cita_nota: null, traduccion: null, revisados: [],
+          })
+        } else {
+          if (suya && !tu.deleted_at) tutoriasCompartidas++
+          await db.tutorias.update(tu.id!, {
+            updated_at: t,
+            alumnos: (tu.alumnos ?? []).filter(id => id !== alumno_id),
+            ...(tu.valoraciones ? { valoraciones: tu.valoraciones.filter(v => v.alumno_id !== alumno_id) } : {}),
+          })
+        }
+      }
+      // Equipos y pares: su id deja de estar.
+      for (const ag of await db.agrupamientos.toArray()) {
+        if (!(ag.equipos ?? []).some(e => (e.alumnos ?? []).includes(alumno_id))) continue
+        await db.agrupamientos.update(ag.id!, { updated_at: t, equipos: ag.equipos.map(e => ({ ...e, alumnos: e.alumnos.filter(id => id !== alumno_id) })) })
+      }
+      for (const otro of await db.alumnos.toArray()) {
+        if (otro.id === alumno_id) continue
+        const sep = otro.separar_de?.includes(alumno_id), jun = otro.juntar_con?.includes(alumno_id)
+        if (!sep && !jun) continue
+        await db.alumnos.update(otro.id!, {
+          updated_at: t,
+          ...(sep ? { separar_de: otro.separar_de!.filter(id => id !== alumno_id) } : {}),
+          ...(jun ? { juntar_con: otro.juntar_con!.filter(id => id !== alumno_id) } : {}),
+        })
+      }
+
+      // La ficha: marcada y sin nada.
+      anotar('alumnos', alumno_id)
+      await db.alumnos.update(alumno_id, {
+        ...marca, nombre: '', apellidos: '', foto_path: '', fecha_nacimiento: '', contacto_familia: '', salud: '',
+        neae: 0, etiquetas: '[]', sexo: null, autonomia: null, separar_de: [], juntar_con: [], observaciones: '',
+        codigo_cifrado: '',
+      })
+      // La base de la fusión guarda otra copia de cada fila (y de la versión
+      // anterior que una fusión dejó atrás). Pasa a ser la fila vacía: así no
+      // conserva el contenido y, además, lo que otro aparato mande de antes
+      // de la supresión llega como anterior a la base y no se aplica. Sin
+      // base, una nota antigua recibida después «ganaría al borrado» y
+      // volvería a la fila.
+      for (const clave of bases) {
+        const [tabla, id] = clave.split(':')
+        const fila = await db.table(tabla).get(Number(id))
+        if (!fila) continue
+        const { blob: _blob, ...sinBlob } = fila
+        await db.sync_base.put({ clave, datos: sinBlob })
+      }
+    })
+  return { tutoriasCompartidas }
+}
+
 // ─── ASIGNATURAS ─────────────────────────────────────────────────────────────
 
 export async function getAsignaturas(grupo_id: number): Promise<Asignatura[]> {
@@ -546,8 +695,10 @@ export async function getResumenDeAreas(grupo_id: number, trimestre: number): Pr
   const unidades = vivos(await db.unidades.where('asignatura_id').anyOf(areas.map(a => a.id!)).toArray())
     .filter(u => (u.trimestre ?? 1) === trimestre).sort((a, b) => a.orden - b.orden)
   const deArea = new Map<number, number>(unidades.map(u => [u.id!, u.asignatura_id]))
-  // `calificaciones` no tiene índice por unidad: se filtra en memoria, que para un cuaderno sobra
-  const cals = sinDuplicados(vivos(await db.calificaciones.toArray()))
+  // `calificaciones` no tiene índice por unidad: se leen las de los instrumentos
+  // de estas áreas (no las de todas las clases del aparato) y se filtra en memoria.
+  const instrIds = (await db.instrumentos.where('asignatura_id').anyOf(areas.map(a => a.id!)).toArray()).map(i => i.id!)
+  const cals = sinDuplicados(vivos(instrIds.length ? await db.calificaciones.where('instrumento_id').anyOf(instrIds).toArray() : []))
     .filter(c => c.valor != null && c.trimestre === trimestre && deArea.has(c.unidad_id))
   return areas.map(asignatura => {
     const suyas = cals.filter(c => deArea.get(c.unidad_id) === asignatura.id)
@@ -1191,6 +1342,39 @@ export async function contarColumna(instrumento_id: number, unidad_id: number, t
 export const MOTIVO_COLUMNA_VACIADA = 'Columna vaciada por el docente'
 export const MOTIVO_SUSTITUIDA_POR_EXAMEN_VINCULADO = 'Sustituida al corregir el examen de otra unidad que también cuenta en esta'
 export const MOTIVO_SUSTITUIDA_POR_OTRO_EXAMEN = 'Nota del examen que había antes en esta actividad y unidad'
+export const MOTIVO_NOTA_A_MANO = 'Nota del examen o la rúbrica, sustituida por una nota puesta a mano'
+
+/**
+ * Pone a mano la nota de una casilla que se califica con examen o rúbrica
+ * (dic 2026, petición de Luis: «a lo mejor quiero meter una nota a mano sin
+ * rúbrica ni examen»). Va a los criterios que se le den, con `sinVinculos`,
+ * como la nota directa. Lo que la casilla tenía queda como fantasma con
+ * `MOTIVO_NOTA_A_MANO`, que es también la marca por la que el panel sabe que
+ * la nota se puso a mano: recuperarla devuelve la del examen o la rúbrica.
+ * Las respuestas y las marcas NO se tocan (`niveles_rubrica` no se manda):
+ * el informe del examen sigue contando lo que el alumno contestó. Como la
+ * nota cambia, `saveCalificaciones` le quita `nota_prueba` y el instrumento
+ * cuenta la nota puesta a mano. Volver a corregir el examen la sustituye.
+ * Una casilla que ya tenía el fantasma de una nota a mano lo conserva: si
+ * no, la segunda nota a mano se llevaría la del examen.
+ */
+export async function ponerNotaAMano(
+  base: Omit<CalItem, 'criterio_id' | 'valor'>, criterios: string[], valor: number,
+): Promise<void> {
+  const items: CalItem[] = []
+  for (const criterio_id of criterios) {
+    const c = await getCalificacionUnica(base.alumno_id, base.instrumento_id, criterio_id, base.trimestre, base.unidad_id)
+    const yaAMano = c?.anterior_motivo === MOTIVO_NOTA_A_MANO && c.valor_anterior != null
+    const previo = c?.valor ?? null
+    items.push({
+      ...base, criterio_id, valor,
+      ...(yaAMano ? {}
+        : previo != null && previo !== valor ? { valor_anterior: previo, anterior_motivo: MOTIVO_NOTA_A_MANO }
+        : {}),
+    })
+  }
+  await saveCalificaciones(items, { sinVinculos: true })
+}
 
 /**
  * Lo que `vaciarColumna` ha cambiado, tal como estaba antes: es lo que
@@ -1690,7 +1874,11 @@ export async function asignarInstrumentoACriterio(
 
   if (existente?.id != null) {
     // Puede estar borrado lógicamente de una asignación anterior: revivirlo
-    await db.criterio_instrumentos.update(existente.id, tocado({ peso, deleted_at: null }))
+    // Una asignación que vuelve tras haberse retirado no hereda el vínculo ni
+    // el reparto de su vida anterior: las notas se replicarían sin pedirlo.
+    await db.criterio_instrumentos.update(existente.id, tocado({
+      peso, deleted_at: null, ...(existente.deleted_at ? { vinculado: null, peso_criterio: null } : {}),
+    }))
   } else {
     await db.criterio_instrumentos.add(nuevo({ unidad_id, criterio_id, instrumento_id, peso }))
   }
@@ -1862,7 +2050,9 @@ export async function copiarNotasACriterios(p: {
       items.push({
         alumno_id, instrumento_id: p.instrumento_id, criterio_id: destino,
         asignatura: src.asignatura, curso: src.curso, etapa: src.etapa, comunidad: src.comunidad,
-        trimestre: p.trimestre, valor: src.valor, observacion: src.observacion ?? null,
+        // La observación es de cada alumno: «la misma nota a toda la clase» no
+        // lleva la del alumno de partida a sus compañeros.
+        trimestre: p.trimestre, valor: src.valor, observacion: comun ? undefined : src.observacion ?? undefined,
         unidad_id: p.unidad_id, niveles_rubrica: src.niveles_rubrica ?? null, prueba_id: src.prueba_id ?? null,
         nota_prueba: notaDePruebaDe(src),
       })
@@ -1929,6 +2119,13 @@ export async function saveCalificaciones(
   // índice y la casilla la perdería de vista. Mejor fallar aquí, a la vista.
   for (const item of items) {
     if (typeof item.unidad_id !== 'number') throw new Error('Una calificación necesita su unidad')
+    // Las pantallas ya limitan la nota a 0-10, pero por aquí pasa todo —también
+    // lo que se pega, se importa o calcula otra función—, y una nota que no es
+    // un número (NaN, un texto) dejaba la nota del área entera en NaN.
+    if (item.valor != null && (typeof item.valor !== 'number' || !Number.isFinite(item.valor) || item.valor < 0 || item.valor > 10)) {
+      throw new Error(`Una nota va de 0 a 10 (se ha intentado guardar «${String(item.valor)}»)`)
+    }
+    if (![1, 2, 3].includes(item.trimestre)) throw new Error(`El trimestre de una calificación es 1, 2 o 3 (se ha recibido «${String(item.trimestre)}»)`)
   }
   if (!opciones.sinVinculos && items.length) {
     const clave = (i: Pick<CalItem, 'alumno_id' | 'instrumento_id' | 'criterio_id' | 'trimestre' | 'unidad_id'>) =>
@@ -1968,34 +2165,41 @@ export async function saveCalificaciones(
         if (sobra.id != null && sobra.id !== existing?.id) await db.calificaciones.update(sobra.id, tocado({ deleted_at: now() }))
       }
       if (existing?.id != null) {
+        // Una fila retirada que se reutiliza empieza de cero: no hereda la
+        // observación, el fantasma ni las marcas de su vida anterior.
+        const previa: Calificacion = existing.deleted_at
+          ? { ...existing, observacion: null, niveles_rubrica: null, prueba_id: null, nota_prueba: null, origen: null, valor_anterior: null, anterior_motivo: null }
+          : existing
         // Ojo: esta lista enumera los campos que se actualizan. Un campo
         // nuevo que no se añada aquí se guarda al crear y se pierde en cada
         // recalificación, en silencio.
         await db.calificaciones.update(existing.id, tocado({
           valor: item.valor,
-          observacion: item.observacion ?? existing.observacion ?? null,
+          // `undefined` es «no la toques»; `null`, «bórrala». Con `??` un texto
+          // vaciado se quedaba para siempre, y salía en el informe individual.
+          observacion: item.observacion !== undefined ? item.observacion : previa.observacion ?? null,
           niveles_rubrica: item.niveles_rubrica !== undefined
             ? item.niveles_rubrica
-            : existing.niveles_rubrica ?? null,
+            : previa.niveles_rubrica ?? null,
           // Con las respuestas va su examen; unas marcas nuevas que no dicen
           // examen son de rúbrica y borran el que hubiera.
           prueba_id: item.prueba_id !== undefined
             ? item.prueba_id
-            : item.niveles_rubrica !== undefined ? null : existing.prueba_id ?? null,
+            : item.niveles_rubrica !== undefined ? null : previa.prueba_id ?? null,
           // La nota del examen entero va con la corrección: unas marcas nuevas
           // o una nota distinta puesta de otra forma la dejan sin ella.
           nota_prueba: item.nota_prueba !== undefined
             ? anotarNotaDePrueba(item.nota_prueba, item.valor)
-            : item.niveles_rubrica !== undefined || item.valor !== existing.valor ? null : existing.nota_prueba ?? null,
+            : item.niveles_rubrica !== undefined || item.valor !== previa.valor ? null : previa.nota_prueba ?? null,
           ...(item.valor_anterior !== undefined
             ? { valor_anterior: item.valor_anterior, anterior_motivo: item.anterior_motivo ?? null }
-            : {}),
+            : existing.deleted_at ? { valor_anterior: null, anterior_motivo: null } : {}),
           origen: item.origen !== undefined
             ? item.origen
             // Una nota distinta puesta a mano sobre una casilla derivada del
             // diario la vuelve manual; guardar una observación con la misma
             // nota no la desmarca.
-            : (existing.origen === 'diario' && item.valor !== existing.valor ? null : existing.origen ?? null),
+            : (previa.origen === 'diario' && item.valor !== previa.valor ? null : previa.origen ?? null),
           fecha: now(),
           deleted_at: null,
         }))
@@ -2219,9 +2423,97 @@ export async function actualizarUnidad(id: number, data: Partial<Unidad>): Promi
 export async function eliminarUnidad(id: number): Promise<void> {
   const t = sello()
   const marcar = { deleted_at: t, updated_at: t }
-  await db.unidad_criterios.where('unidad_id').equals(id).modify(marcar)
-  await db.criterio_instrumentos.where('unidad_id').equals(id).modify(marcar)
-  await db.unidades.update(id, marcar)
+  // Solo lo vivo: lo que ya estaba retirado conserva su sello, o
+  // `recuperarUnidad` lo devolvería a la programación con todo lo demás.
+  await db.transaction('rw', [db.unidades, db.unidad_criterios, db.criterio_instrumentos], async () => {
+    await db.unidad_criterios.where('unidad_id').equals(id).filter(f => !f.deleted_at).modify(marcar)
+    await db.criterio_instrumentos.where('unidad_id').equals(id).filter(f => !f.deleted_at).modify(marcar)
+    await db.unidades.update(id, marcar)
+  })
+}
+
+/** Lo que una unidad guarda: para que borrarla diga cifras. */
+export type DatosDeUnidad = { notas: number; registros: number; examenes: number }
+
+async function filasDeUnidad(unidad_id: number) {
+  const unidad = await db.unidades.get(unidad_id)
+  if (!unidad) return { unidad: null, cals: [] as Calificacion[], regs: [] as RegistroDiario[], examenes: [] as Rubrica[] }
+  const ids = (await db.instrumentos.where('asignatura_id').equals(unidad.asignatura_id).toArray()).filter(i => !i.deleted_at).map(i => i.id!)
+  if (!ids.length) return { unidad, cals: [], regs: [], examenes: [] }
+  const [cals, regs, examenes] = await Promise.all([
+    db.calificaciones.where('instrumento_id').anyOf(ids).filter(c => c.unidad_id === unidad_id).toArray(),
+    db.diario.where('instrumento_id').anyOf(ids).filter(r => r.unidad_id === unidad_id).toArray(),
+    db.rubricas.where('instrumento_id').anyOf(ids).filter(r => r.unidad_id === unidad_id && r.tipo === 'prueba').toArray(),
+  ])
+  return { unidad, cals: sinDuplicados(vivos(cals)), regs: vivos(regs), examenes: vivos(examenes) }
+}
+
+export async function contarDatosDeUnidad(unidad_id: number): Promise<DatosDeUnidad> {
+  const { cals, regs, examenes } = await filasDeUnidad(unidad_id)
+  return { notas: cals.filter(c => c.valor != null).length, registros: regs.length, examenes: examenes.length }
+}
+
+export const MOTIVO_UNIDAD_ELIMINADA = 'Era de una unidad eliminada: el docente decidió que no contara'
+
+export type UnidadBorradaConNotas = { unidad_id: number; nombre: string; trimestre: number | null } & DatosDeUnidad
+
+/**
+ * Unidades eliminadas del área que aún guardan notas con valor. Borrar una
+ * unidad no borra sus notas, y siguen contando en la nota del área sin
+ * ninguna columna que las enseñe (test de estrés, dic 2026): el Calificador
+ * lo avisa con esto y deja recuperar la unidad o que dejen de contar.
+ */
+export async function unidadesBorradasConNotas(asignatura_id: number): Promise<UnidadBorradaConNotas[]> {
+  const borradas = (await db.unidades.where('asignatura_id').equals(asignatura_id).toArray()).filter(u => u.deleted_at)
+  if (!borradas.length) return []
+  const out: UnidadBorradaConNotas[] = []
+  for (const u of borradas) {
+    const d = await contarDatosDeUnidad(u.id!)
+    if (d.notas > 0) out.push({ unidad_id: u.id!, nombre: u.nombre, trimestre: u.trimestre ?? null, ...d })
+  }
+  return out
+}
+
+/**
+ * Deshace `eliminarUnidad`: vuelve la unidad con los criterios e instrumentos
+ * que se retiraron con ella (los que llevan su mismo sello de borrado; lo que
+ * se hubiera quitado antes sigue quitado). Las notas nunca se fueron.
+ */
+export async function recuperarUnidad(unidad_id: number): Promise<void> {
+  const unidad = await db.unidades.get(unidad_id)
+  if (!unidad?.deleted_at) return
+  const cuando = unidad.deleted_at
+  const t = sello()
+  const volver = { deleted_at: null, updated_at: t }
+  await db.transaction('rw', [db.unidades, db.unidad_criterios, db.criterio_instrumentos], async () => {
+    await db.unidad_criterios.where('unidad_id').equals(unidad_id).filter(f => f.deleted_at === cuando).modify(volver)
+    await db.criterio_instrumentos.where('unidad_id').equals(unidad_id).filter(f => f.deleted_at === cuando).modify(volver)
+    await db.unidades.update(unidad_id, volver)
+  })
+}
+
+/**
+ * Las notas de una unidad ELIMINADA dejan de contar: cada una queda viva, sin
+ * `valor`, con el que tenía como fantasma, igual que al vaciar una columna
+ * (sin respuestas de examen ni origen), y sus registros del diario se
+ * retiran, o la nota se volvería a derivar. Nunca se llama sola.
+ */
+export async function dejarDeContarUnidadBorrada(unidad_id: number): Promise<{ quitadas: number; registros: number }> {
+  const { unidad, cals, regs } = await filasDeUnidad(unidad_id)
+  if (!unidad?.deleted_at) throw new Error('La unidad no está eliminada: vacía sus columnas desde el Calificador')
+  let quitadas = 0
+  await db.transaction('rw', [db.calificaciones, db.diario], async () => {
+    for (const c of cals) {
+      if (c.valor == null && c.origen !== 'diario') continue
+      await db.calificaciones.update(c.id!, tocado({
+        valor: null, niveles_rubrica: null, prueba_id: null, nota_prueba: null, origen: null,
+        ...(c.valor != null ? { valor_anterior: c.valor, anterior_motivo: MOTIVO_UNIDAD_ELIMINADA } : {}),
+      }))
+      if (c.valor != null) quitadas++
+    }
+    for (const r of regs) await db.diario.update(r.id!, tocado({ deleted_at: sello() }))
+  })
+  return { quitadas, registros: regs.length }
 }
 
 export async function vincularCriterio(
@@ -3182,6 +3474,29 @@ export async function recuperarNotaAnterior(calificacion_id: number): Promise<vo
   }))
 }
 
+/**
+ * Deshace `ponerNotaAMano` en los criterios dados: cada casilla que guarda
+ * debajo la nota del examen o la rúbrica vuelve a ella, sin fantasma (la nota
+ * a mano no se guarda: se quitó a propósito). Después se vuelve a anotar la
+ * nota del examen entero (`anotarNotasDePrueba`), para que el instrumento la
+ * cuente como antes. Devuelve cuántas casillas volvieron.
+ */
+export async function quitarNotaAMano(
+  base: { alumno_id: number; instrumento_id: number; trimestre: number; unidad_id: number }, criterios: string[],
+): Promise<number> {
+  let vueltas = 0
+  for (const criterio_id of criterios) {
+    const c = await getCalificacionUnica(base.alumno_id, base.instrumento_id, criterio_id, base.trimestre, base.unidad_id)
+    if (!c?.id || c.anterior_motivo !== MOTIVO_NOTA_A_MANO || c.valor_anterior == null) continue
+    await db.calificaciones.update(c.id, tocado({
+      valor: c.valor_anterior, valor_anterior: null, anterior_motivo: null, origen: null, nota_prueba: null,
+    }))
+    vueltas++
+  }
+  if (vueltas) await anotarNotasDePrueba()
+  return vueltas
+}
+
 /** Quita la nota fantasma. La nota que cuenta no se toca. */
 export async function descartarNotaAnterior(calificacion_id: number): Promise<void> {
   await db.calificaciones.update(calificacion_id, tocado({ valor_anterior: null, anterior_motivo: null }))
@@ -3907,8 +4222,14 @@ export async function materializarDiario(
   const instrumento = await db.instrumentos.get(instrumento_id)
   const derivadas: Map<string, NotaDerivada> = derivarNotas(regs, instrumento?.agregacion ?? 'media')
 
-  const existentes = vivos(await db.calificaciones.where('instrumento_id').equals(instrumento_id)
-    .filter(c => c.alumno_id === alumno_id && c.trimestre === trimestre && c.unidad_id === unidad_id).toArray())
+  // Por el índice de la casilla, acotado al alumno y al instrumento: leer todas
+  // las notas del instrumento en cada llamada hacía que el repaso tras
+  // sincronizar (`reconciliarDiario`) tardase minutos con un curso entero.
+  const existentes = vivos(await db.calificaciones
+    .where('[alumno_id+instrumento_id+criterio_id+trimestre+unidad_id]')
+    .between([alumno_id, instrumento_id, Dexie.minKey, Dexie.minKey, Dexie.minKey],
+             [alumno_id, instrumento_id, Dexie.maxKey, Dexie.maxKey, Dexie.maxKey])
+    .filter(c => c.trimestre === trimestre && c.unidad_id === unidad_id).toArray())
   const previaDe = new Map(existentes.map(c => [c.criterio_id, c]))
 
   // Destinos: los que derivan nota y los que la tenían derivada y ya no (se vacían).
@@ -4600,6 +4921,17 @@ function base64ABlob(b64: string, mime: string): Blob {
 }
 
 /**
+ * «Revisar mis datos»: pasa las comprobaciones de `revisionDatos.ts` sobre lo
+ * guardado en este aparato. Solo lee. Las evidencias no se miran: son blobs y
+ * cargarlos todos agotaría la memoria de un iPad.
+ */
+export async function revisarMisDatos(): Promise<Revision> {
+  const tablas: Record<string, any[]> = {}
+  for (const t of TABLAS_SINC) if (t !== 'evidencias') tablas[t] = await db.table(t).toArray()
+  return revisarDatos(tablas)
+}
+
+/**
  * Copia de seguridad completa. `base` es la de la app salvo en la puerta de
  * migración, que exporta desde la base ANTIGUA antes de dejar que se
  * actualice: por eso la versión del fichero es la del esquema que se abre.
@@ -4668,10 +5000,33 @@ export function esCopiaSinEvidencias(json: string): boolean {
 }
 
 export async function importarDatos(json: string): Promise<void> {
-  const data = JSON.parse(json)
+  let data: any
+  try { data = JSON.parse(json) } catch { throw new Error('El fichero no se puede leer: no es una copia de seguridad de MiClase.') }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('El fichero no es una copia de seguridad de MiClase.')
+  // Importar BORRA lo que hay antes de escribir. Un paquete de AirDrop, el
+  // índice de la copia en carpeta, una copia cifrada, una de Hilo o un modelo
+  // de centro también son JSON con `version`: se daban por copia y dejaban el
+  // aparato vacío diciendo «datos restaurados» (auditoría de dic 2026).
+  if (data.formato !== undefined || data.sobres !== undefined || data.salt !== undefined || data.datos !== undefined || data.iv !== undefined) {
+    throw new Error('Ese fichero no es una copia de seguridad sin cifrar: parece un paquete de sincronización, una copia cifrada o un fichero de otra función. No se ha cambiado nada.')
+  }
   if (!Number.isInteger(data.version) || data.version < 1 || data.version > VERSION_ESQUEMA) {
     throw new Error('Versión de backup no compatible')
   }
+  for (const t of ['grupos', 'alumnos', 'calificaciones']) {
+    if (!Array.isArray(data[t])) throw new Error(`El fichero no es una copia de seguridad de MiClase: le falta la tabla «${t}». No se ha cambiado nada.`)
+  }
+  for (const t of TABLAS_SINC) {
+    if (data[t] != null && !Array.isArray(data[t])) throw new Error(`La copia está dañada: «${t}» no es una lista. No se ha cambiado nada.`)
+    if ((data[t] ?? []).some((r: unknown) => !r || typeof r !== 'object')) throw new Error(`La copia está dañada: hay filas ilegibles en «${t}». No se ha cambiado nada.`)
+  }
+  // Una nota que no es un número de 0 a 10 no entra como nota: «7» escrito
+  // como texto se convierte; lo demás queda sin valor (la fila se conserva).
+  data.calificaciones = data.calificaciones.map((c: any) => {
+    const v = typeof c.valor === 'string' && c.valor.trim() !== '' ? Number(c.valor.replace(',', '.')) : c.valor
+    if (v == null) return c
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10 ? { ...c, valor: v } : { ...c, valor: null }
+  })
 
   // Las copias anteriores a la v7 (y las filas sueltas que vinieran sin
   // unidad) reciben la suya con la misma regla que la migración: si no, no

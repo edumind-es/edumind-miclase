@@ -20,7 +20,6 @@ import Marca from '@/components/Marca'
 import Icono from '@/components/comunes/Icono'
 import Lista from '@/components/comunes/Lista'
 import Dialogo from '@/components/comunes/Dialogo'
-import { useAuth } from '@/auth/AuthProvider'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
 import { identidadDeAreas } from '@/db/areas'
 import Sigla from '@/components/comunes/Sigla'
@@ -90,8 +89,6 @@ export default function MarcoLamina({ barra, alExportar, children }: {
   const t = useT()
   const [forma, alternarMenu] = useForma()
   const [acerca, setAcerca] = useState(false)
-  // Con sesión de EDUmind, el pie del menú lo dice: es parte del estado de este aparato
-  const { modo, nombre } = useAuth()
   const { pathname } = useLocation()
   const navegar = useNavigate()
 
@@ -141,11 +138,6 @@ export default function MarcoLamina({ barra, alExportar, children }: {
           <button type="button" className="ml-entrada" onClick={alExportar} data-marco-copia title={t('menu.exportarTitulo')}>
             <Icono nombre="importar" /><span className="ml-largo">{t('marco.copia')}</span><span className="ml-corto">{t('marco.copiaCorto')}</span>
           </button>
-          {modo === 'authentik' && (
-            <button type="button" className="ml-entrada" onClick={() => setAcerca(true)} aria-haspopup="dialog" data-marco-cuenta title={nombre ?? undefined}>
-              <Icono nombre="alumnado" /><span className="ml-largo">{t('menu.conectado')}</span><span className="ml-corto">EDUmind</span>
-            </button>
-          )}
           <button type="button" className="ml-entrada ml-version" onClick={() => setAcerca(true)} aria-haspopup="dialog" data-marco-version
             aria-label={`${t('marco.configuracion')} · ${t('marco.acerca')} · ${VERSION}`}>
             {/* Dice lo que hay detrás: la versión sola no invitaba a pulsar (Luis, 27/11/2026) */}
@@ -271,7 +263,6 @@ function Acerca({ onCerrar }: { onCerrar: () => void }) {
   const t = useT()
   const idioma = useIdioma()
   const notas = useModoNotas()
-  const { modo, nombre, iniciarLogin, cerrarSesion, loginDisponible } = useAuth()
   const fila = (rotulo: string, contenido: ReactNode, dato: string) => (
     <div data-acerca={dato}><dt className="ml-rotulo">{rotulo}</dt><dd>{contenido}</dd></div>
   )
@@ -307,11 +298,6 @@ function Acerca({ onCerrar }: { onCerrar: () => void }) {
         ), 'aspecto')}
         {fila(t('ajusteTraductor.rotulo'), <AjusteTraductor />, 'traductor')}
         {fila(t('acerca.permisos'), <PermisosAparato />, 'permisos')}
-        {fila(t('acerca.cuenta'), (
-          modo === 'authentik'
-            ? <>{nombre} · {t('menu.conectado')} <button type="button" className="boton-enlace" onClick={cerrarSesion}>{t('menu.cerrarSesion')}</button></>
-            : <>{t('menu.modoLocal')}{loginDisponible && <> <button type="button" className="boton-enlace" onClick={iniciarLogin}>{t('menu.conectar')}</button></>}</>
-        ), 'cuenta')}
         {fila(t('acerca.instalar'), <Link to="/instalar" onClick={onCerrar}>{t('acerca.instalarEnlace')}</Link>, 'instalar')}
         {fila(t('acerca.autoria'), 'EDUmind® · Luis Vilela Acuña', 'autoria')}
         {fila(t('acerca.licencia'), <>{t('menu.softwareLibre')} AGPL-3.0-or-later / EUPL-1.2</>, 'licencia')}

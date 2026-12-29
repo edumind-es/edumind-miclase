@@ -6,14 +6,14 @@ npm run test:rapido   # sin navegador (~4 s)
 npm run test:prod     # contra https://miclase.edumind.es
 ```
 
-`ejecutar.mjs` es quien orquesta: levanta el backend y el servidor de
+`ejecutar.mjs` es quien orquesta: levanta el servidor de
 desarrollo en **puertos libres**, espera a que respondan de verdad, lanza las
 suites y lo mata todo al terminar.
 
 ## Reglas
 
-- **Nunca contra la base de datos de producción.** El orquestador la copia a un
-  directorio temporal y aborta si alguien apunta a la real.
+- **No hay backend ni base de datos**: la app es local y las pruebas montan solo
+  el servidor de desarrollo. Una prueba que necesite una ruta `/api/` está mal.
 - **Ningún puerto ni ruta cableados en las pruebas.** Los recibe por variables
   de entorno (`BASE`, `API`, `SYNC_API`, `BUNDLE`). Con puertos fijos, un
   proceso superviviente de la tanda anterior hacía que una prueba pasara contra
@@ -37,25 +37,22 @@ suites y lo mata todo al terminar.
 | `informe-prueba.test.ts` | informe de una prueba corregida: aciertos por pregunta, ejes por aspecto o criterio, lectura heurística, radial SVG y documento | — |
 | `medidas.test.ts` | medidas de atención a la diversidad: el refuerzo cambia pesos solo en sus trimestres, excluye instrumentos, los propios pesan 0 para el resto; la adaptación retira o sustituye criterios; sin medidas, el cálculo de siempre | — |
 | `planificacion-semanal.test.ts` | lector del .md de la programación semanal (castellano y gallego): fechas, franjas con su título y su ■, detalle de un bloque en cada franja, secuencia, criterios del anclaje, notas del día; casado de área, unidad y criterio; el .md exportado se relee igual | — |
-| `planificacion-ui.test.mjs` | volcar el .md en una clase con vista previa de lo que no casa, volcar otra vez sustituye sin duplicar, detalle, salto al Calificador en su unidad, borrar, mover y crear a mano, un evento, la vista de mes y exportar | backend + navegador |
-| `medidas-ui.test.mjs` | refuerzo desde la ficha (NEAE encendido): sello en el calificador, casilla que no cuenta, «Todo el curso» distinto solo para ese alumno, explicación; con NEAE apagado ni sello ni editor, misma nota | backend + navegador |
+| `planificacion-ui.test.mjs` | volcar el .md en una clase con vista previa de lo que no casa, volcar otra vez sustituye sin duplicar, detalle, salto al Calificador en su unidad, borrar, mover y crear a mano, un evento, la vista de mes y exportar | navegador |
+| `medidas-ui.test.mjs` | refuerzo desde la ficha (NEAE encendido): sello en el calificador, casilla que no cuenta, «Todo el curso» distinto solo para ese alumno, explicación; con NEAE apagado ni sello ni editor, misma nota | navegador |
 | `analisis-alumno.test.ts` | análisis de un alumno frente al grupo: mediana, moda sobre el calificativo, la nota adaptada (ACI) fuera de la estadística del criterio, puntos débiles, preguntas que él falla y la mayoría acierta, y el informe sin cifras del grupo con menos de cinco notas | — |
 | `informe-minimos.test.ts` | el mínimo de consecución de la programación en el informe individual: por unidad cuando difieren, sin repetir, solo los del trimestre pedido | — |
 | `proens.test.ts` | lectura de una programación de PROENS: unidades, trimestres, mínimos, instrumentos por celda combinada | — |
-| `proens-api.test.mjs` | `/api/programacion/texto`: el PDF vuelve como texto con columnas; lo que no es PDF se rechaza | backend |
-| `proens-ui.test.mjs` | importar el PDF gemelo desde el panel de programación: vista previa, aplicar, lo guardado en IndexedDB, repetir sin duplicar | backend + navegador |
+| `proens-ui.test.mjs` | importar el PDF gemelo desde el panel de programación: vista previa, aplicar, lo guardado en IndexedDB, repetir sin duplicar | navegador |
 | `empaquetado-nativo.test.mjs` | android/ios a la par de la versión de Capacitor, y `webDir` sin enlaces rotos | — |
-| `rubrica-banco-ui.test.mjs` | el banco de rúbricas desde la interfaz | backend + web |
-| `prueba-banco-ui.test.mjs` | el banco de pruebas: elegir, guardar, sobrevivir al borrado, y que las rúbricas no lo vean | backend + web |
-| `prueba-escrita-ui.test.mjs` | definir, corregir, recalcular con fantasma, informe y mover un examen de unidad | backend + web |
+| `rubrica-banco-ui.test.mjs` | el banco de rúbricas desde la interfaz | web |
+| `prueba-banco-ui.test.mjs` | el banco de pruebas: elegir, guardar, sobrevivir al borrado, y que las rúbricas no lo vean | web |
+| `prueba-escrita-ui.test.mjs` | definir, corregir, recalcular con fantasma, informe y mover un examen de unidad | web |
 | `enlace-directo.test.mjs` | emparejamiento WebRTC y troceado de 3 MB | navegador |
-| `sync.test.mjs` | buzón del servidor: cuotas, fechas, rechazos | backend |
-| `e2e.test.mjs` | recorrido por la interfaz | backend + web |
-| `migracion.test.mjs` | subida de esquema Dexie v3→v7: puerta con copia previa, unidades asignadas a las notas antiguas | backend + web |
-| `escaner-sin-detector.test.mjs` | el escáner sin `BarcodeDetector`, como en iPad | backend + web |
-| `sync-dos-dispositivos.test.mjs` | sincronización por buzón entre dos aparatos | backend + web |
-| `sync-directo.test.mjs` | sincronización **sin servidor**, con `/api/` cortado | backend + web |
-| `emparejar-ui.test.mjs` | el emparejamiento desde la pantalla | backend + web |
+| `e2e.test.mjs` | recorrido por la interfaz | web |
+| `migracion.test.mjs` | subida de esquema Dexie v3→v7: puerta con copia previa, unidades asignadas a las notas antiguas | web |
+| `escaner-sin-detector.test.mjs` | el escáner sin `BarcodeDetector`, como en iPad | web |
+| `sync-directo.test.mjs` | sincronización **sin servidor**, con `/api/` cortado | web |
+| `emparejar-ui.test.mjs` | el emparejamiento desde la pantalla | web |
 | `emparejar-produccion.test.mjs` | el paquete compilado, con la CSP real | producción |
 
 ## Añadir una suite

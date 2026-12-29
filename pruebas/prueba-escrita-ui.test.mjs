@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, rechazarSiguienteConfirmacion, elegirOtraEnSiguienteConfirmacion, irAlAlumnado } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, rechazarSiguienteConfirmacion, elegirOtraEnSiguienteConfirmacion, irAlAlumnado, examenListo } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -167,7 +167,7 @@ try {
   ok(await aparece(panel.getByText(/¿Corriges por preguntas\?/)), 'sin examen, el panel invita a definirlo')
   await panel.getByRole('button', { name: /Definir examen/ }).click()
   await editor.waitFor({ timeout: 8000 })
-  await aparece(editor.getByLabel('Título del examen'))   // el editor carga antes de pintar
+  await examenListo(editor)   // el editor carga antes de pintar
   ok(await editor.locator('[data-destino-examen]').getAttribute('data-unidad') === String(inicio.ud1), 'desde una unidad, el examen nace para esa unidad')
   ok(await editor.locator('[data-destino-examen]').getAttribute('data-instrumento') !== '', 'y para el instrumento desde el que se abre')
   ok(await editor.getByLabel('Unidad del examen').count() === 0, 'los selectores que mueven el examen no están a la vista')
@@ -433,7 +433,7 @@ try {
   console.log('\n7. De nota única a por criterios: el criterio que el examen ya no nombra')
   await panel.getByRole('button', { name: '📝 Examen' }).click()
   await editor.waitFor({ timeout: 8000 })
-  await aparece(editor.getByLabel('Título del examen'))
+  await examenListo(editor)
   await editor.getByRole('radio', { name: /Es una sola/ }).check()
   ok(await editor.locator('[data-aviso-reparto]').isVisible(), 'con varios criterios y nota única, el editor avisa de qué pasa con las competencias')
   await editor.locator('[data-aviso-reparto-activar]').click()
@@ -547,7 +547,7 @@ try {
     if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
     await p.locator('[data-editar-examen]').first().click()
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     ok(await aparece(editor.locator('input[value="Examen de la unidad 1"]')), 'la cabecera abre el editor del examen, sin pasar por una casilla')
     ok(inicio.otraUnidad != null, 'hay otra unidad a la que moverlo', inicio.otraUnidadNombre)
     await editor.locator('[data-mover-examen]').click()
@@ -588,7 +588,7 @@ try {
     await abrirCelda(0, cA)
     await panel.getByRole('button', { name: '📝 Examen' }).click()
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     const vinculo = editor.locator(`[data-unidades-vinculadas] input[data-unidad-id="${inicio.otraUnidad}"]`)
     ok(await aparece(vinculo), 'el editor ofrece «También cuenta en» con las demás unidades')
     // Con reparto por criterios, en la otra unidad reciben nota los criterios
@@ -647,7 +647,7 @@ try {
     await abrirCelda(0, cA)
     await panel.getByRole('button', { name: '📝 Examen' }).click()
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     for (const n of [1, 2, 3]) await editor.getByLabel(`Unidad de la pregunta ${n}`).selectOption(String(inicio.ud1))
     await editor.getByLabel('Unidad de la pregunta 4').selectOption(String(inicio.otraUnidad))
     ok(await editor.locator('[data-unidad-sin-preguntas]').count() === 0, 'las dos unidades tienen alguna pregunta: sin aviso')
@@ -749,7 +749,7 @@ try {
     const fichero = { name: 'problemas.md', mimeType: 'text/markdown', buffer: Buffer.from(otroMd) }
     await panel.getByRole('button', { name: '📝 Examen' }).click()
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     // Primero se dice que no: nada cambia.
     await rechazarSiguienteConfirmacion(p)
     await editor.locator('input[data-uso="examen"]').setInputFiles(fichero)
@@ -869,7 +869,7 @@ try {
     await fila.waitFor({ timeout: 8000 })
     await fila.locator('[data-examen-editar]').click()
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     ok(await aparece(editor.locator('[data-otro-examen]')), 'también aquí se ofrece «Otro examen en esta unidad»')
     await editor.locator('[data-otro-examen]').click()
     ok(await aparece(editor.locator('[data-examen-nuevo-primera]')), 'y el aviso dice que lo que el instrumento tenía pasará a ser una actividad')
@@ -920,7 +920,7 @@ try {
     await fila.waitFor({ timeout: 8000 })
     await fila.locator('[data-examen-editar]').click()
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     ok(await aparece(editor.locator('[data-otro-examen]')), 'el editor ofrece «Otro examen en esta unidad»')
     await p.evaluate(() => { window.__vistas = []; window.__confirmacionVista = t => { window.__vistas.push(t) } })
     const otroMd = `# Problemas de la unidad\n\n| Pregunta | Puntos |\n|---|---|\n| Problema uno | 5 |\n| Problema dos | 5 |\n`
@@ -962,7 +962,7 @@ try {
     await dialogoNuevo.locator('select').nth(3).selectOption({ label: 'Examen A' })
     await dialogoNuevo.locator('[data-examen-nuevo-abrir]').click()
     await editor.waitFor({ timeout: 8000 })
-    ok(await aparece(editor.locator('[data-examen-nuevo-aviso]')) && await editor.getByLabel('Título del examen').inputValue() === '', '«Nuevo examen» no abre el que hay para pisarlo: empieza uno nuevo')
+    ok(await aparece(editor.locator('[data-examen-nuevo-aviso]')) && await aparece(editor.locator('[data-examen-inicio]')), '«Nuevo examen» no abre el que hay para pisarlo: empieza uno nuevo, preguntando por dónde')
     await editor.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
     await editor.waitFor({ state: 'detached', timeout: 5000 })
 
@@ -981,6 +981,7 @@ try {
     await p.locator('th', { hasText: 'Examen A' }).locator('[data-editar-examen]').first().click()
     await editor.waitFor({ timeout: 8000 })
     ok(await aparece(editor.locator('[data-examen-general]')), 'desde una unidad, el general se avisa en vez de abrirse como propio')
+    await examenListo(editor)
     ok(await editor.getByLabel('Título del examen').inputValue() !== 'General de A', 'el editor no lo trae cargado')
     await editor.locator('[data-abrir-general]').click()
     ok(await aparece(editor.locator('[data-editando-general]')) && await editor.getByLabel('Título del examen').inputValue() === 'General de A', 'y se abre si se pide, diciendo que vale para todas las unidades')

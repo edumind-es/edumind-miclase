@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { useAppStore } from '@/store/useAppStore'
 import {
   crearAlumno as dbCrearAlumno, getAlumnosByGrupo,
-  actualizarAlumno, eliminarAlumno,
+  actualizarAlumno, eliminarAlumno, contarDatosDeAlumno, suprimirAlumno,
 } from '@/db/queries'
 import EvidenciasGaleria from '@/components/EvidenciasGaleria'
 import AjustesDatosSensibles from '@/components/AjustesDatosSensibles'
@@ -16,7 +16,10 @@ import { useClaseActiva } from '@/contexto/ClaseActiva'
 import { descargarFichero } from '@/utils/compartir'
 import type { Alumno as DBAlumno } from '@/db/localDb'
 
-import { confirmar } from '@/utils/confirmar'
+import { confirmar, avisar } from '@/utils/confirmar'
+import { AUTONOMIAS } from '@/db/mediosGrupos'
+
+const SEXOS = ['F', 'M', 'X'] as const
 // ─── Parser de importación masiva ───────────────────────────────────────────
 
 interface ParsedAlumno { nombre: string; apellidos: string }
@@ -194,7 +197,7 @@ export default function AlumnadoClase({ grupoId, modoAnon = false, onToggleAnon,
               </Link>
             </>)}
             <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              {a.neae && sensibles.neae ? <span className="badge" style={{ background: 'var(--ambar-100)', color: 'var(--ambar-500)', fontSize: 11 }}>NEAE</span> : null}
+              {a.neae && sensibles.neae && !modoAnon ? <span className="badge" style={{ background: 'var(--ambar-100)', color: 'var(--ambar-500)', fontSize: 11 }}>NEAE</span> : null}
               {(a as any).codigo_cifrado && !modoAnon && (
                 <span className="badge" style={{ background: 'var(--azul-100)', color: 'var(--azul-700)', fontSize: 11, fontFamily: 'monospace' }}>
                   {(a as any).codigo_cifrado}
@@ -453,6 +456,8 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
     fecha_nacimiento: alumno.fecha_nacimiento || '',
     contacto_familia: alumno.contacto_familia || '',
     salud: alumno.salud || '',
+    sexo: alumno.sexo || '',
+    autonomia: alumno.autonomia || '',
   })
   const tr = useT()
   const [guardando, setGuardando] = useState(false)
@@ -475,6 +480,11 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
       contacto_familia: form.contacto_familia.trim() || undefined,
       // Con la salud escondida no se toca: se conserva lo que hubiera
       ...(sensibles.salud ? { salud: form.salud.trim() || undefined } : {}),
+      // Lo mismo con los datos para agrupar
+      ...(sensibles.agrupar ? {
+        sexo: (form.sexo || null) as DBAlumno['sexo'],
+        autonomia: (form.autonomia || null) as DBAlumno['autonomia'],
+      } : {}),
     })
     onGuardado()
   }
@@ -490,6 +500,24 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
     setGuardando(true)
     await eliminarAlumno(alumno.id!, grupoId)
     onGuardado()
+  }
+
+  /** Supresión de verdad: todo lo suyo, en todas sus clases, vacío. */
+  const suprimir = async () => {
+    const d = await contarDatosDeAlumno(alumno.id!)
+    if (!await confirmar({
+      titulo: tr('suprimir.titulo', { nombre: `${form.nombre} ${form.apellidos}`.trim() }),
+      texto: tr('suprimir.texto', { ...d }), aceptar: tr('suprimir.aceptar'), peligro: true,
+    })) return
+    setGuardando(true)
+    try {
+      const { tutoriasCompartidas } = await suprimirAlumno(alumno.id!)
+      await avisar(tr('suprimir.hecho') + (tutoriasCompartidas ? '\n\n' + tr('suprimir.compartidas', { n: tutoriasCompartidas }) : ''))
+      onGuardado()
+    } catch (e) {
+      setGuardando(false)
+      await avisar(tr('suprimir.fallo', { motivo: e instanceof Error ? e.message : String(e) }))
+    }
   }
 
   return (
@@ -557,6 +585,28 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
             style={{ width: '100%', marginBottom: 12 }} />
         </>)}
 
+        {/* Datos para agrupar: apagados no se ofrecen, y lo guardado se conserva */}
+        {sensibles.agrupar && (
+          <div data-ficha-agrupar style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <label style={{ flex: '1 1 160px', fontSize: 13, fontWeight: 600 }}>
+              {tr('agrupar.sexo')}
+              <select data-ficha-sexo value={form.sexo} onChange={e => setForm({ ...form, sexo: e.target.value })}
+                style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}>
+                <option value="">{tr('agrupar.sinDecir')}</option>
+                {SEXOS.map(k => <option key={k} value={k}>{tr(`agrupar.sexo.${k}`)}</option>)}
+              </select>
+            </label>
+            <label style={{ flex: '1 1 200px', fontSize: 13, fontWeight: 600 }}>
+              {tr('agrupar.autonomia')}
+              <select data-ficha-autonomia value={form.autonomia} onChange={e => setForm({ ...form, autonomia: e.target.value })}
+                style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 4 }}>
+                <option value="">{tr('agrupar.sinDecir')}</option>
+                {AUTONOMIAS.map(k => <option key={k} value={k}>{tr(`agrupar.autonomia.${k}`)}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
+
         <label htmlFor="ed-obs" style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 4 }}>Observaciones</label>
         <textarea id="ed-obs" value={form.observaciones} rows={3}
           onChange={e => setForm({ ...form, observaciones: e.target.value })}
@@ -572,6 +622,12 @@ export function EditarAlumno({ alumno, grupoId, onCerrar, onGuardado }: {
             style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer',
                      color: 'var(--rojo-500, var(--mal-fuerte))', fontSize: 13, fontWeight: 600 }}>
             Quitar de la clase
+          </button>
+        </div>
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--borde-suave)', textAlign: 'right' }}>
+          <button type="button" onClick={() => void suprimir()} disabled={guardando} data-alumno-suprimir
+            style={{ background: 'none', border: 'none', cursor: 'pointer', minHeight: 44, color: 'var(--mal-tinta)', fontSize: 12.5, textDecoration: 'underline' }}>
+            {tr('suprimir.boton')}
           </button>
         </div>
       </div>

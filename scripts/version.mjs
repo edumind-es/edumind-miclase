@@ -21,8 +21,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
-export const PAQUETES = ['package.json', 'frontend/package.json', 'backend/package.json']
-export const BLOQUEOS = ['package-lock.json', 'frontend/package-lock.json', 'backend/package-lock.json']
+export const PAQUETES = ['package.json', 'frontend/package.json']
+export const BLOQUEOS = ['package-lock.json', 'frontend/package-lock.json']
 export const GRADLE = 'frontend/android/app/build.gradle'
 export const PBXPROJ = 'frontend/ios/App/App.xcodeproj/project.pbxproj'
 export const CHANGELOG = 'CHANGELOG.md'

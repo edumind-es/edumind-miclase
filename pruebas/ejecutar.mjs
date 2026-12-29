@@ -7,12 +7,10 @@
  *   npm test -- --solo=<nombre> --conservar   una suite, y guarda sus capturas
  *
  * Qué resuelve, que antes había que hacer a mano y salía mal:
- *  - Monta el backend y el servidor de desarrollo en puertos libres, espera a
- *    que respondan de verdad y los mata al terminar. Con puertos fijos y `&`
+ *  - Monta el servidor de desarrollo en un puerto libre, espera a que
+ *    responda de verdad y lo mata al terminar. Con puertos fijos y `&`
  *    quedaban procesos vivos entre tandas: una llegó a dar «todo correcto»
- *    contra un backend anterior a los cambios.
- *  - Copia la base de datos a un directorio temporal y **se niega a arrancar**
- *    si alguien apunta a la de producción.
+ *    contra código anterior a los cambios. No hay backend: la app es local.
  *  - Da un resumen al final, no un muro de texto donde el fallo se pierde.
  */
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -21,8 +19,6 @@ import { join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { arrancar, esperarA, pararTodo, puertoLibre, RAIZ } from './lib/entorno.mjs'
 
-const SECRETO = 'clave_de_pruebas_de_al_menos_32_caracteres'
-const BD_PRODUCCION = resolve(RAIZ, 'backend/data/miclase.db')
 
 const argumentos = new Set(process.argv.slice(2))
 const soloRapidas = argumentos.has('--rapido')
@@ -214,6 +210,18 @@ async function principal() {
     const equipos = join(scratch, 'equipos.mjs')
     await paquete('pruebas/equipos.test.ts', equipos, ['--platform=node', '--format=esm'])
     await suite('equipos y agrupamientos: reparto y alcance', 'node', [equipos])
+    const revisionDatos = join(scratch, 'revision-datos.mjs')
+    await paquete('pruebas/revision-datos.test.ts', revisionDatos, ['--platform=node', '--format=esm'])
+    await suite('revisar mis datos: comprobaciones e informe sin datos personales', 'node', [revisionDatos])
+    const mediosGrupos = join(scratch, 'medios-grupos.mjs')
+    await paquete('pruebas/medios-grupos.test.ts', mediosGrupos, ['--platform=node', '--format=esm'])
+    await suite('medios grupos equilibrados: motor adaptado de David Cordones', 'node', [mediosGrupos])
+    const documento = join(scratch, 'documento.mjs')
+    await paquete('pruebas/documento.test.ts', documento, ['--platform=node', '--format=esm'])
+    await suite('escáner de documentos: detectar, enderezar y tapar', 'node', [documento])
+    const hilo = join(scratch, 'hilo.mjs')
+    await paquete('pruebas/hilo.test.ts', hilo, ['--platform=node', '--format=esm'])
+    await suite('puente con Hilo: copia, pares y equipos por afinidad', 'node', [hilo])
 
     const recuperacion = join(scratch, 'recuperacion.mjs')
     await paquete('pruebas/recuperacion.test.ts', recuperacion, ['--platform=node', '--format=esm'])
@@ -248,6 +256,9 @@ async function principal() {
     const nombreActividad = join(scratch, 'nombre-actividad.mjs')
     await paquete('pruebas/nombre-actividad.test.ts', nombreActividad, ['--platform=node', '--format=esm'])
     await suite('nombre de una actividad por unidad', 'node', [nombreActividad])
+    const repartoUnidades = join(scratch, 'reparto-unidades.mjs')
+    await paquete('pruebas/reparto-unidades.test.ts', repartoUnidades, ['--platform=node', '--format=esm'])
+    await suite('reparto de las actividades por unidad', 'node', [repartoUnidades])
 
     const directo = join(scratch, 'transporte-directo.mjs')
     await paquete('pruebas/transporte-directo.test.ts', directo, ['--platform=node', '--format=esm'])
@@ -306,30 +317,11 @@ async function principal() {
       { BUNDLE_LECTOR: lectorHoja, HOJA_DEMO: hojaDemo })
   }
 
-  // ── Con backend y servidor de desarrollo ───────────────────────────
+  // ── Con el servidor de desarrollo ──────────────────────────────────
+  // No hay backend que montar: la app es local y el servidor solo reparte
+  // ficheros (se retiró el 12/12/2026).
   if (!soloRapidas && !soloProduccion) {
-    console.log('\nCon backend y servidor de desarrollo')
-
-    const bd = join(scratch, 'prueba.db')
-    if (resolve(bd) === BD_PRODUCCION) throw new Error('jamás contra la BD de producción')
-    cpSync(BD_PRODUCCION, bd)
-    // La copia se vuelve a sembrar con el currículo del árbol de trabajo: si
-    // no, las pruebas verían el de producción, anterior a los cambios. Va
-    // siempre, también con --solo: las suites del currículo dependen de ella.
-    {
-      const inicio = Date.now()
-      const { bien, salida } = await correr('node', ['backend/src/db/seed.js'], { DB_PATH: bd })
-      const seg = ((Date.now() - inicio) / 1000).toFixed(1)
-      console.log(gris('  carga del currículo (seed)… ') + (bien ? verde(`✓ ${seg}s`) : rojo(`✗ ${seg}s`)))
-      if (!bien) resultados.push({ nombre: 'carga del currículo (seed)', bien, salida, seg })
-    }
-
-    const puertoApi = await puertoLibre()
-    const api = `http://127.0.0.1:${puertoApi}`
-    const backend = arrancar('backend de pruebas', 'node', ['backend/src/index.js'], {
-      env: { PORT: String(puertoApi), DB_PATH: bd, NODE_ENV: 'development', JWT_SECRET: SECRETO },
-    })
-    await esperarA(`${api}/api/health`, { proceso: backend })
+    console.log('\nCon el servidor de desarrollo')
 
     const puertoWeb = await puertoLibre()
     const base = `http://127.0.0.1:${puertoWeb}`
@@ -340,40 +332,22 @@ async function principal() {
     // primero a IPv6, y entonces nadie contesta en 127.0.0.1.
     const web = arrancar('servidor de desarrollo', 'npx',
       ['vite', '--host', '127.0.0.1', '--port', String(puertoWeb), '--strictPort'],
-      { cwd: 'frontend', env: { VITE_API_TARGET: api } })
+      { cwd: 'frontend' })
     // Margen amplio: en una máquina limpia, la primera vez que arranca vite
     // tiene que preparar las dependencias y tarda bastante más que aquí.
     await esperarA(base, { proceso: web, intentos: 240 })
-    console.log(gris(`  api ${api} · web ${base}`))
+    console.log(gris(`  web ${base}`))
 
-    const entorno = { SYNC_API: `${api}/api/sync`, API: api, BASE: base }
-    await suite('buzón del servidor', 'node', ['pruebas/sync.test.mjs'], entorno)
-    await suite('competencias clave en el currículo del servidor', 'node', ['pruebas/competencias-clave-api.test.mjs'], entorno)
-    const curriculoVsServidor = join(scratch, 'curriculo-vs-servidor.mjs')
-    await paquete('pruebas/curriculo-vs-servidor.test.ts', curriculoVsServidor, ['--platform=node', '--format=esm'])
-    await suite('currículo empaquetado frente al servidor', 'node', [curriculoVsServidor], entorno)
-
-    // Un segundo backend, sobre su propia copia, con el buzón cerrado.
-    const bdCerrado = join(scratch, 'prueba-cerrado.db')
-    cpSync(BD_PRODUCCION, bdCerrado)
-    const puertoCerrado = await puertoLibre()
-    const dirTraductor = join(scratch, 'traductor-de-mentira')
-    const apiCerrado = `http://127.0.0.1:${puertoCerrado}`
-    const cerrado = arrancar('backend con el buzón cerrado', 'node', ['backend/src/index.js'], {
-      // De paso, con una carpeta del traductor propia y vacía: la llena su prueba
-      env: { PORT: String(puertoCerrado), DB_PATH: bdCerrado, NODE_ENV: 'development', JWT_SECRET: SECRETO, MICLASE_BUZON: 'cerrado', MICLASE_TRADUCTOR_DIR: dirTraductor },
-    })
-    await esperarA(`${apiCerrado}/api/health`, { proceso: cerrado })
-    await suite('buzón cerrado por configuración', 'node', ['pruebas/buzon-cerrado.test.mjs'],
-      { ...entorno, API_CERRADO: apiCerrado, JWT_SECRET: SECRETO })
-    await suite('modelo del traductor a galego en el servidor', 'node', ['pruebas/traductor-api.test.mjs'],
-      { ...entorno, API_TRADUCTOR: apiCerrado, DIR_TRADUCTOR: dirTraductor })
-    await suite('texto de un PDF de PROENS', 'node', ['pruebas/proens-api.test.mjs'], entorno)
+    const entorno = { BASE: base }
+    await suite('modelo del traductor a galego como ficheros fijos', 'node', ['pruebas/traductor-ficheros.test.mjs'], entorno)
     await suite('importar PROENS desde la interfaz', 'node', ['pruebas/proens-ui.test.mjs'], entorno)
     await suite('importar rúbrica desde la interfaz', 'node', ['pruebas/rubrica-importar-ui.test.mjs'], entorno)
     await suite('banco de rúbricas', 'node', ['pruebas/rubrica-banco-ui.test.mjs'], entorno)
     await suite('banco de pruebas', 'node', ['pruebas/prueba-banco-ui.test.mjs'], entorno)
     await suite('copiar y vincular criterios', 'node', ['pruebas/copiar-vincular-ui.test.mjs'], entorno)
+    await suite('modo express del panel de la casilla', 'node', ['pruebas/nota-express-ui.test.mjs'], entorno)
+    await suite('nota a mano sobre un examen', 'node', ['pruebas/nota-a-mano-ui.test.mjs'], entorno)
+    await suite('pesos del área repartidos por unidad', 'node', ['pruebas/pesos-por-unidad-ui.test.mjs'], entorno)
     await suite('copia automática en carpeta, de punta a punta', 'node', ['pruebas/copia-ui.test.mjs'], entorno)
     await suite('diario de evaluación desde la interfaz', 'node', ['pruebas/diario-ui.test.mjs'], entorno)
     await suite('calificador por instrumento', 'node', ['pruebas/calificador-instrumentos-ui.test.mjs'], entorno)
@@ -394,6 +368,7 @@ async function principal() {
     await suite('expediente del alumno: una página con todo lo suyo', 'node', ['pruebas/expediente-ui.test.mjs'], entorno)
     await suite('datos sensibles (NEAE y evidencias) apagados por defecto', 'node', ['pruebas/datos-sensibles-ui.test.mjs'], entorno)
     await suite('evidencias desde una pasada de clase', 'node', ['pruebas/evidencias-pasada-ui.test.mjs'], entorno)
+    await suite('escanear un documento como evidencia', 'node', ['pruebas/escaner-documento-ui.test.mjs'], entorno)
     await suite('plegado por competencia y cobertura', 'node', ['pruebas/cobertura-ui.test.mjs'], entorno)
     await suite('importar backup reconoce un paquete', 'node', ['pruebas/importar-paquete-ui.test.mjs'], entorno)
     await suite('«Todo el curso»: los tres trimestres a la vez', 'node', ['pruebas/resumen-curso-ui.test.mjs'], entorno)
@@ -404,7 +379,15 @@ async function principal() {
     await suite('sesión de evaluación desde la interfaz', 'node', ['pruebas/sesion-evaluacion-ui.test.mjs'], entorno)
     await suite('traducir una tutoría a galego desde la interfaz', 'node', ['pruebas/traductor-ui.test.mjs'], entorno)
     await suite('equipos de la clase desde la interfaz', 'node', ['pruebas/equipos-ui.test.mjs'], entorno)
+    await suite('medios grupos equilibrados desde la interfaz', 'node', ['pruebas/medios-grupos-ui.test.mjs'], entorno)
+    await suite('traer pares y equipos de Hilo desde la interfaz', 'node', ['pruebas/hilo-ui.test.mjs'], entorno)
     await suite('recuperar notas de una copia sin importarla', 'node', ['pruebas/recuperar-copia-ui.test.mjs'], entorno)
+    await suite('mensajes de la copia de seguridad: singular y plural', 'node', ['pruebas/copia-mensajes-ui.test.mjs'], entorno)
+    await suite('pase de lista en tablet: botones dentro y de 44 px', 'node', ['pruebas/sesiones-tablet-ui.test.mjs'], entorno)
+    await suite('revisar mis datos desde la interfaz', 'node', ['pruebas/revisar-datos-ui.test.mjs'], entorno)
+    await suite('auditoría: importar, observaciones y unidad recuperada', 'node', ['pruebas/auditoria-ui.test.mjs'], entorno)
+    await suite('supresión real de un alumno', 'node', ['pruebas/suprimir-alumno-ui.test.mjs'], entorno)
+    await suite('borrados: unidad eliminada y clase eliminada', 'node', ['pruebas/unidad-borrada-ui.test.mjs'], entorno)
     await suite('equipos: la nota de un alumno a su equipo', 'node', ['pruebas/equipos-nota-ui.test.mjs'], entorno)
     await suite('recuperación por criterio desde la interfaz', 'node', ['pruebas/recuperacion-ui.test.mjs'], entorno)
     await suite('planificación semanal y calendario desde la interfaz', 'node', ['pruebas/planificacion-ui.test.mjs'], entorno)
@@ -415,12 +398,11 @@ async function principal() {
     await suite('corregir por cámara desde la interfaz', 'node', ['pruebas/escaner-ui.test.mjs'], { ...entorno, HOJA_DEMO: hojaDemoUi })
     await suite('evaluación rápida: vínculos y examen', 'node', ['pruebas/evaluacion-rapida-examen.test.mjs'], entorno)
     await suite('plano de clase con AulaMap desde la interfaz', 'node', ['pruebas/plano-aulamap-ui.test.mjs'], entorno)
+    await suite('el Inicio concuerda cifras y palabras', 'node', ['pruebas/inicio-plurales-ui.test.mjs'], entorno)
     await suite('castellano o galego, e instalar MiClase', 'node', ['pruebas/idioma-ui.test.mjs'], entorno)
     await suite('interfaz', 'node', ['pruebas/e2e.test.mjs'], entorno)
     await suite('migración de esquema', 'node', ['pruebas/migracion.test.mjs'], entorno)
     await suite('escáner sin detector nativo', 'node', ['pruebas/escaner-sin-detector.test.mjs'], entorno)
-    await suite('sync por buzón, dos dispositivos', 'node', ['pruebas/sync-dos-dispositivos.test.mjs'], entorno)
-    await suite('buzón: publicar la contraseña creada sin él', 'node', ['pruebas/buzon-publicar-ui.test.mjs'], entorno)
     await suite('sync directa, sin servidor', 'node', ['pruebas/sync-directo.test.mjs'], entorno)
     await suite('emparejamiento por pantalla', 'node', ['pruebas/emparejar-ui.test.mjs'], entorno)
     await suite('sincronizar sin silencios', 'node', ['pruebas/sync-sin-silencios.test.mjs'], entorno)

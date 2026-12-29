@@ -36,7 +36,17 @@ console.log('\n── Traducir ──')
 ok(traducir('gl', 'menu.calificador') === 'Cualificador', 'galego: Calificador → Cualificador')
 ok(traducir('es', 'inicio.alumnos', { n: 24 }) === '24 alumnos', 'sustituye {n}')
 ok(traducir('gl', 'marcha.falta', { clase: '6ºA', paso: 2, total: 6 }) === 'Falta configurar 6ºA — paso 2 de 6', 'sustituye varias variables')
-ok(traducir('es', 'inicio.alumnos') === '{n} alumnos', 'sin variables deja la plantilla')
+ok(traducir('es', 'inicio.alumnos', { n: 1 }) === '1 alumno' && traducir('es', 'inicio.areas', { n: 1 }) === '1 área' && traducir('es', 'inicio.areas', { n: 0 }) === '0 áreas', 'cada cifra concuerda con su palabra')
+ok(traducir('gl', 'inicio.criteriosSinInstrumento', { n: 1 }) === '1 criterio sen instrumento' && traducir('gl', 'marcha.p6.detalle', { n: 2 }) === '2 cualificacións rexistradas', 'también en galego')
+ok(traducir('es', 'traducir.hechoConDesconocidas', { n: 1, palabras: 1 }).startsWith('Traducido 1 texto a galego. Hay 1 símbolo que el traductor no conoce y se ha dejado como estaba: revísalo.'), 'traductor: «Traducido 1 texto», «1 símbolo… revísalo»')
+ok(traducir('gl', 'traducir.hechoConDesconocidas', { n: 2, palabras: 1 }).startsWith('Traducidos 2 textos a galego. Hai 1 símbolo que o tradutor non coñece e deixouse como estaba: revísao.'), 'y en galego, cada cifra por su cuenta')
+const conPlural = /\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g
+const rotos = (['es', 'gl'] as const).flatMap(i => claves.filter(c => {
+  const texto = (TEXTOS[i] as Record<string, string>)[c]
+  return /[{}|]/.test(texto.replace(conPlural, '').replace(/\{\w+\}/g, '')) && texto.includes('{')
+}))
+ok(rotos.length === 0, 'ningún plural mal escrito', rotos.join(', '))
+ok(traducir('es', 'menu.ver' as any) === 'menu.ver' && traducir('es', 'hub.sinUnidades').includes('{t}'), 'sin variables deja la plantilla')
 ok(traducir('gl', 'marcha.p4.detalle', { unidades: 3 }).includes('{criterios}'), 'una variable que no llega se queda visible, no desaparece')
 
 console.log('\n── Idioma propuesto ──')

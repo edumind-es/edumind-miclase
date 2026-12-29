@@ -34,9 +34,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             frontend/package-lock.json
-            backend/package-lock.json
 
-      # Tres package.json distintos: raíz (pruebas), frontend y backend.
+      # Dos package.json distintos: raíz (pruebas) y frontend.
       # No hay workspaces, así que se instalan uno a uno.
       # Solo `npm ci`: si el package-lock no cuadra con el package.json, el CI
       # tiene que fallar. Caer a `npm install` probaba otras versiones que
@@ -45,7 +44,6 @@ jobs:
         run: |
           npm ci
           npm --prefix frontend ci
-          npm --prefix backend ci
 
       # El lector de PROENS pasa el PDF por pdftotext (poppler). El runner de
       # ubuntu-latest no lo trae de serie, a diferencia del servidor.
@@ -56,10 +54,6 @@ jobs:
       - name: Instalar el navegador
         run: npx playwright install --with-deps chromium
 
-      # La base de datos con el currículo no se versiona (pesa y se genera).
-      # Sin ella el backend de pruebas no arranca.
-      - name: Preparar la base de datos de pruebas
-        run: npm run seed
 
       - name: Pruebas
         run: npm test
@@ -95,18 +89,14 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             frontend/package-lock.json
-            backend/package-lock.json
       - name: Instalar dependencias
         run: |
           npm ci
           npm --prefix frontend ci
-          npm --prefix backend ci
       - name: Instalar poppler-utils
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Instalar el navegador
         run: npx playwright install --with-deps chromium
-      - name: Preparar la base de datos de pruebas
-        run: npm run seed
       - name: Pruebas con el aspecto de siempre por defecto
         run: npm test
       - name: Guardar capturas si ha fallado
@@ -117,8 +107,8 @@ jobs:
           path: /tmp/miclase-pruebas-*/tiros/
           if-no-files-found: ignore
 
-  # Avisos de seguridad de lo que llega a producción: el backend que corre en
-  # el servidor y lo que el frontend mete en la app. Las herramientas de
+  # Avisos de seguridad de lo que llega a producción: lo que el frontend mete
+  # en la app (no hay backend). Las herramientas de
   # compilación (--omit=dev) no salen del ordenador que compila.
   #
   # Va aparte y NO es un check obligatorio de main: un aviso nuevo en una
@@ -136,4 +126,3 @@ jobs:
         run: |
           npm audit --omit=dev --audit-level=high
           npm --prefix frontend audit --omit=dev --audit-level=high
-          npm --prefix backend audit --omit=dev --audit-level=high

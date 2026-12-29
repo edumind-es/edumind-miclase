@@ -57,6 +57,7 @@ export function tokenizar(linea: string): string[] {
 export class BPE {
   private rango = new Map<string, number>() // «a b» → posición (gana la primera aparición)
   private cache = new Map<string, string[]>()
+  private union = new Map<string, [string, string]>() // «ab» → de qué par salió
 
   constructor(textoCodigos: string) {
     const lineas = textoCodigos.replace(/\n+$/, '').split('\n')
@@ -64,6 +65,8 @@ export class BPE {
     for (let i = 1; i < lineas.length; i++) {
       const par = lineas[i].replace(/^[\r\n ]+|[\r\n ]+$/g, '')
       if (!this.rango.has(par)) this.rango.set(par, i - 1)
+      const [a, b] = par.split(' ')
+      if (b && !this.union.has(a + b)) this.union.set(a + b, [a, b])
     }
   }
 
@@ -112,6 +115,31 @@ export class BPE {
       salida.push(p[p.length - 1])
     }
     return salida
+  }
+
+  /**
+   * `check_vocab_and_split()` de subword-nmt: una palabra con alguna pieza
+   * que el modelo no conoce se intenta escribir con piezas más pequeñas,
+   * deshaciendo uniones hasta dar con las que sí («Revisamos» es una sola
+   * pieza, pero no está en el vocabulario; «Revis@@ amos», sí). Si aun así
+   * queda algo desconocido, devuelve las piezas de siempre.
+   */
+  conVocabulario(token: string, conocida: (pieza: string) => boolean): string[] {
+    const normales = this.aplicar([token])
+    if (normales.every(conocida)) return normales
+    const partir = (pieza: string, ultima: boolean): string[] => {
+      if (conocida(ultima ? pieza : pieza + '@@')) return [pieza]
+      const par = this.union.get(ultima ? pieza + '</w>' : pieza)
+      if (!par) return [pieza]
+      const derecha = ultima ? par[1].slice(0, -'</w>'.length) : par[1]
+      // Un par cuya segunda parte es solo el cierre de palabra no parte nada
+      if (!derecha) return partir(par[0], true)
+      return [...partir(par[0], false), ...partir(derecha, ultima)]
+    }
+    const enteras = this.codificar(token)
+    const partidas = enteras.flatMap((p, i) => partir(p, i === enteras.length - 1))
+    const salida = partidas.map((p, i) => i < partidas.length - 1 ? p + '@@' : p)
+    return salida.every(conocida) ? salida : normales
   }
 }
 
@@ -259,11 +287,13 @@ export function partirEnFrases(parrafo: string): string[] {
 }
 
 /**
- * Los trozos en que se traduce un párrafo: entero si cabe; si no, frases
- * juntadas mientras quepan, y una frase que no cabe sola, por palabras.
+ * Los trozos en que se traduce un párrafo: frase a frase, y una frase que no
+ * cabe sola, por palabras. Nunca varias frases juntas aunque quepan: el
+ * modelo se entrenó con frases sueltas y en un párrafo de frases cortas se
+ * come alguna sin avisar («Le cuesta resumir. Lee despacio. La familia ayuda
+ * en casa.» salía «A familia axuda en casa.»).
  */
 export function trocear(parrafo: string, cuenta: (texto: string) => number, limite = LIMITE_PIEZAS): string[] {
-  if (cuenta(parrafo) <= limite) return [parrafo]
   const piezas: string[] = []
   for (const frase of partirEnFrases(parrafo)) {
     if (cuenta(frase) <= limite) { piezas.push(frase); continue }
@@ -274,13 +304,7 @@ export function trocear(parrafo: string, cuenta: (texto: string) => number, limi
     }
     if (trozo) piezas.push(trozo)
   }
-  const juntas: string[] = []
-  for (const p of piezas) {
-    const ultima = juntas[juntas.length - 1]
-    if (ultima !== undefined && cuenta(ultima + p) <= limite) juntas[juntas.length - 1] = ultima + p
-    else juntas.push(p)
-  }
-  return juntas
+  return piezas
 }
 
 // ── Traductor ──
@@ -329,7 +353,11 @@ export class TraductorNos {
   }
 
   piezas(parrafo: string): string[] {
-    return this.bpe.aplicar(tokenizar(parrafo))
+    return tokenizar(parrafo).flatMap(t => this.piezasDe(t))
+  }
+
+  private piezasDe(token: string): string[] {
+    return this.bpe.conVocabulario(token, p => this.fuente.has(p))
   }
 
   /** Traduce unas piezas ya partidas; devuelve las piezas de destino, sin pegar. */
@@ -359,8 +387,8 @@ export class TraductorNos {
   }
 
   /**
-   * Un párrafo (una línea). Si es largo se traduce por frases, y lo que el
-   * modelo no conoce se copia en su sitio sin pasar por él.
+   * Un párrafo (una línea), frase a frase. Lo que el modelo no conoce se
+   * copia en su sitio sin pasar por él.
    */
   async traducir(parrafo: string): Promise<Traducido> {
     const cuenta = (texto: string) => this.piezas(texto).length
@@ -368,8 +396,10 @@ export class TraductorNos {
     const hechos: string[] = []
     let desconocidas = 0
     for (const trozo of trocear(parrafo, cuenta)) {
+      // «1.» delante de un punto de una lista: sin letras no hay nada que traducir
+      if (!/\p{L}/u.test(trozo)) { hechos.push(trozo.trim()); continue }
       const salida: string[] = []
-      for (const tramo of tramos(tokenizar(trozo), t => this.bpe.aplicar([t]), p => this.fuente.has(p))) {
+      for (const tramo of tramos(tokenizar(trozo), t => this.piezasDe(t), p => this.fuente.has(p))) {
         if ('literal' in tramo) { salida.push(tramo.literal); desconocidas++ }
         // Por si el modelo escribe «<unk>» por su cuenta: en un acta, mejor nada
         else salida.push(...(await this.traducirPiezas(tramo.piezas)).filter(p => p !== PIEZA_DESCONOCIDA))

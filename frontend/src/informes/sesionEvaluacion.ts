@@ -12,7 +12,7 @@ import type { NotaArea } from '@/db/calculo'
 import type { Medida } from '@/db/localDb'
 
 export async function areasDeSesion(grupoId: number): Promise<AreaDeSesion[]> {
-  const datos = await reunirDatosGrupo(grupoId, () => ({}), null)
+  const datos = await reunirDatosGrupo(grupoId, null)
   const areas: AreaDeSesion[] = await Promise.all(datos.areas.map(async a => ({
     id: a.asig.id!, nombre: a.asig.nombre_display,
     notas: new Map<number, NotaArea>(), medidas: new Map<number, Medida[]>(), descripciones: a.descripciones,

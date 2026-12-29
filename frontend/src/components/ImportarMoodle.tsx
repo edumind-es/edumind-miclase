@@ -86,7 +86,7 @@ export default function ImportarMoodle({ columnas, alumnos, trimestre, unidadId,
         porColumna.push({ titulo: c.titulo, instrumento: col.ins.nombre, notas: notas.length })
         return notas.flatMap(n => col.criterios.map(cr => ({
           alumno_id: n.alumno.id, instrumento_id: col.ins.instrumento_id, criterio_id: cr.id,
-          ...area, trimestre, valor: n.valor, observacion: null, unidad_id: claveUnidad(unidadId),
+          ...area, trimestre, valor: n.valor, unidad_id: claveUnidad(unidadId),
         })))
       })
       // Sin vínculos: el reparto a los criterios de cada instrumento ya está hecho aquí.

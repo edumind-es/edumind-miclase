@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * Prepara la carpeta del traductor castellano → galego que sirve el backend
- * (`/api/traductor`): copia el modelo y escribe su `manifiesto.json`.
+ * Prepara la carpeta del traductor castellano → galego que reparte el
+ * servidor como ficheros fijos (`/traductor/`): copia el modelo y escribe su
+ * `manifiesto.json`.
  *
  *   node scripts/preparar_traductor.mjs <carpeta-con-el-modelo> [carpeta-de-destino]
  *
  * El modelo es el del Proxecto Nós (`proxectonos/Nos_MT-OpenNMT-es-gl`, MIT)
  * exportado a ONNX y reducido a int8 con `reduce_range`. No viaja en este
  * repositorio (pesa 143 MB): se genera aparte y aquí solo se coloca. Destino
- * por defecto: `backend/data/traductor`, que es donde lo busca el backend si
- * no se le dice otra cosa con `MICLASE_TRADUCTOR_DIR`.
+ * por defecto: `traductor/`, en la raíz del proyecto (fuera del repositorio:
+ * `.gitignore`). En producción nginx sirve esa carpeta tal cual; en
+ * desarrollo, `vite.config.ts`. `MICLASE_TRADUCTOR_DIR` cambia la carpeta.
  *
  * No borra nada: si el destino ya tiene un manifiesto, se niega salvo que se
  * pase `--sustituir`.
@@ -37,7 +39,7 @@ if (!origenArg) {
   process.exit(2)
 }
 const origen = resolve(origenArg)
-const destino = resolve(destinoArg ?? join(RAIZ, 'backend/data/traductor'))
+const destino = resolve(destinoArg ?? join(RAIZ, 'traductor'))
 
 const existe = ruta => access(ruta).then(() => true, () => false)
 const huella = ruta => new Promise((hecho, fallo) => {

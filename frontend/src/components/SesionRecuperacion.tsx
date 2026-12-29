@@ -95,7 +95,7 @@ export default function SesionRecuperacion({ columna, matriz, alumnos, trimestre
       const aQuitar = new Set([...conGuardada(al), ...(escritos[al.id!] ?? [])])
       await saveCalificaciones(criterios.filter(c => (valor != null && lista.includes(c)) || aQuitar.has(c)).map(criterio_id => ({
         alumno_id: al.id!, instrumento_id: ins.instrumento_id, criterio_id, ...area,
-        trimestre, valor: lista.includes(criterio_id) ? valor : null, observacion: null, unidad_id: claveUnidad(unidadId),
+        trimestre, valor: lista.includes(criterio_id) ? valor : null, unidad_id: claveUnidad(unidadId),
       })), { sinVinculos: true })
       setPuestas(p => ({ ...p, [al.id!]: lista.length ? valor : null }))
       setEscritos(x => ({ ...x, [al.id!]: valor == null ? [] : lista }))

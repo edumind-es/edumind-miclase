@@ -42,7 +42,7 @@ export default function PegarColumna({ instrumento, criterios, alumnos, trimestr
     try {
       const items = listas.flatMap(f => criterios.map(c => ({
         alumno_id: f.alumno!.id, instrumento_id: instrumento.instrumento_id, criterio_id: c.id,
-        ...area, trimestre, valor: f.valor!, observacion: null, unidad_id: claveUnidad(unidadId),
+        ...area, trimestre, valor: f.valor!, unidad_id: claveUnidad(unidadId),
       })))
       // Sin vínculos: el reparto a los criterios del instrumento ya está hecho aquí.
       await saveCalificaciones(items, { sinVinculos: true })

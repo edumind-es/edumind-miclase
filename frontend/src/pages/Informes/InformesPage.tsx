@@ -13,7 +13,6 @@ import {
 } from '@/db/queries'
 import { COPIA_GRANDE, tamanoLegible } from '@/db/almacen'
 import { registrarCopiaEnFichero } from '@/db/copia'
-import { useAuth } from '@/auth/AuthProvider'
 import { imprimir, descargarHTML } from '@/informes/lamina'
 import { descargarFichero } from '@/utils/compartir'
 import { esNativo } from '@/api'
@@ -30,7 +29,6 @@ function normalizar(s: string) {
 }
 
 export default function InformesPage() {
-  const { headers } = useAuth()
 
   const { grupos, grupo, grupoId, cargando: cargandoClase } = useClaseActiva()
   const [datos, setDatos] = useState<DatosGrupo | null>(null)
@@ -56,7 +54,7 @@ export default function InformesPage() {
     setMsg(null)
     // El trimestre entra en la recogida de datos, no solo en el filtrado de
     // notas: la asistencia hay que recontarla del periodo del informe.
-    reunirDatosGrupo(grupoId, headers, trim)
+    reunirDatosGrupo(grupoId, trim)
       .then(d => {
         setDatos(d)
         // Validar contra la clase recién cargada: al cambiar de clase en la
@@ -227,6 +225,11 @@ export default function InformesPage() {
         `Tus fotos, audios y vídeos ocupan ${tamanoLegible(total.bytes)}. Una copia así puede agotar la memoria del aparato: la página se recargaría y no saldría ningún fichero. Tus datos no corren peligro.\n\n¿Intentarlo?`,
       )) return
     }
+    if (!await confirmar({
+      titulo: 'Esta copia sale sin cifrar',
+      texto: 'Lleva nombres, notas, observaciones, tutorías y, si los usas, NEAE y salud, aunque los tengas ocultos en pantalla. Quien abra el fichero lo lee todo.\n\nSi va a salir de este aparato, usa mejor la copia cifrada con contraseña de «Exportar / Importar copia de seguridad».',
+      aceptar: 'Descargar sin cifrar',
+    })) return
     setGenerando('backup')
     try {
       const json = await exportarDatos(undefined, { sinEvidencias: !completa })
@@ -303,7 +306,7 @@ export default function InformesPage() {
             </select>
           </label>
           <span style={{ fontSize: 13, color: 'var(--gris-600)' }}>
-            {alumnos.length} alumnos · {areas.length} áreas
+            {alumnos.length} {alumnos.length === 1 ? 'alumno' : 'alumnos'} · {areas.length} {areas.length === 1 ? 'área' : 'áreas'}
           </span>
           <div style={{ flex: 1 }} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--gris-600)', cursor: 'pointer' }}>
@@ -410,7 +413,7 @@ export default function InformesPage() {
       {/* Copia de seguridad */}
       <div className="card" style={{ border: '1px solid var(--azul-300)', background: 'linear-gradient(135deg, var(--azul-100), #f0fdf4)' }}>
         <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6, color: 'var(--azul-700)' }}>
-          🔒 Copia de seguridad local
+          Copia de seguridad local (sin cifrar)
         </h2>
         <p style={{ fontSize: 13, color: 'var(--gris-600)', marginBottom: 14, lineHeight: 1.6 }}>
           Tus datos (clases, alumnado, notas, programación, asistencia y evidencias) viven
@@ -431,7 +434,7 @@ export default function InformesPage() {
         </div>
         <p style={{ fontSize: 11.5, color: 'var(--gris-500)', marginTop: 10 }}>
           El fichero no sube a ningún servidor: es un JSON local que puedes guardar donde quieras.
-          No va cifrado y lleva datos de tu alumnado: guárdalo en un sitio seguro. Con 📦, abajo en la barra lateral, sale cifrado con contraseña.
+          No va cifrado y lleva todos los datos de tu alumnado, también los que tengas ocultos en pantalla: guárdalo en un sitio seguro. La copia cifrada con contraseña está en «Exportar / Importar copia de seguridad».
         </p>
       </div>
     </>

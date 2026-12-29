@@ -9,6 +9,9 @@
 .miclase #btn-import,
 .miclase #btn-share { display: none !important; }
 
+/* Los pares «incompatibles» son datos para agrupar: solo con su interruptor. */
+.miclase-sin-agrupar #btn-incompat { display: none !important; }
+
 /* La lista del alumnado viene de MiClase y se cambia allí. */
 .miclase #panel-students > h2:first-child,
 .miclase #students-paste,

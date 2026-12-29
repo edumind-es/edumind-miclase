@@ -19,7 +19,6 @@ import {
   leerPaquete, metaSync, sellarCursorDeCopia, ultimaSincronizacion, type ResultadoSync,
 } from './sync'
 import type { DestinoCopia } from './destinoCopia'
-import { buzonCerrado } from './buzon'
 import {
   FICHERO_MANIFIESTO, diagnosticoCopia, leerManifiesto, nombreFicheroCopia, nuevoManifiesto,
   ordenarFicherosCopia, type Diagnostico, type Manifiesto,
@@ -90,7 +89,10 @@ export async function hacerCopia(destino: DestinoCopia): Promise<ResultadoCopia>
     throw e
   }
   await metaSync.guardar(K_ULTIMA, ahora)
-  await metaSync.guardar(K_ERROR, null)
+  // Una copia a la que le falta algo no es «ok»: se dice en la tarjeta.
+  await metaSync.guardar(K_ERROR, resultado.errores.length
+    ? `${resultado.errores.length} registro${resultado.errores.length !== 1 ? 's' : ''} no ha${resultado.errores.length !== 1 ? 'n' : ''} entrado en la copia: ${resultado.errores[0]}`
+    : null)
   return { sobres: paquete.sobres.length, fichero, manifiesto, resultado }
 }
 
@@ -168,8 +170,8 @@ export async function diagnostico(): Promise<Diagnostico> {
   }
   let autoSync = false
   try { autoSync = localStorage.getItem(K_AUTO_SYNC) === '1' } catch { /* sin almacenamiento */ }
-  // Con el buzón cerrado, la sincronización automática ya no deja copia en ningún sitio.
-  if (buzonCerrado()) autoSync = false
+  // Ya no hay buzón: la sincronización automática no deja copia en ningún sitio.
+  autoSync = false
   return diagnosticoCopia({
     ultimaCopia: await ultimaCopia(),
     ultimaSync: await ultimaSincronizacion(),

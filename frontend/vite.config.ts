@@ -2,7 +2,7 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { resolve } from 'path'
-import { readFileSync, realpathSync } from 'fs'
+import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'fs'
 import type { Plugin } from 'vite'
 import { escribirPaquetes } from '../scripts/empaquetar_curriculo.mjs'
 
@@ -38,6 +38,32 @@ function curriculoEmpaquetado(): Plugin {
  */
 const VERSION: string = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')).version
 
+/**
+ * El modelo del traductor a galego, como lo reparte el servidor de verdad:
+ * ficheros fijos bajo `/traductor/` (allí, una `location` de nginx; aquí, este
+ * intermediario del servidor de desarrollo). La carpeta es `traductor/` en la
+ * raíz del proyecto, o la de `MICLASE_TRADUCTOR_DIR`. Sin carpeta o sin el
+ * fichero, 404: la app entonces no ofrece la ayuda de traducción.
+ */
+function traductorEstatico(): Plugin {
+  return {
+    name: 'miclase-traductor',
+    configureServer(server) {
+      server.middlewares.use('/traductor', (req, res) => {
+        const dir = process.env.MICLASE_TRADUCTOR_DIR || resolve(import.meta.dirname, '../traductor')
+        const nombre = decodeURIComponent((req.url || '/').split('?')[0].slice(1))
+        const ruta = resolve(dir, nombre)
+        if (!/^[A-Za-z0-9_.-]+$/.test(nombre) || nombre.startsWith('.') || !existsSync(ruta) || !statSync(ruta).isFile()) {
+          res.statusCode = 404; res.end('no encontrado'); return
+        }
+        res.setHeader('Content-Type', nombre.endsWith('.json') ? 'application/json' : 'application/octet-stream')
+        res.setHeader('Content-Length', statSync(ruta).size)
+        createReadStream(ruta).pipe(res)
+      })
+    },
+  }
+}
+
 function versionEnElHtml(): Plugin {
   return {
     name: 'miclase-version',
@@ -50,6 +76,7 @@ export default defineConfig({
   plugins: [
     curriculoEmpaquetado(),
     versionEnElHtml(),
+    traductorEstatico(),
     react(),
     VitePWA({
       // El registro del service worker lo hace ActualizacionApp.tsx, no la
@@ -164,11 +191,6 @@ export default defineConfig({
       // URL: «Invalid workerSrc type». Se permite la ruta real; en el checkout
       // principal ya está dentro de la raíz y no cambia nada.
       allow: [searchForWorkspaceRoot(process.cwd()), realpathSync(resolve(import.meta.dirname, 'node_modules'))],
-    },
-    proxy: {
-      // VITE_API_TARGET permite apuntar a un backend de pruebas sin tocar
-      // el de producción (ver pruebas/README.md)
-      '/api': { target: process.env.VITE_API_TARGET || 'http://127.0.0.1:3270', changeOrigin: true },
     },
   },
 })

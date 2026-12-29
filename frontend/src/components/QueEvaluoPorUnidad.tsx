@@ -26,7 +26,7 @@ import type { Instrumento } from '@/db/localDb'
 import { columnasPorInstrumento, type ColumnaInstrumento } from './MatrizInstrumentos'
 import { BotonEditarActividad } from './FichaActividad'
 import { esDeObservacion } from './ElegirHerramienta'
-import { TIPOS_INSTRUMENTO, abreviatura } from '@/ia/instrumentosConfig'
+import { tiposParaElegir, abreviatura } from '@/ia/instrumentosConfig'
 import { confirmar } from '@/utils/confirmar'
 import ConvertirFamilia from './ConvertirFamilia'
 import PruebaEditor from './PruebaEditor'
@@ -407,7 +407,7 @@ export default function QueEvaluoPorUnidad({ asignaturaId, criterios, unidadInic
                         onChange={e => setAnadir({ ...form, nombre: e.target.value })} style={{ ...boton, flex: '1 1 180px', padding: '6px 10px' }} />
                       {!form.examen && <select data-unidad-anadir-tipo value={form.tipo} aria-label="Tipo" style={{ ...boton, padding: '6px 8px' }}
                         onChange={e => setAnadir({ ...form, tipo: e.target.value })}>
-                        {TIPOS_INSTRUMENTO.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                        {tiposParaElegir(form.tipo).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                       </select>}
                     </>}
                   </div>

@@ -17,8 +17,7 @@ import { db, TABLAS_SINC, type TablaSinc } from './localDb'
 import { idDispositivo, sello } from './ids'
 import { LIMITE_ENVIO, LIMITE_SOBRE, LOTE, enMB } from './limites'
 import {
-  transporteServidor,
-  type Cabeceras, type EstadoSync, type RespuestaPush, type Transporte,
+  type EstadoSync, type RespuestaPush, type Transporte,
 } from './transporte'
 import { transporteDirecto, type OpcionesDirecto } from './transporteDirecto'
 import {
@@ -35,9 +34,6 @@ export type { EstadoSync } from './transporte'
  * los otros transportes —una carpeta del docente, o el otro dispositivo
  * directamente— este es el único sitio donde hay que elegir.
  */
-function transporte(headers: Cabeceras): Transporte {
-  return transporteServidor(headers)
-}
 
 const K_CLAVE       = 'sync_clave'
 const K_PULL_SEQ    = 'sync_pull_seq'
@@ -187,31 +183,6 @@ async function descifrar(clave: CryptoKey, iv: string, payload: string): Promise
 
 // ─── Diálogo con el transporte ───────────────────────────────────────────
 
-export async function consultarEstado(headers: Cabeceras): Promise<EstadoSync> {
-  return transporte(headers).estado()
-}
-
-/**
- * Primera vez en esta cuenta: genera sal, deriva la clave y publica el
- * verificador para que los demás dispositivos puedan comprobar que han
- * escrito la contraseña correcta.
- */
-export async function iniciarSincronizacion(
-  password: string, headers: Cabeceras, reiniciar = false
-): Promise<void> {
-  const salt = crypto.getRandomValues(new Uint8Array(16))
-  const clave = await derivar(password, salt)
-  const { iv, payload } = await cifrar(clave, VERIFICADOR)
-
-  const verificador = `${iv}.${payload}`
-  await transporte(headers).configurar(b64(salt), verificador, reiniciar)
-
-  await guardarMeta(K_CLAVE, clave)
-  await guardarConfig(b64(salt), verificador)
-  await guardarMeta(K_PULL_SEQ, 0)
-  await guardarMeta(K_PUSH_DESDE, '')
-}
-
 /**
  * Estrenar la sincronización sin buzón y sin sesión.
  *
@@ -252,48 +223,6 @@ export async function configLocal(): Promise<{ salt: string | null; verificador:
   }
 }
 
-/**
- * ¿Este aparato usa otra contraseña que el buzón?
- *
- * Quien estrena la contraseña por un paquete o por el enlace directo se
- * queda con la sal que trae ese paquete; si después conecta una cuenta cuyo
- * buzón ya tenía otra, nadie lo decía: la pantalla enseñaba «desbloqueado»,
- * cada ciclo bajaba los sobres y ninguno se podía descifrar. Luis se encontró
- * un Mac con las notas del iPad (por AirDrop) y sin la clase (del buzón).
- * La sal es pública: compararla basta y no desvela nada.
- */
-export async function contrasenaDistintaDelBuzon(estado: EstadoSync): Promise<boolean> {
-  if (!estado.iniciado || !estado.salt) return false
-  if (!(await claveGuardada())) return false
-  const { salt } = await configLocal()
-  return !!salt && salt !== estado.salt
-}
-
-/**
- * Publicar en el buzón la contraseña que este dispositivo ya tiene.
- *
- * Quien estrenó la sincronización sin buzón (para AirDrop o el enlace directo)
- * y después conecta su cuenta EDUmind se encontraba con «Sin configurar» y un
- * ciclo que fallaba tabla por tabla con «configura primero la contraseña».
- * Pedirle que escribiera otra sería crear una segunda llave: con esto la sal y
- * el verificador que ya tiene suben al buzón y los demás aparatos lo
- * desbloquean con la misma contraseña de siempre. No viaja ningún secreto.
- */
-export async function publicarContrasenaEnBuzon(headers: Cabeceras): Promise<void> {
-  const { salt, verificador } = await configLocal()
-  if (!salt || !verificador || !(await claveGuardada())) {
-    throw new Error('Este dispositivo no tiene contraseña de sincronización que publicar')
-  }
-  const estado = await transporte(headers).estado()
-  if (estado.iniciado) throw new Error('El buzón ya tiene una contraseña: desbloquea con ella')
-  await transporte(headers).configurar(salt, verificador, false)
-}
-
-/** Dispositivo nuevo: descarga la sal, deriva y comprueba el verificador. */
-export async function desbloquear(password: string, headers: Cabeceras): Promise<void> {
-  await desbloquearCon(password, await consultarEstado(headers))
-}
-
 /** El mismo desbloqueo, con la configuración venga de donde venga. */
 async function desbloquearCon(password: string, estado: EstadoSync): Promise<void> {
   if (!estado.iniciado || !estado.salt || !estado.verificador) {
@@ -324,8 +253,33 @@ function claveBase(tabla: TablaSinc, id: number | string): string {
   return `${tabla}:${id}`
 }
 
-async function guardarBase(tabla: TablaSinc, reg: any): Promise<void> {
-  await db.sync_base.put({ clave: claveBase(tabla, reg.id), datos: sinBlob(reg) })
+/**
+ * `fundido` es la versión local que había justo antes de una fusión que la
+ * cambió. El otro aparato puede haberla recibido a la vez (paquetes cruzados,
+ * QR) y devolverla después como si fuera suya: ver `esEcoDeLoFundido`.
+ */
+async function guardarBase(tabla: TablaSinc, reg: any, fundido: any = null): Promise<void> {
+  await db.sync_base.put({
+    clave: claveBase(tabla, reg.id), datos: sinBlob(reg),
+    ...(fundido ? { fundido: sinBlob(fundido) } : {}),
+  })
+}
+
+/** La versión local que la última fusión de ese registro dejó atrás, si la hubo. */
+async function leerFundido(tabla: TablaSinc, id: number | string): Promise<any | null> {
+  const b: any = await db.sync_base.get(claveBase(tabla, id))
+  return b?.fundido ?? null
+}
+
+/**
+ * Lo recibido es, tal cual, la versión de este aparato que una fusión ya
+ * superó: el otro la adoptó en el mismo intercambio y ahora la devuelve.
+ * Aplicarla desharía la fusión —y el otro, a la vez, adoptaría la fusión—: los
+ * dos aparatos se intercambiaban la nota en cada sincronización, sin fin (test
+ * de estrés, dic 2026).
+ */
+export function esEcoDeLoFundido(fundido: any, remoto: any): boolean {
+  return !!fundido && iguales(sinBlob(fundido), sinBlob(remoto))
 }
 
 async function leerBase(tabla: TablaSinc, id: number | string): Promise<any | null> {
@@ -438,7 +392,13 @@ export function fusionarTresBandas(
   const difiereDelRemoto = [...claves].some(
     c => !CAMPOS_DE_CONTROL.has(c) && !iguales(salida[c], remoto[c]))
 
-  salida.updated_at = difiereDelRemoto
+  // También cuando lo local era más reciente y aun así ha cambiado: esa versión
+  // local puede estar ya en el otro aparato, y con su mismo sello el resultado
+  // no la sustituiría nunca (dos contenidos distintos con la misma fecha).
+  const superaLoLocal = !remotoEsMasNuevo && !vuelveLaRemota && [...claves].some(
+    c => !CAMPOS_DE_CONTROL.has(c) && !iguales(salida[c], local[c]))
+
+  salida.updated_at = difiereDelRemoto || superaLoLocal
     ? sello()
     // La nota que vuelve conserva su fecha: el sello del borrado la haría pasar
     // por más reciente que otra puesta después en la misma casilla.
@@ -596,7 +556,10 @@ async function empujar(
 
         // Se corta con el tope del servidor, no con el de la tanda: enviar
         // algo que el servidor va a rechazar solo sirve para perderlo.
-        if (payload.length > LIMITE_SOBRE) {
+        // Un fichero (paquete o copia en carpeta) no tiene ese tope: aplicarlo
+        // dejaba fuera de la copia, en silencio, todo vídeo de más de 4,5 MB.
+        const sinTope = canal.id === 'carpeta' || canal.id === 'copia'
+        if (!sinTope && payload.length > LIMITE_SOBRE) {
           aislar(tabla, reg, 'demasiado_grande')
           res.errores.push(`${tabla}#${reg.id}: ocupa ${enMB(payload.length)} MB cifrado y el máximo es ${enMB(LIMITE_SOBRE)} MB`)
           continue
@@ -657,6 +620,9 @@ async function traer(clave: CryptoKey, canal: Transporte, res: ResultadoSync) {
     for (const fila of r.registros) {
       try {
         const json = await descifrar(clave, fila.iv, fila.payload)
+        // La tabla viaja en claro, fuera del cifrado: un sobre manipulado no
+        // puede meter una fila en una tabla que no es de sincronización.
+        if (!(TABLAS_SINC as readonly string[]).includes(fila.tabla)) throw new Error('tabla desconocida')
         const remoto = deSobre(fila.tabla as TablaSinc, json)
         const aplicado = await fusionar(fila.tabla as TablaSinc, remoto, res)
         aplicado ? res.aplicados++ : res.descartados++
@@ -737,6 +703,10 @@ async function fusionar(
     return true
   }
 
+  // La versión que una fusión de aquí ya superó, devuelta por el otro aparato.
+  const fundido = await leerFundido(tabla, remoto.id)
+  if (esEcoDeLoFundido(fundido, remoto)) return false
+
   const { registro, huboFusion, campos, borradoConEdicion, obsoleto } =
     fusionarTresBandas(base, local, remoto, { notaGanaAlBorrado: esNota })
 
@@ -751,14 +721,16 @@ async function fusionar(
 
   // Nada que cambiar aquí
   if (iguales(sinBlob(registro), sinBlob(local))) {
-    await guardarBase(tabla, remoto)
+    await guardarBase(tabla, remoto, fundido)
     return false
   }
 
   await t.put(sinContenidoSiBorrada(tabla, registro))
   // La base pasa a ser lo que el servidor tiene; si hemos fusionado, nuestro
-  // resultado se le devolverá en el siguiente envío
-  await guardarBase(tabla, huboFusion ? remoto : registro)
+  // resultado se le devolverá en el siguiente envío. Lo local que queda atrás
+  // se recuerda: si era más reciente que lo recibido, el otro lo habrá adoptado.
+  const dejaAtras = (local.updated_at ?? '') > (remoto.updated_at ?? '') ? local : fundido
+  await guardarBase(tabla, huboFusion ? remoto : registro, dejaAtras)
 
   if (huboFusion) {
     res.fusionados++
@@ -816,11 +788,6 @@ async function ejecutar(
 
   await guardarMeta(K_ULTIMA, new Date().toISOString())
   return res
-}
-
-/** Sincronización contra el buzón del servidor. */
-export async function sincronizar(headers: Cabeceras): Promise<ResultadoSync> {
-  return ejecutar(transporte(headers))
 }
 
 /**

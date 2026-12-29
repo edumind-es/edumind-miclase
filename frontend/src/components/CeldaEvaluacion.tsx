@@ -12,6 +12,7 @@ import {
   crearEvidencia, getEvidenciasAlumno, eliminarEvidencia,
   getPrueba, getPruebasDeInstrumento, guardarExamenDeAlumno, getRespuestasDeExamen,
   recuperarNotaAnterior, descartarNotaAnterior, getRegistrosDeCelda,
+  ponerNotaAMano, quitarNotaAMano, MOTIVO_NOTA_A_MANO,
   type CeldaInstrumento, type PruebaGuardada, evolucionarRubrica, editarRegistro, borrarRegistro,
 } from '@/db/queries'
 import PruebaEditor from './PruebaEditor'
@@ -43,6 +44,7 @@ import ChipsCompetencias from './ChipsCompetencias'
 import InformePrueba from './InformePrueba'
 import InformeActividad from './InformeActividad'
 import { BotonEditarActividad } from './FichaActividad'
+import NotaExpress, { leerExpress, guardarExpress } from './NotaExpress'
 
 import { confirmar } from '@/utils/confirmar'
 import { notaDePrueba, pruebaDeUnidad } from '@/db/prueba'
@@ -172,6 +174,10 @@ export default function CeldaEvaluacion({
   const [manualAbierta, setManualAbierta] = useState(false)
   /** «Más»: lo que no es el instrumento, plegado al final. Abierto, se queda abierto al cambiar de alumno. */
   const [masAbierto, setMasAbierto] = useState(false)
+  /** Modo express: calificativos y al siguiente. Se recuerda en el aparato. */
+  const [express, setExpress] = useState(leerExpress)
+  /** «Nota a mano» sobre un examen o una rúbrica: abierta, se queda abierta al pasar de alumno. */
+  const [manoAbierta, setManoAbierta] = useState(false)
   // El menú de evidencias (foto, audio, vídeo, texto) se abre desde la franja
   // del instrumento y se queda abierto al pasar de alumno: quien fotografía
   // los cuadernos de la clase no tiene que abrirlo treinta veces.
@@ -321,8 +327,8 @@ export default function CeldaEvaluacion({
    * Guarda la nota. Con `soloEste`, en este criterio aunque el panel esté en
    * modo «a todos» (la observación es de este criterio, no del instrumento).
    */
-  const guardarNota = async (valor: number | null, niveles_rubrica?: Record<string, number> | null, opciones: { soloEste?: boolean } = {}) => {
-    if (!instrumentoId) return
+  const guardarNota = async (valor: number | null, niveles_rubrica?: Record<string, number> | null, opciones: { soloEste?: boolean } = {}): Promise<boolean> => {
+    if (!instrumentoId) return false
     setGuardando(true)
     try {
       const destinos = opciones.soloEste ? [criterio.id] : destinosNota
@@ -352,8 +358,36 @@ export default function CeldaEvaluacion({
       const donde = aTodos ? `los ${destinos.length} criterios de ${instrumentoSel?.nombre ?? 'este instrumento'}` : criterio.id
       avisar({ tipo: 'ok', texto: valor == null ? `Nota borrada${aTodos ? ` en ${donde}` : ''}${tambien}` : `${valor} guardado en ${donde}${tambien}` }, 2000)
       onGuardado()
+      return true
     } catch {
       avisar({ tipo: 'error', texto: 'No se pudo guardar la nota' })
+      return false
+    } finally { setGuardando(false) }
+  }
+
+  /**
+   * Nota a mano sobre un examen o una rúbrica (`ponerNotaAMano`): con examen
+   * va a todos sus criterios, que es lo que el examen corrige; con rúbrica, a
+   * los de la nota directa. Lo que había queda como fantasma, recuperable.
+   */
+  const guardarNotaAMano = async (valor: number | null): Promise<boolean> => {
+    if (!instrumentoId || valor == null) return false
+    setGuardando(true)
+    try {
+      const criterios = prueba ? destinosPrueba : destinosNota
+      await ponerNotaAMano({
+        alumno_id: alumno.id!, instrumento_id: instrumentoId,
+        asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa,
+        comunidad: asig.comunidad || grupo.comunidad, trimestre,
+        unidad_id: claveUnidad(unidadId),
+      }, criterios, valor)
+      avisar({ tipo: 'ok', texto: `${String(valor).replace('.', ',')} puesto a mano${criterios.length > 1 ? ` en los ${criterios.length} criterios` : ` en ${criterio.id}`}` }, 2000)
+      setRecarga(n => n + 1)
+      onGuardado()
+      return true
+    } catch {
+      avisar({ tipo: 'error', texto: 'No se pudo guardar la nota' })
+      return false
     } finally { setGuardando(false) }
   }
 
@@ -516,6 +550,12 @@ export default function CeldaEvaluacion({
    */
   const diarioEsHerramienta = esDeObservacion(instrumentoSel?.tipo ?? '')
   /** Nadie ha dicho aún con qué se califica este instrumento: se pregunta, no se supone. */
+  /** Con examen no hay express: se corrige con el examen (Luis, dic 2026). */
+  const puedeExpress = !!instrumentoSel && !calificaPorPrueba
+  const modoExpress = express && puedeExpress
+  /** Con examen o rúbrica la nota la pone la herramienta; a mano se pide aparte. */
+  const puedeMano = !!instrumentoSel && (calificaPorPrueba || calificaPorRubrica)
+  const verMano = manoAbierta && puedeMano && !modoExpress
   const sinHerramienta = !!instrumentoSel && !calificaPorPrueba && !calificaPorRubrica && !calificaPorDiario && !diarioEsHerramienta
 
   /**
@@ -537,7 +577,10 @@ export default function CeldaEvaluacion({
   const notaExamen = prueba && Object.keys(marcado).length > 0
     ? notaDePrueba(pruebaDeUnidad(prueba.def, unidadId), marcado, destinosPrueba).nota
     : null
-  const notaRecuadro = notaExamen ?? valorActual
+  // Una nota puesta a mano sobre el examen o la rúbrica manda en el recuadro:
+  // es la que cuenta. Se reconoce por su fantasma (`MOTIVO_NOTA_A_MANO`).
+  const notaAMano = valorActual != null && fantasma?.motivo === MOTIVO_NOTA_A_MANO
+  const notaRecuadro = notaAMano ? valorActual : notaExamen ?? valorActual
   const cal = calificativo(notaRecuadro)
   const conComa = (n: number) => String(n).replace('.', ',')
 
@@ -696,7 +739,7 @@ export default function CeldaEvaluacion({
                   area={{ asignatura: asig.nombre, curso: grupo.curso, etapa: grupo.etapa, comunidad: asig.comunidad || grupo.comunidad }}
                   onCambio={trasEditarConfig} />
               )}
-              <div data-nota-actual data-nota-de={notaExamen != null ? 'examen' : 'criterio'} style={{
+              <div data-nota-actual data-nota-de={notaAMano ? 'mano' : notaExamen != null ? 'examen' : 'criterio'} style={{
                 width: 60, height: 60, borderRadius: 12, display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
                 background: notaRecuadro == null ? 'white' : cal.color, border: notaRecuadro == null ? '1.5px dashed var(--gris-300)' : 'none',
@@ -706,7 +749,12 @@ export default function CeldaEvaluacion({
                 <span style={{ fontSize: 9.5, fontWeight: 700, opacity: .9 }}>{cal.sigla}</span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--gris-600)', lineHeight: 1.4, maxWidth: 150 }}>
-                {notaExamen != null
+                {notaAMano
+                  ? <span data-nota-puesta-a-mano>
+                      <strong>{t('celda.mano.puesta')}</strong>
+                      {fantasma && <> · {t('celda.mano.daba', { que: t(calificaPorPrueba ? 'celda.mano.examen' : 'celda.mano.rubrica'), nota: conComa(notaExamen ?? fantasma.valor) })}</>}.
+                    </span>
+                  : notaExamen != null
                   ? <>
                       {cal.etiqueta} en el examen de <strong>{instrumentoSel?.nombre}</strong>.
                       {/* La nota del criterio abierto solo se dice si no es la del examen. */}
@@ -806,6 +854,41 @@ export default function CeldaEvaluacion({
             </div>
           )}
 
+          {/* 2b. Modo express: calificativos y al alumno siguiente, en lugar de la
+              herramienta. Con examen no se ofrece. Al lado, con examen o
+              rúbrica, «Nota a mano»: la misma escala, sin pasar de alumno. */}
+          {(puedeExpress || puedeMano) && (
+            <div data-express-barra style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              {puedeExpress && (
+              <Boton type="button" data-express-toggle aria-pressed={modoExpress} title={t('celda.express.titulo')}
+                variante={modoExpress ? 'primario' : 'secundario'}
+                onClick={() => { const v = !express; setExpress(v); guardarExpress(v) }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Icono nombre="siguiente" lado={18} />
+                {t('celda.express')}
+              </Boton>
+              )}
+              {puedeMano && !modoExpress && (
+                <Boton type="button" data-nota-a-mano-abrir aria-expanded={manoAbierta} title={t('celda.mano.titulo')}
+                  variante={manoAbierta ? 'primario' : 'secundario'}
+                  onClick={() => setManoAbierta(v => !v)}>
+                  {t('celda.mano')}
+                </Boton>
+              )}
+              {modoExpress && (calificaPorRubrica || calificaPorDiario || diarioEsHerramienta) && (
+                <span style={{ fontSize: 12, color: 'var(--gris-600)' }}>{t('celda.express.herramienta')}</span>
+              )}
+            </div>
+          )}
+          {modoExpress && (
+            <NotaExpress key={alumno.id} valor={valorActual} deshabilitado={guardando || !instrumentoId}
+              onNota={v => guardarNota(v)} onSiguiente={onSiguiente} />
+          )}
+          {verMano && (
+            <NotaExpress key={`mano-${alumno.id}`} modo="mano" valor={notaAMano ? valorActual : null} deshabilitado={guardando || !instrumentoId}
+              onNota={guardarNotaAMano} />
+          )}
+
           {/* 3. El instrumento, grande y lo primero: examen, rúbrica o diario. */}
           {/* Con examen definido se corrige pregunta a pregunta. */}
           {calificaPorPrueba && prueba && (
@@ -865,7 +948,7 @@ export default function CeldaEvaluacion({
 
           {/* La rúbrica se califica indicador a indicador. La nota no se pide:
               sale de lo marcado, ponderado por el peso de cada indicador. */}
-          {calificaPorRubrica && (
+          {calificaPorRubrica && !modoExpress && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 7, flexWrap: 'wrap' }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gris-600)', letterSpacing: '.06em', textTransform: 'uppercase' }}>
@@ -973,7 +1056,7 @@ export default function CeldaEvaluacion({
           {/* Sin rúbrica, examen ni diario, el panel no finge una herramienta:
               dice que falta y deja elegirla aquí mismo. La parrilla 0-10 queda
               debajo como nota directa, sin disfrazarse de escala. */}
-          {sinHerramienta && (
+          {sinHerramienta && !modoExpress && (
             <div data-sin-herramienta style={{ padding: '11px 14px', borderRadius: 9, marginBottom: 12, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', fontSize: 12.5, lineHeight: 1.5 }}>
               <div style={{ fontWeight: 700, marginBottom: 6 }}>
                 «{instrumentoSel?.nombre}» no tiene todavía herramienta de evaluación.
@@ -989,7 +1072,7 @@ export default function CeldaEvaluacion({
             </div>
           )}
           {/* Diario de evaluación: varias observaciones que no se pisan. */}
-          {instrumentoSel && !calificaPorPrueba && !calificaPorRubrica && (
+          {instrumentoSel && !calificaPorPrueba && !calificaPorRubrica && !modoExpress && (
             <DiarioCelda
               alumno={alumno}
               instrumento={instrumentoSel}
@@ -1008,7 +1091,7 @@ export default function CeldaEvaluacion({
 
           {/* Con la nota derivada del diario, poner otra a mano es una decisión:
               se avisa de que el diario deja de contar hasta el próximo registro. */}
-          {calificaPorDiario && !manualAbierta && !calificaPorRubrica && (
+          {calificaPorDiario && !manualAbierta && !calificaPorRubrica && !modoExpress && (
             <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--gris-600)' }}>
               <button data-diario-manual onClick={async () => {
                   if (await confirmar({ texto: 'Esta nota sale del diario. Si pones una a mano, el diario deja de contar hasta el próximo registro. ¿Seguir?', aceptar: 'Poner la nota a mano' })) setManualAbierta(true)
@@ -1022,7 +1105,7 @@ export default function CeldaEvaluacion({
           {/* Sin rúbrica que aplicar, la nota se pone a mano. También cuando la
               rúbrica está a medias —con niveles pero sin ningún indicador—, que
               si no el criterio se quedaría sin forma de calificar. */}
-          {!calificaPorRubrica && !calificaPorPrueba && (!calificaPorDiario || manualAbierta) && (
+          {!calificaPorRubrica && !calificaPorPrueba && (!calificaPorDiario || manualAbierta) && !modoExpress && (
             <>
               {esPruebaEscrita && !sinHerramienta && (
                 <div style={{ fontSize: 12, color: 'var(--gris-600)', marginBottom: 8, lineHeight: 1.5 }}>
@@ -1073,6 +1156,18 @@ export default function CeldaEvaluacion({
                 <strong>Nota anterior: no cuenta.</strong>{' '}
                 {fantasma.motivo || 'Es la que había antes de recalcular.'}
               </div>
+              {notaAMano ? (
+                <button className="btn-secondary" data-nota-a-mano-quitar style={{ fontSize: 11.5 }} disabled={guardando}
+                  title="Quitar la nota puesta a mano: vuelve a contar la del examen o la rúbrica"
+                  onClick={async () => {
+                    const n = await quitarNotaAMano({ alumno_id: alumno.id!, instrumento_id: instrumentoId!, trimestre, unidad_id: claveUnidad(unidadId) },
+                      prueba ? destinosPrueba : destinosNota)
+                    avisar({ tipo: 'ok', texto: `Vuelve a contar ${calificaPorPrueba ? 'el examen' : 'la rúbrica'}${n > 1 ? ` en los ${n} criterios` : ''}` })
+                    setRecarga(r => r + 1); onGuardado()
+                  }}>
+                  Volver a {calificaPorPrueba ? 'la del examen' : 'la de la rúbrica'}
+                </button>
+              ) : (
               <button className="btn-secondary" style={{ fontSize: 11.5 }} disabled={guardando}
                 title="Esta nota vuelve a ser la que cuenta; la actual pasa a ser la anterior"
                 onClick={async () => {
@@ -1082,6 +1177,7 @@ export default function CeldaEvaluacion({
                 }}>
                 Recuperar
               </button>
+              )}
               <button className="btn-secondary" style={{ fontSize: 11.5 }} disabled={guardando}
                 title="Quitar la nota anterior. La nota que cuenta no se toca."
                 onClick={async () => {
@@ -1125,7 +1221,7 @@ export default function CeldaEvaluacion({
             style={{ width: '100%', textAlign: 'left', border: '1px solid var(--gris-300)', borderRadius: 9, background: masAbierto ? 'var(--gris-100)' : 'white', padding: '8px 12px', fontSize: 12.5, color: 'var(--gris-600)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontWeight: 700 }}>{masAbierto ? '▾' : '▸'} Más</span>
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              criterio entero{hermanos.length > 0 ? ` · ${hermanos.length} criterio${hermanos.length !== 1 ? 's' : ''} más · copiar o vincular` : ''} · ajustes
+              criterio entero{hermanos.length > 0 ? ` · ${hermanos.length} criterio${hermanos.length !== 1 ? 's' : ''} más${calificaPorPrueba ? '' : ' · copiar o vincular'}` : ''} · ajustes
             </span>
           </button>
 
@@ -1175,6 +1271,14 @@ export default function CeldaEvaluacion({
                 {criterio.descripcion}
               </div>
               <ChipsCompetencias criterio={conexion} />
+            </div>
+          )}
+
+          {/* Con examen no se copia ni se vincula (cada alumno saca su nota del
+              examen); se dice, para que no parezca que ha desaparecido. */}
+          {instrumentoSel && hermanosDe && calificaPorPrueba && hermanos.length > 0 && (
+            <div data-sin-copiar-examen style={{ fontSize: 12, color: 'var(--gris-600)', marginBottom: 14, lineHeight: 1.5 }}>
+              {t('celda.sinCopiarExamen')}
             </div>
           )}
 

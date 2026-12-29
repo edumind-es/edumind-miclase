@@ -9,7 +9,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { navegadorChromium, aceptarConfirmaciones, irAlAlumnado, enLamina } from './lib/entorno.mjs'
+import { navegadorChromium, aceptarConfirmaciones, irAlAlumnado, enLamina, examenListo } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
 process.env.SCRATCH ||= '/tmp/miclase-pruebas'
@@ -76,7 +76,7 @@ try {
   const editor = p.getByRole('dialog', { name: /^Examen de / })
   const cargarExamen = async (titulo) => {
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     await editor.locator('[data-ia-toggle]').click()
     await editor.locator('[data-ia-respuesta]').fill(`# ${titulo}\n\n| Pregunta | Puntos |\n|---|---|\n| 1. Relaciona cada termo | 1 |\n| 2. Elementos dun mapa | 1 |\n`)
     await editor.locator('[data-ia-cargar]').click()

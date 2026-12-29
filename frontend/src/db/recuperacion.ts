@@ -71,7 +71,23 @@ export type RecuperacionAplicada = {
   despues: number
 }
 
-const pesoEnFamilia = (ins: Instrumento | undefined): number => (ins && ins.peso > 0 ? ins.peso : 1)
+/** Peso de una actividad dentro de su instrumento: el suyo, o 1 si no tiene. */
+export const pesoEnFamilia = (ins: Instrumento | undefined): number => (ins && ins.peso > 0 ? ins.peso : 1)
+
+/**
+ * Peso con el que entra la nota puesta DIRECTAMENTE al instrumento (anterior a
+ * tener actividades) junto a las de sus actividades: el peso medio de las que
+ * reparten nota, para que cuente «como una actividad más». Era un 1 fijo, y
+ * desde que el gestor guarda porcentajes (50 · 50) pasaba de contar un tercio a
+ * contar 1 de 101: la nota del área cambiaba solo por tocar un porcentaje
+ * (auditoría de dic 2026; decisión de Luis del 12/12/2026). Con las
+ * actividades en 1 · 1 sigue siendo 1.
+ */
+export function pesoDirectoEnFamilia(instrumentos: Instrumento[], familia_id: number): number {
+  const hijos = instrumentos.filter(i => i.familia_id === familia_id && !i.deleted_at && !esRecuperacion(i))
+  if (!hijos.length) return 1
+  return hijos.reduce((s, h) => s + pesoEnFamilia(h), 0) / hijos.length
+}
 
 function resolver(calificaciones: Calificacion[], instrumentos: Instrumento[]): {
   salida: Calificacion[]; aplicadas: RecuperacionAplicada[]
@@ -110,7 +126,7 @@ function resolver(calificaciones: Calificacion[], instrumentos: Instrumento[]): 
     // (la nota de la recuperación cuenta entonces como la de una actividad más).
     if (!recs.length || !conNota.length) { salida.push(...g.miembros); continue }
 
-    const pesos = conNota.map(c => (c.instrumento_id === g.familia ? 1 : pesoEnFamilia(porId.get(c.instrumento_id))))
+    const pesos = conNota.map(c => (c.instrumento_id === g.familia ? pesoDirectoEnFamilia(instrumentos, g.familia) : pesoEnFamilia(porId.get(c.instrumento_id))))
     const original = conNota.reduce((s, c, i) => s + c.valor! * pesos[i], 0) / pesos.reduce((s, p) => s + p, 0)
     let nota = original
     for (const r of recs) {
@@ -161,10 +177,11 @@ export function notasARecuperar(
   if (familia == null) return salida
   const delInstrumento = (c: Calificacion) =>
     c.instrumento_id === familia || (porId.get(c.instrumento_id)?.familia_id === familia && !esRecuperacion(porId.get(c.instrumento_id)))
+  const directo = pesoDirectoEnFamilia(instrumentos, familia)
   const acc = new Map<string, { suma: number; pesos: number }>()
   for (const c of calificaciones) {
     if (c.valor == null || !delInstrumento(c) || !criterios.includes(c.criterio_id)) continue
-    const peso = c.instrumento_id === familia ? 1 : pesoEnFamilia(porId.get(c.instrumento_id))
+    const peso = c.instrumento_id === familia ? directo : pesoEnFamilia(porId.get(c.instrumento_id))
     const k = `${c.alumno_id}:${c.criterio_id}`
     const e = acc.get(k) ?? { suma: 0, pesos: 0 }
     e.suma += c.valor * peso; e.pesos += peso

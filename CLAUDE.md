@@ -1,7 +1,7 @@
 # edumind_miclase — Contexto del proyecto
 
 ## Qué es
-App EDUmind MiClase. **Local-first**: todos los datos de aula (clases, alumnado, calificaciones, asistencia, programación, rúbricas, evidencias) viven en el navegador del docente (IndexedDB vía Dexie) — el servidor NO almacena datos personales en claro. El backend Node/Fastify + SQLite sirve el currículo (datos públicos), la auth (local + Authentik OIDC) y un buzón de sincronización **cifrado de extremo a extremo** que no puede abrir. Frontend React/Vite + TypeScript. Incluye currículum LOMLOE por comunidad autónoma (aragon, canarias, clm, cyl…).
+App EDUmind MiClase. **Local y sin servidor**: todos los datos de aula (clases, alumnado, calificaciones, asistencia, programación, rúbricas, evidencias) viven en el navegador del docente (IndexedDB vía Dexie). **Desde la 3.0.0 (12/12/2026) no hay backend**: un servidor web reparte ficheros —la app, con el currículo LOMLOE por comunidad autónoma dentro, y el modelo del traductor a galego— y la app no le envía nada. No hay cuenta, ni buzón, ni base de datos en el servidor. Frontend React/Vite + TypeScript. Sincronizar es entre aparatos: QR, paquete en fichero y copia en carpeta, cifrados de extremo a extremo.
 
 ## La idea central
 La **programación manda**. Cada unidad decide con qué instrumento se evalúa cada
@@ -12,14 +12,6 @@ nota a ciegas.
 
 ## Arquitectura
 edumind_miclase/
-├── backend/          ← Fastify (Node ESM). Entrada: src/index.js
-│   ├── data/         ← SQLite (miclase.db): currículo + docentes (auth) + buzón de sync cifrado
-│   ├── src/plugins/auth.js  ← auth dual local + Authentik OIDC
-│   ├── src/routes/auth.js
-│   ├── src/routes/sync.js   ← buzón E2E: solo ve tabla, id, fecha y ciphertext
-│   ├── src/db/conexiones.js ← competencia específica → descriptores operativos (puro; lo usa seed.js)
-│   ├── src/routes/traductor.js ← reparte el modelo del traductor a galego (ficheros; no traduce nada)
-│   └── src/routes/programacion.js ← RESERVA: PDF de PROENS → texto con columnas (pdftotext); solo si el docente lo acepta
 ├── frontend/         ← React + Vite + TypeScript
 │   ├── src/db/       ← localDb.ts (esquema Dexie v11) · queries.ts (única fuente de verdad)
 │   │                   calculo.ts (notas ponderadas + perfil competencial)
@@ -50,12 +42,38 @@ edumind_miclase/
 │   ├── src/curriculo/ ← ÚNICA puerta al currículo: fuente.ts (puro) + index.ts (carga y reserva)
 │   └── public/curriculo/ ← el currículo empaquetado (generado en cada build; no se versiona)
 ├── curriculum/       ← currículum por CCAA; _estatal/ = descriptores y conexiones de los RD
+├── traductor/        ← el modelo del traductor a galego (fuera del repositorio; lo coloca scripts/preparar_traductor.mjs y nginx lo sirve tal cual en /traductor/)
 ├── scripts/          ← parse_curriculum.py · extraer_estatal.py · generar_iconos.py (todos los iconos)
+│                       lib/conexiones.js (competencia específica → descriptores operativos; puro; lo usa el empaquetado)
 │                       empaquetar_curriculo.mjs (curriculum/ → frontend/public/curriculo/)
 ├── PRIVACIDAD.md     ← qué datos se tratan y qué ve el servidor
 └── start-dev.sh      ← arranca backend (:3270) + frontend (:5173) juntos
 
 ## Invariantes que no se deben romper
+- **No hay backend, y la app no le pide ni le manda nada a ningún servidor**
+  (3.0.0, 12/12/2026; decisión de Luis: «la app es PWA y 100 % local salvo
+  para servir modelos de IA autoinstalables» y no debe poder haber fugas por
+  errores de construcción). Se retiraron el buzón (`transporteServidor`,
+  `SyncAutomatica`, `db/buzon.ts` y las funciones `sincronizar`,
+  `consultarEstado`, `iniciarSincronizacion`, `desbloquear`,
+  `publicarContrasenaEnBuzon`, `contrasenaDistintaDelBuzon` de `sync.ts`), la
+  cuenta (`auth/AuthProvider`, `pages/Auth/CallbackPage`, las cabeceras de
+  sesión), la reserva del currículo (`curriculo/index.ts` solo lee el
+  paquete) y la del PDF de PROENS (si el aparato no lo lee, se dice y no se
+  envía). El directorio `backend/` ya no existe. **Lo único que la app pide
+  a la red son ficheros fijos**: los suyos y, con la ayuda de traducción
+  encendida, `/traductor/manifiesto.json` y los ficheros que nombra
+  (`traductor/motor.ts`, `RUTA_TRADUCTOR`; la app valida nombres, tamaños y
+  huellas, y la respuesta de una SPA —un HTML con 200— no vale como
+  manifiesto). `sync-directo.test.mjs` y `emparejar-ui.test.mjs` fallan con
+  una sola petición a `/api/`; `traductor-ficheros.test.mjs` vigila el
+  manifiesto. **Un `fetch` nuevo a una ruta que no sea un fichero fijo es un
+  error.** Todo lo que más abajo habla del buzón, de la cuenta, de
+  `MICLASE_BUZON`, de `routes/…` o de reiniciar el backend es historia: se
+  conserva porque explica decisiones, no porque siga existiendo. Las PWA
+  anteriores a la 3.0.0 preguntan `/api/sync/disponible` y un 404 lo toman
+  por «buzón abierto»: el servidor web tiene que seguir contestando
+  `{"abierto":false}` con un fichero fijo.
 - **Ids por rango de dispositivo** (`db/ids.ts`): nunca usar el autoincremento de
   Dexie para crear registros. Todo alta pasa por `nuevo()` en `queries.ts`, que
   asigna `id`, `updated_at` y `deleted_at`. Sin esto, dos dispositivos que
@@ -189,6 +207,97 @@ edumind_miclase/
   verificador), nunca crea otra; hasta entonces ni la pantalla ni
   `SyncAutomatica` sincronizan contra un buzón sin configurar (`iniciado`). Si solo estuvieran en el servidor, un aparato nuevo no podría
   desbloquear sin él y el enlace directo no serviría de nada.
+- **La versión local que una fusión supera se recuerda, y no se acepta de
+  vuelta** (test de estrés, dic 2026; `sync-varios-aparatos.test.mjs`, paso 9;
+  `fusion.test.ts`, 12 y 13). Un aparato cambia una nota y el otro, después,
+  vuelve a guardar la que ya tenía: la fusión toma el único cambio de verdad,
+  pero el otro aparato, sin base común (QR, paquete), adoptaba a la vez la
+  versión local por ser más reciente y luego la devolvía; cada uno se quedaba
+  con la del otro en cada sincronización, sin fin. `sync_base` guarda en
+  `fundido` (sin índice ni esquema) la versión local que quedó atrás y
+  `esEcoDeLoFundido` descarta lo recibido si es esa misma, tal cual. Y el
+  resultado de una fusión que cambia una versión local MÁS RECIENTE que la
+  recibida lleva sello nuevo (`superaLoLocal`): con el sello local habría dos
+  contenidos distintos con la misma fecha y ninguno sustituiría al otro. Por
+  QR, con los dos enviando a la vez, quedan iguales a la SEGUNDA
+  sincronización, no a la primera.
+- **`saveCalificaciones` solo guarda notas de 0 a 10 (o ninguna) en los
+  trimestres 1, 2 y 3**: lanza un error con cualquier otra cosa, y
+  `calcularNotaArea` ignora una nota que no sea un número finito (puede llegar
+  rota por una copia o por otro aparato). Con un NaN la nota del área era NaN.
+- **`materializarDiario` lee por el índice de la casilla**, acotado al alumno y
+  al instrumento (`Dexie.minKey`/`maxKey`): `reconciliarDiario` corre tras cada
+  sincronización que aplica algo y leyendo todas las notas del instrumento en
+  cada llamada tardaba minutos con un curso entero.
+- **Las notas de una unidad eliminada se avisan y se resuelven**
+  (`unidad-borrada-ui.test.mjs`). `eliminarUnidad` sigue sin borrar notas —y
+  siguen contando—, pero «Todo el curso» no las daba por «sin columna» si otra
+  unidad asignaba ese criterio al instrumento. El diálogo de borrar dice
+  cifras (`contarDatosDeUnidad`); el Calificador las avisa tras el contador
+  (`[data-unidades-borradas]`, `unidadesBorradasConNotas`) con «Recuperar la
+  unidad» (`[data-unidad-borrada-recuperar]`, `recuperarUnidad`: vuelve con lo
+  que se retiró con su mismo sello de borrado) y «Que dejen de contar»
+  (`[data-unidad-borrada-quitar]`, `dejarDeContarUnidadBorrada`, con
+  `confirmar`): cada nota queda viva, sin `valor`, como fantasma
+  (`MOTIVO_UNIDAD_ELIMINADA`), y sus registros del diario se retiran. Textos en
+  `i18n/textos.ts` (`unidadBorrada.*`).
+- **Auditoría integral de dic 2026: lo que cambió y no hay que deshacer**
+  (`auditoria-ui.test.mjs`). (1) `importarDatos` BORRA antes de escribir, así
+  que solo acepta una copia sin cifrar: rechaza lo que traiga `formato`,
+  `sobres`, `salt`, `datos` o `iv`, o no traiga `grupos`, `alumnos` y
+  `calificaciones` como listas; una nota ilegible entra sin valor. (2) En
+  `saveCalificaciones`, `observacion: undefined` es «no la toques» y `null` es
+  «bórrala»: quien no quiera tocarla NO la manda (antes `null` la conservaba y
+  no se podía borrar). `copiarNotasACriterios` con `desde_alumno_id` no copia
+  la observación. (3) El tope `LIMITE_SOBRE` es del buzón y del QR: `empujar`
+  no lo aplica a los ficheros (`canal.id` 'carpeta' o 'copia'), y
+  `LIMITE_EVIDENCIA_SINC` cuenta ×16/9 (base64 de un cifrado que ya lleva
+  base64). `hacerCopia` guarda en `copia_error` lo que no entró. (4) `traer`
+  rechaza una `tabla` que no esté en `TABLAS_SINC`. (5) `eliminarUnidad` solo
+  sella lo vivo, en transacción. (6) Una fila de `calificaciones` retirada
+  que se reutiliza empieza de cero (`previa`), y una fila de
+  `criterio_instrumentos` que revive pierde `vinculado` y `peso_criterio`.
+  (7) `pages/Planificacion/curriculo.ts` usa `@/curriculo`. La nota directa de un instrumento con actividades se decidió después
+  (12/12/2026): pesa como la media de sus actividades, y «Revisar mis datos»
+  avisa de dónde hay (`notaDirectaConActividades`).
+- **Suprimir a un alumno es vaciar, no solo marcar** (12/12/2026;
+  `suprimirAlumno` y `contarDatosDeAlumno` en `queries.ts`;
+  `suprimir-alumno-ui.test.mjs`, con dos aparatos). `eliminarAlumno` sigue
+  siendo la BAJA (`activo: 0`, todo se conserva). `suprimirAlumno` deja cada
+  fila suya —ficha, `grupo_alumnos`, notas, diario, evidencias, medidas,
+  asistencia, asientos— con `deleted_at` Y sin contenido, porque el borrado
+  lógico conserva los campos y seguían en el aparato y en cada copia. De lo
+  que es de varios solo sale su id: tutorías compartidas (se cuentan y se
+  avisa: el texto lo revisa el docente), valoraciones de sesiones de
+  evaluación, equipos y pares de sus compañeros; la tutoría solo suya se
+  vacía. **La base de la fusión de esas filas pasa a ser la fila vacía, no se
+  borra**: sin base, una nota antigua recibida después «gana al borrado»
+  (`fusionar` sin base) y volvería; con la fila vacía como base, lo anterior
+  llega como obsoleto. Botón `[data-alumno-suprimir]` en `EditarAlumno`, con
+  `confirmar` (cifras, `peligro`); textos `suprimir.*`. No alcanza a copias y
+  paquetes ya exportados, y lo dice. Una tabla nueva con `alumno_id` o con
+  texto de un alumno hay que añadirla ahí.
+- **«Revisar mis datos» mira en el aparato y su informe no lleva datos
+  personales** (dic 2026; `db/revisionDatos.ts`, puro; `revision-datos.test.ts`
+  y `revisar-datos-ui.test.mjs`). Son las comprobaciones del test de estrés
+  (`COMPROBACIONES`, cada una `error` o `aviso` en `GRAVEDAD`) sobre las tablas
+  tal como están en IndexedDB, menos las evidencias (`revisarMisDatos` en
+  `queries.ts`). Solo lee: cada hallazgo dice dónde se resuelve, no arregla
+  nada. Decisión de Luis: revisar sus datos reales sin que salgan del aparato
+  (RGPD). **Un `Hallazgo` lleva recuento, tabla e ids de fila, nunca nombres,
+  notas ni texto del docente**, y `informeDeRevision` tampoco: la prueba pura
+  falla si se cuela alguno; quien añada una comprobación mantiene esa regla.
+  Se abre desde el diálogo de copia de seguridad (`[data-revisar-abrir]` →
+  `RevisarDatos`, `[data-revisar-datos]` con `data-revision-estado` =
+  revisando · limpio · hallazgos · fallo; `[data-revision-hallazgo="<comprobación>"]`
+  con `data-gravedad` y `data-cuantos`, `[data-revision-otra-vez]`,
+  `[data-revision-copiar]`, `[data-revision-ver-texto]`,
+  `[data-revision-informe]`). Un alumno dado de baja no es «ajeno», los
+  exámenes del banco no son repetidos ni huérfanos y el cajón `SIN_UNIDAD` no
+  es «sin columna». Textos en `i18n/textos.ts` (`revision.*`).
+- **Borrar una clase retira a su alumnado sin otra clase y las medidas de sus
+  áreas.** Los alumnos quedaban vivos sin pantalla que los enseñara y viajaban
+  en copias y paquetes.
 - **La fusión de sincronización mantiene su base.** `sync_base` guarda la
   última versión común de cada registro; sin ella el merge cae al
   last-write-wins y se pierden cambios simultáneos en campos distintos.
@@ -342,8 +451,10 @@ edumind_miclase/
   Un hijo nuevo entra con el peso medio de sus hermanos. Luis veía «peso 1»
   y lo leía como 1 %. La familia entra en el área con su peso de siempre. La fusión vive en `fundirHijosEnFamilias`
   (`calculo.ts`) y la usan tanto `calcularNotaArea` como la matriz: una nota
-  directa de la familia (anterior a tener hijos) cuenta como un hijo más con
-  peso 1, y un hijo sin familia viva cuenta como instrumento suelto. Las
+  directa de la familia (anterior a tener hijos) cuenta como un hijo más, con
+  el peso MEDIO de las actividades que reparten nota (`pesoDirectoEnFamilia`,
+  `recuperacion.ts`; hasta la 2.18.1 era un 1 fijo y con actividades en
+  50 · 50 no contaba casi nada: decisión de Luis, 12/12/2026), y un hijo sin familia viva cuenta como instrumento suelto. Las
   notas y el diario se guardan con el id del hijo; la nota de la familia en
   la matriz es **virtual** (`Calificacion.virtual`, sin `id`, nunca se
   guarda). Las familias son lo único que suma el 100 % del gestor
@@ -500,6 +611,18 @@ edumind_miclase/
   entero, otros criterios, copiar o vincular, ajustes— va plegado en «Más» (`[data-mas-toggle]`), que las pruebas abren
   con `abrirMas()` tras esperar el panel. Decisión de Luis: la docente
   evalúa con prisa y la rúbrica no puede quedar detrás de una maraña de datos.
+- **El panel de la casilla tiene modo express, y con examen no**
+  (11/12/2026; `components/NotaExpress.tsx`, `nota-express-ui.test.mjs`).
+  `[data-express-toggle]` (bajo la franja, `miclase.calificador.express`,
+  comodidad del aparato) cambia la herramienta —rúbrica, diario, parrilla
+  0-10— por `[data-nota-express]`: los cinco de `ESCALA_RAPIDA` de
+  `SesionNota` (`[data-express-calificativo]`) y `[data-express-exacta]`.
+  Guarda por el `guardarNota` del panel (los mismos destinos, fantasma y
+  diario que la parrilla; las marcas de rúbrica no se tocan), pasa al alumno
+  siguiente si se guardó y repetir el calificativo quita la nota. Con examen
+  (`calificaPorPrueba`) no sale, decisión de Luis: se corrige con el examen.
+  Tampoco «copiar o vincular»: «Más» ya no lo anuncia y lo explica
+  (`[data-sin-copiar-examen]`); antes lo prometía y Luis lo dio por perdido.
 - **Las evidencias se añaden desde la franja del instrumento, no desde
   «Más»** (1/12/2026). `[data-evidencia-abrir]` («Evidencia», con la cuenta
   en `[data-evidencia-cuantas]`) abre bajo la franja `[data-evidencia-menu]`:
@@ -992,6 +1115,112 @@ edumind_miclase/
   de la app siguen apuntando a `/alumnos`. Donde otra nota de este fichero
   dice «en Alumnado», es esa pestaña. Las pruebas entran con
   `irAlAlumnado(p)` de `pruebas/lib/entorno.mjs`.
+- **Una hoja se escanea como evidencia: se busca sola, se endereza y se
+  tapa antes de guardar** (dic 2026; `utils/documento.ts`, puro;
+  `documento.test.ts` y `escaner-documento-ui.test.mjs`). `CapturaEvidencia`
+  lleva «Escanear» (`[data-escanear-documento]`) → `EscanerDocumento`
+  (`[data-escaner-doc]`, con `data-paso` = foto · esquinas · revisar). La
+  foto entra por `<input capture>` (`[data-escaner-doc-foto]`) o un fichero
+  (`[data-escaner-doc-fichero]`); no hay cámara en directo. `detectarDocumento`
+  es sencillo a propósito, sin modelos: hoja clara sobre mesa más oscura
+  (Otsu, la mancha clara más grande, sus extremos en las dos diagonales) y
+  solo vale si ocupa el 12 % de la foto y llena su cuadrilátero contando lo
+  oscuro de dentro (fila a fila, del primer píxel al último: una hoja
+  escrita lo llena, una L no). **Una detección dudosa no se aplica sola**:
+  devuelve null, la pantalla lo dice (`[data-escaner-doc-deteccion="manual"]`)
+  y deja las esquinas en los márgenes; encontrada (`"auto"`), salen puestas.
+  Las esquinas (`[data-escaner-doc-esquina]`, 44 px, arrastre o flechas) se
+  corrigen siempre a mano; `[data-escaner-doc-enderezar]` o
+  `[data-escaner-doc-entera]` pasan a revisar, donde arrastrar sobre el
+  lienzo (`[data-escaner-doc-lienzo]`) pixela la zona (`pixelar`: tres
+  bloques por el lado corto como mucho, porque un pixelado fino se lee),
+  con `[data-escaner-doc-deshacer]` y la cuenta en `[data-escaner-doc-tapadas]`.
+  `[data-escaner-doc-guardar]` entrega UN JPEG (lado máximo `LADO_SALIDA`,
+  1800) por el `entregar` de siempre, como evidencia `foto`: la foto
+  original no se guarda y el pixelado va en los píxeles. Enderezar y tapar
+  vienen del Depurador LOPD de EDUmind (`perspectiva.js`, `canvas.js`), que
+  es de Luis y sigue siendo una app aparte; reutilizan `aGris`, `umbralOtsu`,
+  `homografia` y `aplicar` de `lectorHoja.ts`. Pendiente: detección de caras
+  (el Depurador ya usa YuNet con onnxruntime-web; aquí no), cámara en
+  directo, varias páginas y mejorar el contraste. Probado con fotos
+  sintéticas en Chromium; **con la cámara del iPad y hojas reales, todavía
+  no**: una hoja sobre una mesa clara o con sombras fuertes no se detectará
+  y habrá que poner las esquinas a mano. Textos en `i18n/textos.ts`
+  (`escaner.*`).
+- **Con Hilo se habla por un fichero, y de él solo entra lo que se marca**
+  (dic 2026; `hilo/copiaHilo.ts`, puro salvo descifrar; `hilo.test.ts` y
+  `hilo-ui.test.mjs`, con la copia inventada de
+  `pruebas/lib/copiaHiloInventada.mjs`). Hilo (el sociograma de EDUmind) es
+  otra app, otro repositorio y otra base: MiClase no importa su código ni se
+  conecta; lee la copia que el docente exporta allí (`formato:
+  'edumind-hilo'`, o `'edumind-hilo-cifrado'`: PBKDF2 210.000 → AES-GCM,
+  `descifrarCopiaHilo`). **Si Hilo cambia el formato de su copia, hay que
+  cambiar el lector**: no comparten esquema. «Traer de Hilo»
+  (`[data-hilo-abrir]` en «Equipos» → `ImportarHilo`, `[data-importar-hilo]`,
+  `[data-hilo-fichero]`, `[data-hilo-cifrada]`, `[data-hilo-contrasena]`)
+  lee EN MEMORIA y no guarda el fichero. El alumnado se casa
+  (`casarAlumnado`) por el código de MiClase, que Hilo conserva al importar
+  la clase, y si no por el nombre completo (mismas palabras, cualquier
+  orden); un nombre que vale para dos no casa y quien no casa se dice
+  (`[data-hilo-sin-casar]`) y no entra en nada. El grupo de la clase se
+  elige solo (`grupoQueMasCasa`, `[data-hilo-grupo]`) y la toma es la más
+  reciente con respuestas (`[data-hilo-toma]`). De una toma cuentan solo las
+  preferencias: la percepción («espejo», preguntas `tipo: 'percepcion'`) y
+  lo borrado no. Decisión de Luis (10/12/2026): **pares y equipos**. Pares
+  (`paresPropuestos`, `[data-hilo-par="juntar"|"separar"]`): «junto a» solo
+  los que se eligen entre sí; «no con» cualquier rechazo; ninguno sale
+  marcado, y solo los marcados se SUMAN a `Alumno.juntar_con` /
+  `.separar_de` (`[data-hilo-pares-guardar]`), que son datos para agrupar:
+  con su interruptor apagado no se pueden marcar
+  (`[data-hilo-agrupar-apagado]`). Equipos (`equiposPorAfinidad`, de MiClase
+  —Hilo no forma equipos—: arranques al azar con semilla e intercambios;
+  parejos, un rechazo junto pesa −40, quedarse sin nadie de los que uno
+  eligió −6): `[data-hilo-proponer]` → `[data-hilo-propuesta]`, que avisa de
+  `[data-hilo-sin-elegidos]` y `[data-hilo-rechazos]`, y
+  `[data-hilo-equipos-crear]` crea un agrupamiento «Hilo · <toma>» de toda
+  la clase; no exige el interruptor, porque guarda equipos y no por qué se
+  formaron. Las elecciones de cada alumno no entran en MiClase. Probado con
+  una copia inventada; **con una copia real de Luis, todavía no**. Textos en
+  `i18n/textos.ts` (`hilo.*`).
+- **Los medios grupos equilibrados son de David Cordones, y se le cita**
+  (dic 2026; `db/mediosGrupos.ts`, puro; `medios-grupos.test.ts` y
+  `medios-grupos-ui.test.mjs`). El motor es una ADAPTACIÓN a TypeScript del
+  algoritmo de su «Generador de Mitjos Grups de Desdoblament» (coste,
+  recocido simulado con reinicios, ciclos impares, azar con semilla), no una
+  reimplementación: ese fichero queda en **AGPL v3 solo**, como la carpeta
+  de AulaMap (`LICENSE`, `NOTICE`). Decisión de Luis: lo irrenunciable es
+  aludir a su propiedad intelectual. La cita con enlace a su programa y a su
+  repositorio (`CreditoMediosGrupos`, `[data-credito-medios-grupos]`) va
+  siempre a la vista en la pestaña «Equipos» y en el diálogo, y la cabecera
+  del fichero dice qué es suyo y qué cambió MiClase; las dos pruebas fallan
+  si se quita. La cita tiene la misma forma que la de AulaMap: programa (con
+  su nombre en el idioma de la app, `medios.creditoPrograma`; él lo tiene en
+  los dos), autor con su perfil, licencia y código fuente. Comprobado el
+  18/12/2026: su repositorio trae `LICENSE` (AGPL-3.0); los contenidos, CC
+  BY-SA 4.0. **Antes de publicar en tiendas, o si Luis aún no le ha
+  escrito, confirmarlo con el autor**. Reparte en DOS mitades, no en N
+  equipos. El diálogo es `GenerarMediosGrupos` (`[data-medios-grupos-abrir]`
+  en cada agrupamiento → `[data-medios-grupos]`: `[data-medios-preajuste]`,
+  `[data-medios-anterior]` —otro agrupamiento de dos equipos como reparto
+  anterior—, `[data-medios-neae]`, `[data-medios-generar]`,
+  `[data-medios-resultado]` con `[data-medios-mitad="a"|"b"]`,
+  `[data-medios-imposible]`, `[data-medios-conflictos]`,
+  `[data-medios-usar]`). Proponer no guarda: «Usar este reparto» entrega dos
+  equipos a la pestaña, que pregunta si sustituye a otros. **Los datos para
+  agrupar** (`Alumno.sexo`, `.autonomia`, `.separar_de`, `.juntar_con`, sin
+  índice ni esquema; un par vale lo anote quien lo anote) van tras el
+  interruptor `agrupar` de `DatosSensibles`, apagado de serie
+  (`verAgrupar()`, `[data-sensible="agrupar"]`; decisión de Luis: «con
+  interruptor, como NEAE»): apagado, el diálogo lo dice
+  (`[data-medios-apagado]`), no los enseña ni los usa —solo iguala tamaño y
+  renueva— y la ficha no envía los campos al guardar. Encendido se editan en
+  el diálogo (`[data-medios-datos]`, `[data-medios-pares]`, se escriben al
+  elegir) y en la ficha (`[data-ficha-agrupar]`). No se imprimen. Quien
+  escriba `miclase.sensibles` en una prueba puede omitir `agrupar`. Un
+  aparato sin actualizar no enseña estos campos y no los borra. Textos en
+  `i18n/textos.ts` (`medios.*`, `agrupar.*`). Pendiente: fijar a un alumno
+  en una mitad (el motor lo admite, la pantalla no), retocar la propuesta a
+  mano antes de usarla y traer los pares desde Hilo.
 - **Los equipos son de la clase y viven en su pestaña «Equipos»** (esquema
   v11, tabla `agrupamientos`; `db/equipos.ts`, puro; `equipos.test.ts` y
   `equipos-ui.test.mjs`). Un agrupamiento («Equipos de proyecto») lleva
@@ -1408,6 +1637,45 @@ edumind_miclase/
   el modelo ni otras actividades. «Exámenes y pruebas» los enseña en
   `[data-modelo-serie]`. Los exámenes del banco se siguen eligiendo dentro
   del editor de examen. Prueba: `rubrica-unidad-ui.test.mjs`.
+- **«Evaluar sin enredos»** (14/12/2026, `PROPUESTA_EVALUAR_SIN_ENREDOS.html`;
+  Luis: «Qué evalúo» mezclaba pesos, unidades y herramientas). (1) **Nota a
+  mano sobre examen o rúbrica**: `[data-nota-a-mano-abrir]` en el panel de la
+  casilla abre `NotaExpress` con `modo="mano"` (`[data-nota-a-mano]`, sin
+  pasar de alumno ni quitar al repetir) y guarda con `ponerNotaAMano`
+  (`queries.ts`): con examen, en todos sus criterios; la nota anterior queda
+  como fantasma con `MOTIVO_NOTA_A_MANO`, que es también la marca de «puesta
+  a mano» (`data-nota-de="mano"`, `[data-nota-puesta-a-mano]`); una segunda
+  nota a mano conserva el fantasma del examen. Las respuestas no se tocan;
+  `nota_prueba` cae al cambiar la nota. `quitarNotaAMano`
+  (`[data-nota-a-mano-quitar]`, «Volver a la del examen») devuelve la nota y
+  llama a `anotarNotasDePrueba`. Recorregir el examen la sustituye. (2) **Un
+  examen sin guardar ni tocar abre con `InicioExamen`** (`[data-examen-inicio]`,
+  `[data-examen-partida="importar|pegar|ia|banco|blanco"]`, con `BotonPartida`
+  de `RubricaEditor`): ojo, un examen nuevo ya trae diez preguntas de
+  plantilla, así que «vacío» es `cargadaId == null && !sucio && !partida`. El
+  banco ya no se abre solo: el inicio lo recomienda si hay alguno, y abierto
+  SUSTITUYE al formulario. «Mi banco», «Importar», las descargas y
+  «Compartir» van en `[data-examen-barra]`, arriba. Las pruebas esperan al
+  editor con `examenListo(editor)` de `pruebas/lib/entorno.mjs`, que pulsa
+  «Empezar en blanco» si sale el inicio. (3) **Qué es · con qué se corrige**:
+  la ficha dice «Qué es» y «Con qué la corriges» (antes del peso), y los
+  selectores de tipo de una ACTIVIDAD (`FamiliaHijos`, `FichaActividad`,
+  `QueEvaluoPorUnidad`) usan `tiposParaElegir(actual)`, que quita «Rúbrica»
+  (`TIPOS_RETIRADOS_DE_LA_ELECCION`) salvo a quien ya la tiene. Los de un
+  INSTRUMENTO siguen con la lista entera: crear uno de tipo rúbrica abre su
+  rúbrica. (4) **«Pesos
+  del área» por unidad**: con unidades, `FamiliaHijos` recibe `onIrPorUnidad`
+  y enseña `[data-reparto-unidades]` (`repartoPorUnidad`, `db/repartoUnidades.ts`,
+  puro: porcentajes de `porcentajesEnFamilia` entre las actividades que se
+  usan en cada unidad, «recupera» para la recuperación; cabeceras con
+  `etiquetaCortaDeUnidad`, que comparte `numeroDeUnidad` con el Calificador),
+  `[data-actividades-sin-unidad]` y `[data-ir-por-unidad]`. **No se quitó
+  crear desde «Pesos del área»** (era la propuesta): «+ Actividad en todas
+  las unidades» (`[data-hijo-nuevo]`) y el asistente («Proponer actividades
+  típicas») hacen lo que «Por unidad» no hace de una vez. Con unidades, el
+  gestor ya no enseña «Examen» y «Rúbrica» generales en la cabecera del
+  instrumento. Pruebas: `nota-a-mano-ui`, `pesos-por-unidad-ui`,
+  `reparto-unidades.test.ts`.
 - **El informe de una prueba se calcula entero en el aparato y es del grupo,
   no de nadie.** `db/informePrueba.ts` (puro, `informe-prueba.test.ts`)
   recibe la definición y las respuestas que ya guarda cada nota
@@ -2131,7 +2399,8 @@ edumind_miclase/
   el castellano elegido para que la pregunta no tape nada;
   `idioma-ui.test.mjs` la borra para verla. Los informes impresos y el
   currículo no se traducen (el currículo ya viene en el idioma de cada
-  comunidad).
+  comunidad). **Un plural se escribe dentro del texto**:
+  `{n} {n|alumno|alumnos}` (`traducir`), no con dos claves.
 - **MiClase se puede instalar sin EDUmind, para siempre** (nov 2026, como la
   versión descargable de Liga de Valores). `/instalar` (`InstalarPage`,
   entrada «Instalar MiClase» del menú) ofrece tres caminos: la PWA (el
@@ -2333,6 +2602,11 @@ edumind_miclase/
   con `conTextoDePartida` (`db/tutorias.ts`, puro): en «Temas tratados», si
   no en el primer apartado, y nunca encima de algo escrito. Sin notas, la
   tutoría empieza en blanco y se dice. No guarda nada.
+  **El mismo borrador se pide desde el formulario** (14/12/2026; Luis lo
+  daba por desaparecido porque solo estaba en Seguimiento y el expediente):
+  `[data-tutoria-rellenar]` en el bloque de alumnado de `TutoriaEditor`, solo
+  con un alumno elegido y fuera de las sesiones; recibe `trimestre` de
+  `TutoriasPage`. Usa `conTextoDePartida`, no duplica si ya está y no guarda.
   **Los acuerdos pendientes van con el historial** (`HistorialTutorias`,
   `[data-historial-pendientes]`, `[data-historial-acuerdo]`: cada uno abre
   su tutoría), que además de en la ficha (`EditarAlumno`) sale en la ficha
@@ -2375,9 +2649,14 @@ edumind_miclase/
   una pieza distinta el modelo traduce otra cosa. Dos cosas que el motor
   original no hacía: una palabra con una pieza fuera del vocabulario (un
   emoji, «★») NO pasa por el modelo —no escribe `<unk>`, se inventa una
-  palabra— y vuelve tal cual a su sitio (`tramos`); y un párrafo de más de
-  `LIMITE_PIEZAS` (150, las del entrenamiento) se parte por frases
-  (`trocear`, `partirEnFrases`, sin `(?<=…)`: iOS 15 no lo entiende).
+  palabra— y vuelve tal cual a su sitio (`tramos`), pero antes se intenta
+  escribir con piezas más pequeñas que sí conoce (`BPE.conVocabulario`, el
+  filtro de vocabulario de subword-nmt: «Revisamos» → «Revis@@ amos»); y
+  **se traduce SIEMPRE frase a frase** (`trocear`, `partirEnFrases`, sin
+  `(?<=…)`: iOS 15 no lo entiende). Con el párrafo entero el modelo se comía
+  frases cortas sin avisar —«Le cuesta resumir. Lee despacio. La familia
+  ayuda en casa.» salía «A familia axuda en casa.»— (dic 2026): no volver a
+  juntarlas. Una frase de más de `LIMITE_PIEZAS` (150) se parte por palabras.
   **El modelo no está en el repositorio**: el backend lo reparte desde
   `MICLASE_TRADUCTOR_DIR` (`routes/traductor.js`: `/disponible`, público, y
   `/fichero/<versión>/<nombre>`, que solo sirve lo que nombra
@@ -2539,9 +2818,7 @@ edumind_miclase/
   para abrir Xcode o Android Studio — requieren macOS o Android Studio).
   Capacitor 8 necesita Node ≥ 22: en el servidor (Node 20) solo se compila la web.
 - Compilar iOS sin abrir Xcode: ver DESPLIEGUE.md, «Compilar en el Mac» (xcodebuild)
-- Backend solo: `npm run dev:backend` (puerto 3270)
-- Frontend solo: `npm run dev:frontend` (puerto 5173)
-- Seed DB: `npm run seed`
+- Desarrollo: `npm run dev:frontend` (puerto 5173). No hay backend ni base que sembrar.
 - Empaquetar el currículo para la app a mano: `npm run curriculo` (el build lo hace solo)
 - Build: `npm run build`
 - Subir la versión antes de desplegar: `npm run version:subir -- parche` (o `menor`, `mayor`)
@@ -2549,13 +2826,13 @@ edumind_miclase/
   tras desplegar y subir la etiqueta; `--comprobar` dice si la descarga responde)
 
 ## Archivos críticos — pedir confirmación SIEMPRE antes de tocar
-- `backend/data/miclase.db` — base de datos principal
-- `backend/.env` — nunca tocar sin confirmación explícita
-- `backend/src/plugins/auth.js` / `routes/auth.js` — auth dual local + OIDC, y exportación AES-256
+- La configuración del servidor web (nginx) y cualquier fichero de sistema.
+- `traductor/` — el modelo del traductor que se sirve en producción (no está en el repositorio).
+- `frontend/src/db/sync.ts` y `frontend/src/auth/crypto.ts` — el cifrado de la sincronización y de la copia `.miclase`.
 
 ## Pruebas
-`npm test` monta backend y servidor de desarrollo en puertos libres, corre las
-doce suites y lo apaga todo. Se niega a arrancar contra la BD de producción.
+`npm test` monta el servidor de desarrollo en un puerto libre, corre todas las
+suites y lo apaga. No hay backend ni base de datos que montar.
 `npm run test:rapido` para el bucle corto (4 s), `npm run test:prod` contra la
 web ya desplegada. Las rápidas se lanzan solas en `git commit` y `git push`
 vía `.githooks/`. **La tanda completa (unos 15 min) se pasa una vez, en el CI
@@ -2567,35 +2844,29 @@ fuerzan en el servidor. Decisión de Luis (dic 2026): corría cuatro veces por
 despliegue. Entre pasos, solo la suite afectada: `npm test -- --solo=<nombre>`.
 
 ## Estado — EN PRODUCCIÓN
-Desplegada en https://miclase.edumind.es (verificado 2026-08-24):
-- nginx: `/etc/nginx/sites-enabled/miclase.edumind.es.conf` — sirve `frontend/dist` (SPA + PWA) y proxy `/api` → 127.0.0.1:3270
-  - `miclase-security-headers.inc` — cabeceras de seguridad. **Se incluye dentro de
-    cada `location`**: nginx descarta las heredadas del `server` en cuanto un bloque
-    hijo declara su propio `add_header`, y así la SPA se servía sin CSP.
-  - `miclase-proxy.inc` — ajustes del proxy, compartidos por los cuatro `location` de `/api/`
-  - `/etc/nginx/conf.d/miclase-rate-limit.conf` — zonas `limit_req` (auth 10r/m, sync 120r/m, resto 60r/m; 429)
-- systemd: `edumind-miclase-api.service` — backend Fastify con NODE_ENV=production.
-  Los secretos (`JWT_SECRET`, `AUTHENTIK_CLIENT_SECRET`) **no están en el unit**:
-  viven en `RUTA_SECRETOS/miclase-api.env` con permisos 600.
+Desplegada en https://miclase.edumind.es.
+- El servidor web (nginx) sirve `frontend/dist` (SPA + PWA) y la carpeta
+  `traductor/` como ficheros fijos. Las cabeceras de seguridad se incluyen
+  dentro de cada `location`: nginx descarta las heredadas del `server` en
+  cuanto un bloque hijo declara su propio `add_header`.
+- **No hay servicio de MiClase**: ni proceso Node, ni base de datos, ni
+  secretos. (El servicio `edumind-miclase-api` y el proxy de `/api/` se
+  retiran al desplegar la 3.0.0; ver DESPLIEGUE.md, «Sin backend».)
 - Despliegue: `./desplegar.sh` (pruebas → compila en `frontend/releases/…` →
   cambia el enlace simbólico de golpe → comprueba → vuelve atrás si falla).
   `./desplegar.sh --volver` deshace. Nunca automático.
-- **El árbol de trabajo ES producción**: systemd ejecuta `backend/src` desde
-  este mismo directorio, así que un `git checkout` de otra rama cambia el
-  backend en el siguiente `systemctl restart`. El frontend ya no: `frontend/dist`
-  es un enlace simbólico a la versión publicada en `frontend/releases/`, y solo
-  cambia cuando lo cambia `desplegar.sh`.
+- `frontend/dist` es un enlace simbólico a la versión publicada en
+  `frontend/releases/`, y solo cambia cuando lo cambia `desplegar.sh`: cambiar
+  de rama en el árbol de trabajo no cambia lo que se sirve.
 
 ## Lo que NO hacer
 - No hacer `npm install` sin avisar
 - No compilar a mano sobre `frontend/dist`: usar `./desplegar.sh`
-- No tocar `backend/.env` sin confirmación
 - No asumir que está desplegado en producción sin comprobarlo primero
-- No hacer `fetch` de `/api/curriculum` desde una pantalla: todo pasa por
-  `src/curriculo/`, que lee el currículo empaquetado y deja el servidor de reserva
+- No pedir el currículo por otra vía que `src/curriculo/`, que lee el
+  empaquetado en la app. No hay servidor al que pedírselo
 - No añadir versiones nuevas al esquema Dexie sin un `upgrade()` que selle
   `updated_at` en los registros existentes (la v9 es la de tutorías y la v10 la de planificación y la v11 la de equipos). Una tabla nueva va además en
-  `TABLAS_SINC`, en `exportarDatos`/`importarDatos`, en la lista blanca del
-  backend (`routes/sync.js`) y en las pruebas que leen la versión
+  `TABLAS_SINC`, en `exportarDatos`/`importarDatos`, en `suprimirAlumno` si
+  guarda algo de un alumno, y en las pruebas que leen la versión
   (`migracion.test.mjs`, `e2e.test.mjs`, `diario-ui.test.mjs`)
-- No probar la sincronización contra la BD de producción: usar una copia

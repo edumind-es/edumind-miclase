@@ -27,7 +27,7 @@ import type { RubricaParsed } from '@/ia/rubricaPrompt'
 import ElegirModelo from './ElegirModelo'
 import { AGREGACIONES } from '@/db/diario'
 import type { Agregacion } from '@/db/localDb'
-import { TIPOS_INSTRUMENTO, abreviatura } from '@/ia/instrumentosConfig'
+import { tiposParaElegir, abreviatura } from '@/ia/instrumentosConfig'
 
 interface Props {
   instrumento: CeldaInstrumento
@@ -179,26 +179,16 @@ export default function FichaActividad({ instrumento, criterios, unidadNombre, u
             ) : null}
           </label>
           <label>
-            <span style={rotulo}>Tipo</span>
+            <span style={rotulo}>Qué es</span>
             <select data-ficha-tipo value={tipo} style={campo}
               onChange={e => { setTipo(e.target.value); void guardar({ tipo: e.target.value }, 'Tipo guardado.') }}>
-              {TIPOS_INSTRUMENTO.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {tiposParaElegir(tipo).map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
         </div>
 
-        <div data-ficha-peso style={{ marginTop: 12, fontSize: 13.5, color: 'var(--gris-700)' }}>
-          <span style={rotulo}>Cuánto pesa</span>
-          {esActividad && instrumento.recuperacion
-            ? <span data-ficha-recuperacion>No reparte porcentaje: es la <strong>recuperación</strong> de «{instrumento.familia_nombre}». Queda {REGLAS_RECUPERACION.find(r => r.id === instrumento.recuperacion)?.nombre.toLowerCase()}.</span>
-            : esActividad
-            ? <>{instrumento.pct_familia != null ? <><strong>{instrumento.pct_familia} %</strong> dentro de </> : 'Dentro de '}«{instrumento.familia_nombre}», que vale el <strong>{instrumento.familia_peso} %</strong> del área.</>
-            : <><strong>{instrumento.peso} %</strong> del área.</>}
-          <span style={{ color: 'var(--gris-600)' }}> Se cambia en «Qué evalúo».</span>
-        </div>
-
         <div data-ficha-herramienta={herramienta} style={{ marginTop: 14 }}>
-          <span style={rotulo}>Con qué se evalúa</span>
+          <span style={rotulo}>Con qué la corriges</span>
           {herramienta === 'examen' && (
             <div style={{ fontSize: 13.5 }}>
               Con un <strong>examen</strong>{instrumento.prueba_de_unidad ? ` (el de «${instrumento.prueba_de_unidad}»)` : ''}: se corrige pregunta a pregunta.{' '}
@@ -243,6 +233,16 @@ export default function FichaActividad({ instrumento, criterios, unidadNombre, u
             </select>
           </label>
         )}
+
+        <div data-ficha-peso style={{ marginTop: 12, fontSize: 13.5, color: 'var(--gris-700)' }}>
+          <span style={rotulo}>Cuánto pesa</span>
+          {esActividad && instrumento.recuperacion
+            ? <span data-ficha-recuperacion>No reparte porcentaje: es la <strong>recuperación</strong> de «{instrumento.familia_nombre}». Queda {REGLAS_RECUPERACION.find(r => r.id === instrumento.recuperacion)?.nombre.toLowerCase()}.</span>
+            : esActividad
+            ? <>{instrumento.pct_familia != null ? <><strong>{instrumento.pct_familia} %</strong> dentro de </> : 'Dentro de '}«{instrumento.familia_nombre}», que vale el <strong>{instrumento.familia_peso} %</strong> del área.</>
+            : <><strong>{instrumento.peso} %</strong> del área.</>}
+          <span style={{ color: 'var(--gris-600)' }}> Se cambia en «Qué evalúo».</span>
+        </div>
 
         <div data-ficha-criterios style={{ marginTop: 14, fontSize: 13.5 }}>
           <span style={rotulo}>Criterios que evalúa{unidadNombre ? ` en ${unidadNombre}` : ''} ({criterios.length})</span>

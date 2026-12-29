@@ -46,3 +46,6 @@ frontend/public/curriculo/
 
 # Versión descargable (scripts/empaquetar_descargable.sh): se publica en GitHub, no se versiona
 descargas/
+
+# El modelo del traductor a galego (159 MB): se coloca con scripts/preparar_traductor.mjs
+/traductor/

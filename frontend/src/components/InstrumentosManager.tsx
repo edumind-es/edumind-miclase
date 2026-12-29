@@ -241,7 +241,7 @@ export default function InstrumentosManager({ asignaturaId, asignaturaNombre, ni
             {porUnidad ? (
               <>Lo que usas en <strong>una unidad</strong>: cada instrumento con sus actividades, con qué se evalúan y qué criterios cubren. Para dejar de usar algo, «Quitar». Los pesos y los trimestres están en «Pesos del área».</>
             ) : (<>
-            Cada bloque es un <strong>instrumento</strong>: lo que la programación pesa en el área. Dentro de cada uno van sus <strong>actividades</strong>: lo que haces de verdad. Reparto por defecto:{' '}
+            Aquí solo se decide <strong>cuánto pesa</strong> cada cosa. Cada bloque es un <strong>instrumento</strong>: lo que la programación pesa en el área. Dentro van sus <strong>actividades</strong>{hayUnidades ? <>, y cuánto cuenta cada una en cada unidad. Crearlas, quitarlas y decidir con qué se corrigen se hace en «Por unidad»</> : null}. Reparto por defecto:{' '}
             <strong style={{ color: totalOk ? 'var(--verde-500)' : 'var(--ambar-500)' }}>
               {total}%{totalOk ? ' ✓' : total > 100 ? ' (excede 100)' : ` (falta ${100 - total})`}
             </strong>
@@ -365,7 +365,10 @@ export default function InstrumentosManager({ asignaturaId, asignaturaNombre, ni
                       </select>
                     </label>
                     <div style={{ flex: 1 }} />
-                    {ins.tipo === 'prueba-escrita' && (
+                    {/* Con unidades, examen y rúbrica son de cada actividad en su unidad
+                        («Por unidad» o la ficha): desde aquí se abría el GENERAL, que
+                        ya no se ofrece a lo nuevo (dic 2026). */}
+                    {!hayUnidades && ins.tipo === 'prueba-escrita' && (
                       <button onClick={() => setPruebaDe(ins)}
                         title="Examen general del instrumento: tipo, preguntas y puntos. El de cada unidad se define desde el calificador."
                         style={{
@@ -375,7 +378,7 @@ export default function InstrumentosManager({ asignaturaId, asignaturaNombre, ni
                         📝 Examen
                       </button>
                     )}
-                    <button onClick={() => setRubricaDe(ins)}
+                    {!hayUnidades && <button onClick={() => setRubricaDe(ins)}
                       style={{
                         fontSize: 11, padding: '4px 10px', borderRadius: 6, cursor: 'pointer', fontWeight: 600,
                         background: ins.tipo === 'rubrica' ? 'var(--bien-tinta)' : 'white',
@@ -383,7 +386,7 @@ export default function InstrumentosManager({ asignaturaId, asignaturaNombre, ni
                         border: ins.tipo === 'rubrica' ? 'none' : '1px solid var(--gris-300)',
                       }}>
                       📊 Rúbrica
-                    </button>
+                    </button>}
                   </div>
 
                   {/* Lo que el docente hace dentro: speaking, el examen de cada unidad… */}
@@ -393,6 +396,7 @@ export default function InstrumentosManager({ asignaturaId, asignaturaNombre, ni
                     criterios={criterios}
                     capa={anidado ? 'var(--z-modal-anidado-2)' : undefined}
                     onCambio={cargar}
+                    onIrPorUnidad={hayUnidades ? () => elegirVista('unidad') : undefined}
                   />
                 </div>
               )

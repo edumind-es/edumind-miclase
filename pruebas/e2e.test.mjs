@@ -392,9 +392,10 @@ ok(await panel.getByText(/marca el nivel de cada indicador/).isVisible(),
 ok(await panel.getByText('0 de 4 marcados').isVisible(),
   'con sus cuatro indicadores todavía sin marcar')
 
-// Los botones de nivel son los únicos con `aria-pressed` del panel: cuatro
-// niveles por indicador, en orden. El primero de cada bloque es el más alto.
-const niveles = panel.locator('button[aria-pressed]')
+// Los botones de nivel son los de `aria-pressed` del panel, salvo el
+// interruptor «Express», que también lo lleva: cuatro niveles por indicador,
+// en orden. El primero de cada bloque es el más alto.
+const niveles = panel.locator('button[aria-pressed]:not([data-express-toggle])')
 ok(await niveles.count() === 16, 'cuatro niveles por cada uno de los cuatro indicadores',
   `${await niveles.count()} botones`)
 
@@ -506,7 +507,7 @@ await p.getByRole('link', { name: 'Sincronizar', exact: true }).click()
 await p.waitForTimeout(1400)
 ok(await p.getByText('Cómo funciona').isVisible(), 'explica el modelo de privacidad antes que nada')
 ok(await p.getByText(/no pasan por ningún servidor ni necesitan cuenta/).isVisible(), 'deja claro que el QR y el fichero no necesitan cuenta')
-ok(await p.getByText(/Buzón en el servidor \(opcional/).isVisible(), 'el buzón con cuenta queda como opción plegada, no como requisito')
+ok(await p.locator('[data-sin-servidor]').isVisible() && await p.getByText(/Buzón en el servidor|Conectar con EDUmind/).count() === 0, 'no hay buzón ni cuenta: nada se guarda en ningún servidor')
 ok(await p.getByRole('button', { name: 'Invitar al otro dispositivo' }).isVisible(), 'y el enlace directo está disponible sin sesión')
 await foto('18-sincronizar')
 
@@ -516,6 +517,11 @@ await p.getByRole('link', { name: 'Informes', exact: true }).click()
 await p.waitForTimeout(1800)
 const descargaBackup = p.waitForEvent('download')
 await p.getByRole('button', { name: /Descargar copia de seguridad/ }).click()
+// Antes de salir, la app dice que esta copia va sin cifrar y lo pregunta.
+const avisoSinCifrar = p.locator('[data-confirmar]')
+await avisoSinCifrar.waitFor({ timeout: 5000 })
+ok(/sin cifrar/.test(await avisoSinCifrar.innerText()), 'antes de descargar avisa de que la copia sale sin cifrar')
+await avisoSinCifrar.locator('[data-confirmar-aceptar]').click()
 const fBackup = await descargaBackup
 const rutaBackup = process.env.SCRATCH + '/backup.json'
 await fBackup.saveAs(rutaBackup)

@@ -17,13 +17,14 @@ import {
   getHijos, crearInstrumentoHijo, actualizarInstrumento, eliminarInstrumento, moverInstrumento,
   criteriosDeFamiliaPorUnidad, criteriosDeHijoPorUnidad, fijarCriteriosDeHijo,
   datosDirectosDeFamilia, hayDatosDirectos, conflictosAlMover, moverDatosDeFamiliaAHijo, bloquesDirectosDeFamilia,
-  getFamilias, previsualizarCambioDeFamilia, cambiarFamiliaDeHijo, usoDeInstrumento,
+  getFamilias, previsualizarCambioDeFamilia, cambiarFamiliaDeHijo, usoDeInstrumento, getUnidades,
   type UsoDeInstrumento, type CriteriosDeFamiliaPorUnidad, type DatosDirectosDeFamilia, type BloqueDirectoConUnidad,
 } from '@/db/queries'
 import { describeBloque, etiquetaDia, etiquetaHora, type FiltroBloque } from '@/db/bloquesFamilia'
 import type { Instrumento } from '@/db/localDb'
-import { TIPOS_INSTRUMENTO, getInstrConfig, PALETA_INSTRUMENTOS, colorDeInstrumento } from '@/ia/instrumentosConfig'
+import { tiposParaElegir, getInstrConfig, PALETA_INSTRUMENTOS, colorDeInstrumento } from '@/ia/instrumentosConfig'
 import { porcentajesEnFamilia, pesosAlFijarPorcentaje } from '@/db/calculo'
+import { repartoPorUnidad, etiquetaCortaDeUnidad } from '@/db/repartoUnidades'
 import { REGLAS_RECUPERACION, esRecuperacion } from '@/db/recuperacion'
 import AsistenteFamilia from './AsistenteFamilia'
 import ConvertirFamilia from './ConvertirFamilia'
@@ -39,9 +40,15 @@ interface Props {
   capa?: string
   /** Algo ha cambiado: el gestor relee. */
   onCambio: () => void
+  /**
+   * El área tiene unidades: las actividades se crean en «Por unidad», donde
+   * la unidad y los criterios ya están decididos, y aquí se ve cuánto cuenta
+   * cada una en cada unidad. Sin unidades, se crean aquí como siempre.
+   */
+  onIrPorUnidad?: () => void
 }
 
-export default function FamiliaHijos({ familia, asignaturaNombre, criterios, capa, onCambio }: Props) {
+export default function FamiliaHijos({ familia, asignaturaNombre, criterios, capa, onCambio, onIrPorUnidad }: Props) {
   const [hijos, setHijos] = useState<Instrumento[]>([])
   /** Dónde se usa cada hijo y cuánto guarda: lo que «×» tocaría. */
   const [usos, setUsos] = useState<Record<number, UsoDeInstrumento>>({})
@@ -63,6 +70,8 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
    * al mismo hijo.
    */
   const [escondidos, setEscondidos] = useState<BloqueDirectoConUnidad[]>([])
+  /** «UD3» de cada unidad del área, para las cabeceras del reparto. */
+  const [etiquetas, setEtiquetas] = useState<Map<number, string>>(new Map())
   /** Destino elegido por bloque (clave `unidad|dia`): id de hijo o 'nuevo'. */
   const [destinos, setDestinos] = useState<Record<string, string>>({})
   const [moviendo, setMoviendo] = useState<string | null>(null)
@@ -72,15 +81,16 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
   useEffect(() => {
     let vigente = true
     ;(async () => {
-      const [h, cob, bloques, fams] = await Promise.all([
+      const [h, cob, bloques, fams, uds] = await Promise.all([
         getHijos(familia.id!), criteriosDeFamiliaPorUnidad(familia.id!), bloquesDirectosDeFamilia(familia.id!),
-        getFamilias(familia.asignatura_id),
+        getFamilias(familia.asignatura_id), onIrPorUnidad ? getUnidades(familia.asignatura_id) : Promise.resolve([]),
       ])
       const mapas = new Map<number, Map<number, string[]>>()
       for (const x of h) mapas.set(x.id!, await criteriosDeHijoPorUnidad(x.id!))
       const usosDe = Object.fromEntries(await Promise.all(h.map(async x => [x.id!, await usoDeInstrumento(x.id!)] as const)))
       if (!vigente) return
       setHijos(h); setCobertura(cob); setDeHijo(mapas); setFamilias(fams); setUsos(usosDe)
+      setEtiquetas(new Map(uds.map((u, i) => [u.id!, etiquetaCortaDeUnidad(u.nombre, i)])))
       setEscondidos(h.length > 0 ? bloques : [])
       // Destino por defecto de cada bloque: el hijo que ya cubre esa unidad
       // y alguno de sus criterios; si no, el primero. Lo elegido se respeta.
@@ -249,6 +259,11 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
   const fijarPorcentaje = (idx: number, pct: number) => guardarPesos(pesosAlFijarPorcentaje(reparten.map(h => h.peso), idx, pct))
   const igualar = () => guardarPesos(porcentajesEnFamilia(reparten.map(() => 1)))
   const yaIguales = porcentajes.every(v => Math.abs(v - 100 / reparten.length) < 1)
+  // Lo que cuenta cada actividad en cada unidad: solo se enseña con unidades.
+  const reparto = onIrPorUnidad && hijos.length > 0
+    ? repartoPorUnidad(hijos.map(h => ({ id: h.id!, nombre: h.nombre, peso: h.peso, recuperacion: esRecuperacion(h), unidades: usos[h.id!]?.unidades ?? [] })),
+        cobertura.map(c => ({ unidad_id: c.unidad_id, nombre: c.nombre })))
+    : null
 
   return (
     <div data-familia-hijos data-familia-id={familia.id} style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--gris-300)' }}>
@@ -297,18 +312,69 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
             Igualar
           </button>
         )}
+        {/* Cada botón dice qué toca (Luis, dic 2026: «no sabes qué vas a tocar»).
+            Con unidades, lo normal es crear dentro de una unidad; aquí queda lo
+            que vale para todas a la vez. */}
+        {onIrPorUnidad && (
+          <button data-ir-por-unidad onClick={onIrPorUnidad} className="btn-primary" style={{ fontSize: 11.5 }}
+            title="Crear una actividad dentro de una unidad, con sus criterios">
+            + Actividad en una unidad
+          </button>
+        )}
         {totalFamilia > 0 && (
           <button data-asistente-abrir onClick={() => antesDelPrimerHijo('lo que hagas dentro', () => setAsistente(true))} className="btn-secondary" style={{ fontSize: 11.5 }}
             title="Elegir entre lo que suele hacerse en esta área: speaking, listening, un examen por unidad, billete de salida…">
-            ✨ ¿Qué haces dentro?
+            {onIrPorUnidad ? '✨ Proponer actividades típicas' : '✨ ¿Qué haces dentro?'}
           </button>
         )}
         <button data-hijo-nuevo onClick={() => setNuevo({ nombre: '', tipo: 'observacion' })} className="btn-secondary" style={{ fontSize: 11.5 }}
           disabled={!!nuevo || totalFamilia === 0}
-          title={totalFamilia === 0 ? 'Asigna primero este instrumento a algún criterio en la programación' : 'Añadir una actividad dentro de este instrumento'}>
-          + Actividad
+          title={totalFamilia === 0 ? 'Asigna primero este instrumento a algún criterio en la programación' : onIrPorUnidad ? 'Una actividad que se usa en todas las unidades del instrumento, con todos sus criterios (un cuaderno, la actitud…)' : 'Añadir una actividad dentro de este instrumento'}>
+          {onIrPorUnidad ? '+ Actividad en todas las unidades' : '+ Actividad'}
         </button>
       </div>
+
+      {reparto && reparto.unidades.length > 0 && (
+        <div data-reparto-unidades style={{ marginBottom: 10, overflowX: 'auto' }}>
+          <div style={{ fontSize: 11.5, color: 'var(--gris-600)', margin: '2px 0 6px' }}>
+            Cuánto cuenta cada actividad <strong>en cada unidad</strong>: se reparten el instrumento entre las que se usan allí.
+          </div>
+          <table style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: '100%' }}>
+            <thead>
+              <tr>
+                <th style={{ textAlign: 'left', padding: '5px 8px', borderBottom: '1px solid var(--gris-300)' }}>Actividad</th>
+                {reparto.unidades.map(u => (
+                  <th key={u.unidad_id} title={u.nombre} style={{ textAlign: 'center', padding: '5px 8px', borderBottom: '1px solid var(--gris-300)', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {etiquetas.get(u.unidad_id) ?? u.nombre}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {reparto.filas.filter(f => !reparto.sinUnidad.includes(f.id)).map(f => (
+                <tr key={f.id} data-reparto-fila={f.nombre}>
+                  <td style={{ padding: '5px 8px', borderBottom: '1px solid var(--gris-200)' }}>{f.nombre}</td>
+                  {reparto.unidades.map(u => {
+                    const v = f.casillas[u.unidad_id]
+                    return (
+                      <td key={u.unidad_id} data-reparto-casilla={u.unidad_id} style={{ textAlign: 'center', padding: '5px 8px', borderBottom: '1px solid var(--gris-200)', color: v == null ? 'var(--gris-500)' : 'inherit', fontWeight: typeof v === 'number' ? 700 : 400 }}>
+                        {v == null ? '—' : v === 'recupera' ? 'recupera' : `${v} %`}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {reparto && reparto.sinUnidad.length > 0 && (
+        <div data-actividades-sin-unidad style={{ marginBottom: 8, padding: '8px 12px', fontSize: 12, background: 'var(--aviso-fondo)', border: '1px solid var(--aviso-borde)', color: 'var(--aviso-tinta)', lineHeight: 1.5 }}>
+          <strong>{reparto.sinUnidad.map(id => `«${hijos.find(h => h.id === id)?.nombre}»`).join(', ')}</strong>{' '}
+          {reparto.sinUnidad.length === 1 ? 'no se usa' : 'no se usan'} en ninguna unidad: no {reparto.sinUnidad.length === 1 ? 'cuenta' : 'cuentan'} en ninguna nota.
+          Llévala{reparto.sinUnidad.length === 1 ? '' : 's'} a una unidad desde «Por unidad», o quíta{reparto.sinUnidad.length === 1 ? 'la' : 'las'} con su «×».
+        </div>
+      )}
 
       {error && <div style={{ color: 'var(--rojo-500)', fontSize: 12, marginBottom: 6 }}>{error}</div>}
 
@@ -386,7 +452,7 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
                     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                     style={{ flex: '1 1 220px', fontSize: 12.5, fontWeight: 600, padding: '4px 7px', minWidth: 160 }} />
                   <select value={h.tipo} aria-label="Tipo" onChange={e => actualizarInstrumento(h.id!, { tipo: e.target.value }).then(cambiado)} style={{ fontSize: 11.5, padding: '4px 5px' }}>
-                    {TIPOS_INSTRUMENTO.map(t => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
+                    {tiposParaElegir(h.tipo).map(t => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
                   </select>
                   {familias.length > 1 && (
                     <select data-hijo-familia value={String(familia.id)} aria-label="Instrumento"
@@ -473,7 +539,7 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
             onKeyDown={e => { if (e.key === 'Enter') crear(); if (e.key === 'Escape') setNuevo(null) }}
             style={{ flex: '1 1 180px', fontSize: 12.5 }} />
           <select value={nuevo.tipo} onChange={e => setNuevo(n => n && ({ ...n, tipo: e.target.value }))} style={{ fontSize: 11.5 }}>
-            {TIPOS_INSTRUMENTO.map(t => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
+            {tiposParaElegir(nuevo.tipo).map(t => <option key={t.value} value={t.value}>{t.icon} {t.label}</option>)}
           </select>
           <button data-hijo-crear className="btn-primary" style={{ fontSize: 12 }} onClick={crear} disabled={!nuevo.nombre.trim()}>Crear</button>
           <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => setNuevo(null)}>Cancelar</button>
@@ -485,3 +551,4 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
     </div>
   )
 }
+

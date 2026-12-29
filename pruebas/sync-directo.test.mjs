@@ -14,14 +14,11 @@
  *   backend de PRUEBA en :3999 con JWT_SECRET=clave_de_pruebas_de_al_menos_32_caracteres
  *   vite en :5173 con VITE_API_TARGET=http://127.0.0.1:3999
  */
-import { moduloDe, navegadorChromium } from './lib/entorno.mjs'
+import { navegadorChromium } from './lib/entorno.mjs'
 
 const chromium = await navegadorChromium()
-const { SignJWT } = await moduloDe('backend', 'jose/dist/webapi/index.js')
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5173'
-const API = process.env.API || 'http://127.0.0.1:3999'
-const SECRETO = 'clave_de_pruebas_de_al_menos_32_caracteres'
 const CONTRASENA = 'melocoton-bicicleta-42'
 
 let fallos = 0
@@ -30,23 +27,12 @@ const ok = (c, m, extra = '') => {
   if (!c) fallos++
 }
 
-const token = await new SignJWT({ docente_id: 2, sub: 'authentik-sub-de-prueba', nombre: 'Luis Vilela' })
-  .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('2h')
-  .sign(new TextEncoder().encode(SECRETO))
-
-await fetch(`${API}/api/sync`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-
 const navegador = await chromium.launch()
 const errores = []
 const apiTocadaPorB = []
 
 async function dispositivo(nombre, { sinServidor = false } = {}) {
   const ctx = await navegador.newContext()
-  await ctx.addInitScript(([t, n]) => {
-    sessionStorage.setItem('miclase_session_token', t)
-    sessionStorage.setItem('miclase_nombre', n)
-  }, [token, 'Luis Vilela'])
-
   if (sinServidor) {
     // Cualquier intento de hablar con el servidor se corta y se apunta, para
     // poder distinguir despues lo que es arranque de la app de lo que seria
@@ -67,7 +53,6 @@ async function dispositivo(nombre, { sinServidor = false } = {}) {
     window.queries = await import('/src/db/queries.ts')
     window.enlace = await import('/src/db/enlaceDirecto.ts')
     window.localDb = await import('/src/db/localDb.ts')
-    window.cabeceras = () => ({ Authorization: 'Bearer ' + sessionStorage.getItem('miclase_session_token') })
   })
   return p
 }
@@ -78,7 +63,7 @@ const B = await dispositivo('tablet', { sinServidor: true })
 console.log('\n1. El portátil tiene un curso montado')
 
 await A.evaluate(async (pass) => {
-  await window.sync.iniciarSincronizacion(pass, window.cabeceras, true)
+  await window.sync.estrenarSincronizacionLocal(pass)
   const g = await window.queries.crearGrupo({
     nombre: '5ºB', etapa: 'primaria', curso: '5',
     comunidad: 'Galicia', curso_escolar: '2025-2026', color: '#1a4a7a',
@@ -334,22 +319,10 @@ console.log('\n9. Los identificadores de los dos aparatos no chocan')
 const ids = await A.evaluate(async () => (await window.localDb.db.alumnos.toArray()).map((a) => a.id))
 ok(new Set(ids).size === ids.length, 'no hay dos registros con el mismo id', ids.join(', '))
 
-console.log('\n10. El servidor no ha pintado nada en la sincronizacion')
-// `/api/sync/disponible` solo pregunta si hay buzón: es público y no lleva datos.
-const deSync = apiTocadaPorB.filter((u) => u.startsWith('/api/sync') && !u.startsWith('/api/sync/disponible'))
-ok(deSync.length === 0, 'la tablet no ha llamado al buzon ni una sola vez',
-  deSync.join(', ') || 'ninguna llamada')
-// Lo unico que toca el servidor es el arranque de la app (sesion y si hay
-// buzon), y en un dispositivo sin conexion tampoco impide usarla: aqui se
-// aborto y siguio.
-ok(apiTocadaPorB.every((u) => u.startsWith('/api/auth') || u.startsWith('/api/sync/disponible')),
-  'lo unico que intento fue la sesion al arrancar, y aun asi funciono todo',
-  [...new Set(apiTocadaPorB)].join(', ') || 'nada')
-
-const buzon = await fetch(`${API}/api/sync/pull?desde=0&limite=500&excluir_device=x`,
-  { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json())
-ok(buzon.registros.length === 0, 'y el buzón del servidor sigue vacío',
-  `${buzon.registros.length} sobres`)
+console.log('\n10. La app no le pide nada a ningún servidor')
+// Ni buzón, ni cuenta, ni currículo: no queda ninguna ruta /api/ que llamar.
+ok(apiTocadaPorB.length === 0, 'la tablet no ha hecho ni una petición a /api/',
+  [...new Set(apiTocadaPorB)].join(', ') || 'ninguna')
 
 await navegador.close()
 

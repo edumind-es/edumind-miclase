@@ -20,6 +20,259 @@ sitios y sella esa sección con la versión y la fecha.
   aparece en la tabla 3.1» y la UD 1 tomaba el peso de la UD 2. Ahora el
   límite entre dos unidades nunca pasa del número de la siguiente.
 
+## [3.1.2] — 2026-12-20
+
+### Corregido
+- **La traducción a galego ya no se come frases.** Con varias frases cortas en
+  un mismo párrafo, el traductor podía dejar alguna fuera o cambiarla sin
+  avisar («Le cuesta resumir. Lee despacio. La familia ayuda en casa.» salía
+  «A familia axuda en casa.»). Ahora traduce frase a frase. Conviene repasar
+  las actas traducidas antes de esta versión.
+- **El traductor conoce «Revisamos», «Acordamos», «Quedamos»…** Las dejaba sin
+  traducir y avisaba de «símbolos que no conoce». Ese aviso queda para los
+  símbolos de verdad.
+- **«1 área», no «1 áreas».** Las cifras del Inicio, la puesta en marcha, el
+  Calificador, Informes, el traductor y otros avisos concuerdan con su palabra,
+  en castellano y galego.
+
+### Cambiado
+- **La cita de David Cordones en los medios grupos** tiene la misma forma que
+  la de AulaMap: el nombre de su programa en el idioma de la app y un enlace a
+  su perfil (elCordones), además de la licencia y el código fuente.
+
+## [3.1.1] — 2026-12-18
+
+### Corregido
+- **El plano de clase habla el idioma de MiClase.** AulaMap tomaba el del
+  navegador y en uno en inglés salía «Classroom plan». Ahora sigue a MiClase
+  (castellano o galego), salvo que el docente haya elegido otro idioma en el
+  selector del propio plano.
+- **Pegar tu propio examen ya no lo marca como hecho con IA.** «Pegar el
+  examen» ponía siempre «Borrador generado con IA». Ahora, junto a «Cargar
+  como examen», la casilla «Lo ha escrito una IA» dice de dónde viene: se
+  marca sola al copiar el prompt, al entrar por «Generar con IA» o al generar
+  en la app, y sale sin marcar al entrar por «Pegar el examen». Se puede
+  corregir antes de cargar.
+- **La ayuda del QR de mesa ya no manda a «Evaluar QR»**, una entrada que no
+  existe: nombra «Exámenes y pruebas» tal como sale en el menú, en castellano
+  o galego. Lo mismo en la galería de evidencias.
+- **La copia de seguridad habla bien de lo que lleva.** «Backup exportado con
+  1 grupos» pasa a «Copia de seguridad exportada con 1 clase y 1 alumno», y
+  al importar, «1 clase, 1 alumno y 0 calificaciones». En castellano y galego.
+- **El pase de lista cabe en la tablet en vertical.** Con el iPad en
+  vertical y el menú ancho, «Todos R» se salía de la tarjeta. Hasta 1024 px el
+  historial va encima del pase de lista, los botones «Todos …» saltan de línea
+  si no caben y miden 44 px de alto.
+
+## [3.1.0] — 2026-12-14
+
+### Añadido
+- **Nota a mano sobre un examen o una rúbrica.** El panel de la casilla
+  lleva «Nota a mano» junto a la herramienta: IN · SU · BI · NT · SB o la
+  nota exacta. Con examen va a todos sus criterios; la del examen o la
+  rúbrica queda debajo y «Volver a la del examen» la devuelve. Las
+  respuestas corregidas no se borran.
+
+### Cambiado
+- **Un examen nuevo pregunta por dónde empezar, como la rúbrica**: importar
+  un fichero (.md, .xlsx, .csv o .json), pegarlo, volcarlo con IA, elegir de
+  mi banco o empezar en blanco. El banco se mira en lugar del formulario, no
+  encima, y «Importar», «Mi banco» y las descargas están arriba, no al fondo.
+- **La ficha de la actividad separa «Qué es» de «Con qué la corriges»**, y
+  «Rúbrica» ya no se ofrece como tipo de actividad (las que lo tenían lo
+  conservan).
+- **«Pesos del área» enseña cuánto cuenta cada actividad en cada unidad**
+  (UD1 · UD2…), avisa de las actividades que no se usan en ninguna unidad y
+  cada botón dice qué toca: «+ Actividad en una unidad» (lleva a «Por
+  unidad»), «+ Actividad en todas las unidades» y «Proponer actividades
+  típicas». Con unidades, ya no ofrece el examen y la rúbrica generales.
+
+## [3.0.1] — 2026-12-14
+
+### Añadido
+- **«Rellenar desde sus notas» en el formulario de la tutoría.** Con un solo
+  alumno elegido, pone en «Temas tratados» el mismo borrador que «Preparar
+  tutoría» (sus puntos fuertes y débiles del trimestre de la barra), sin
+  pisar lo escrito ni guardar nada. Antes solo se llegaba desde Seguimiento →
+  Por alumno o desde el expediente, y quedaba escondido.
+
+## [3.0.0] — 2026-12-12
+
+### Cambiado: MiClase ya no tiene servidor propio
+- **La app no le pide ni le manda nada a ningún servidor.** Se retiran el
+  buzón de sincronización (cerrado desde el 1 de noviembre) y la cuenta
+  «Conectar EDUmind», que solo servía para él. Sincronizar queda con el enlace
+  directo por QR, el paquete en un fichero y la copia en una carpeta.
+- **La programación en PDF nunca sale del aparato.** Desaparece la reserva que
+  podía leerla en el servidor: si el aparato no la lee, la app lo dice.
+- **El currículo sale solo del que viaja con la app.** Desaparece la reserva
+  que podía pedirlo.
+- **El servidor es solo un repartidor de ficheros**: la app y el modelo del
+  traductor a galego. No hay programa, base de datos, cuentas ni secretos. Se
+  borra el directorio `backend/` del repositorio.
+- Quien instale MiClase en su propio servidor solo necesita servir ficheros
+  (DESPLIEGUE.md, «Sin backend»).
+- Si tenías la sincronización automática con el buzón, deja de existir; tus
+  datos siguen en tu aparato.
+
+## [2.19.0] — 2026-12-12
+
+### Añadido
+- **Eliminar definitivamente a un alumno.** En su ficha, bajo «Quitar de la
+  clase». Borra de verdad todo lo suyo en todas sus clases: la ficha, las
+  notas, el diario, las fotos, audios y vídeos, las medidas y sus tutorías
+  quedan vacías en el aparato, y en los demás aparatos al sincronizar. Sale de
+  equipos, pares y tutorías compartidas. Pregunta antes con cifras y no se
+  puede deshacer. No alcanza a las copias de seguridad hechas antes. «Quitar
+  de la clase» sigue como estaba: lo da de baja y conserva sus datos.
+
+### Cambiado
+- **La nota puesta directamente a un instrumento que además tiene actividades
+  cuenta como una actividad más.** Entraba con un peso fijo de 1: con las
+  actividades en 1 · 1 contaba un tercio, pero con las mismas actividades
+  guardadas como porcentajes (50 · 50) contaba 1 de 101, y la nota del área
+  cambiaba solo por tocar un porcentaje. Ahora pesa como la media de sus
+  actividades. **Donde haya notas así y las actividades pesen en porcentajes,
+  la nota de ese instrumento —y la del área— cambia al actualizar**: «Revisar
+  mis datos» avisa de cuántas hay. Con las actividades en 1 · 1 no cambia nada.
+
+## [2.18.1] — 2026-12-11
+
+### Arreglado (auditoría integral de diciembre de 2026)
+- **«Restaurar desde fichero» ya no vacía el aparato con un fichero que no es
+  una copia.** Un paquete de AirDrop, una copia cifrada o el índice de la copia
+  en carpeta se daban por copia y dejaban el aparato sin datos diciendo «datos
+  restaurados». Ahora se rechazan sin cambiar nada, y una nota ilegible dentro
+  de una copia entra sin valor en vez de romper la nota del área.
+- **Una observación vaciada se borra** (se quedaba para siempre y salía en el
+  informe individual), y **«la misma nota a toda la clase» ya no copia la
+  observación** del alumno de partida a sus compañeros.
+- **Los vídeos de más de 4,5 MB entran en la copia en carpeta y en los
+  paquetes**: se les aplicaba el tope del servidor y la copia decía «ok» sin
+  ellos. Una copia a la que le falte algo lo dice. El aviso de «no viajará»
+  cuenta bien: daba por buenos vídeos de 4,7 a 5,5 MB que luego no viajaban
+  por el buzón ni por QR (el tope real son unos 4,2 MB).
+- Recuperar una unidad eliminada no devuelve los criterios que se habían
+  quitado antes; una asignación de criterio que vuelve no hereda el vínculo
+  antiguo; una fila de nota retirada que se reutiliza no arrastra la
+  observación ni la nota anterior de su vida pasada.
+- Borrar una clase vacía el contenido de sus fotos, audios y vídeos.
+- Planificación casa los criterios con el currículo de la app, también sin
+  red y en la versión descargable (lo pedía al servidor).
+
+### Seguridad y privacidad
+- La copia en JSON de Informes avisa antes de descargarse de que va **sin
+  cifrar** y lleva todo, también lo oculto en pantalla.
+- Los «incompatibles» del plano de clase solo se editan con el interruptor de
+  datos para agrupar; en modo anónimo, el código ya no lleva al lado el sello
+  NEAE; el análisis impreso de un alumno no dice qué acertó «la mayoría» con
+  menos de cinco exámenes corregidos.
+- Al sincronizar, un sobre con una tabla que no es de la app se rechaza; tope
+  al descomprimir `.xlsx`, `.docx` y `.odt`; el servidor lee como mucho dos
+  PDF a la vez y valida mejor sus parámetros.
+- `PRIVACIDAD.md` corregido: qué conserva un borrado, que no hay supresión de
+  un solo alumno, el alcance real del modo anónimo y de la cámara.
+
+## [2.18.0] — 2026-12-11
+
+### Añadido
+- **Revisar mis datos.** Junto a la copia de seguridad, un botón pasa en el
+  aparato veinticuatro comprobaciones sobre lo guardado: notas duplicadas,
+  restos de borrados, notas imposibles, notas que cuentan sin columna o de
+  unidades eliminadas, exámenes repetidos, alumnado sin clase, pesos que no
+  suman 100. Solo mira, no cambia nada. El informe se puede copiar y lleva
+  únicamente recuentos y números internos de fila: ningún nombre, nota ni
+  texto del docente. En castellano y galego.
+
+## [2.17.1] — 2026-12-11
+
+### Arreglado
+- **Una nota ya no se intercambia sin fin entre dos aparatos.** Si uno cambiaba
+  una nota y el otro, después, volvía a guardar la que ya tenía (pegar columna,
+  nota a toda la clase), por QR o con paquetes cruzados cada aparato adoptaba
+  la del otro en cada sincronización. Ahora quedan iguales a la segunda
+  sincronización como muy tarde, y ahí se quedan.
+- **El repaso del diario tras sincronizar tarda ocho veces menos** (leía todas
+  las notas del instrumento por cada alumno y unidad).
+- **Una nota que no es un número de 0 a 10 no se guarda**, y una nota rota que
+  llegue por una copia o por otro aparato no cuenta, en vez de dejar la nota
+  del área en «NaN».
+- **Las notas de una unidad eliminada se ven y se resuelven.** Seguían contando
+  en la nota del área sin columna que las enseñara. Al eliminar la unidad el
+  diálogo dice cuántas notas, registros y exámenes guarda; el Calificador las
+  avisa (`[data-unidades-borradas]`) y deja recuperar la unidad o hacer que
+  dejen de contar, como nota anterior.
+- **Borrar una clase retira también a su alumnado** (si no está en otra clase)
+  y las medidas de sus áreas: quedaban en el aparato y viajaban en las copias.
+- **Áreas de Madrid, Canarias y Castilla-La Mancha con su nombre**: salían como
+  «Biolog A Y Geolog A».
+- El hub de áreas lee solo las notas de la clase, y `/api/health` dice la
+  versión de verdad.
+
+## [2.17.0] — 2026-12-11
+
+### Añadido
+- **Modo express en el panel de la casilla.** Un interruptor «Express»
+  (`[data-express-toggle]`, recordado en el aparato) cambia la herramienta por
+  IN 3 · SU 5 · BI 6 · NT 7,5 · SB 9,5 y una nota exacta: cada pulsación
+  guarda y pasa al alumno siguiente; repetir el calificativo quita la nota.
+  Con examen no se ofrece: se corrige con el examen.
+
+### Arreglado
+- **Un examen pegado como tabla ya pintada se lee.** Copiar la planilla desde
+  un visor de Markdown, una web, Word o Excel la deja con tabuladores y sin
+  «|», y el editor decía «No se reconoce el examen». Ahora `pruebaDeTexto`
+  la lee (`pareceTsv`, `filasDeTsv`).
+- **«Más» ya no promete «copiar o vincular» en una columna con examen.**
+  Ahí no se ofrece (cada alumno saca su nota del examen) y ahora se dice
+  dentro de «Más» (`[data-sin-copiar-examen]`).
+
+### Documentación
+- **PRIVACIDAD.md dice lo que el servidor hace hoy.** En la instalación
+  oficial el buzón está cerrado desde el 1/11/2026 y el currículo viaja
+  dentro de la app: el servidor solo reparte la aplicación y el modelo del
+  traductor a galego. El documento separa lo que hace el servicio oficial de
+  lo que trae el programa para quien instale su propio servidor con buzón, y
+  nombra lo único que queda de reserva (leer un PDF de programación, solo si
+  el docente lo acepta).
+- **El servidor oficial ya no guarda ninguna cuenta de docente.** Las que
+  quedaban de cuando hubo buzón, y las copias antiguas de la base que aún
+  las conservaban junto con los sobres cifrados, se borraron el 10/12/2026.
+  PRIVACIDAD.md y DESPLIEGUE.md lo dicen.
+
+## [2.16.0] — 2026-12-10
+
+### Añadido
+- **Medios grupos equilibrados en «Equipos».** Cada agrupamiento lleva
+  «Medios grupos equilibrados»: propone repartir la clase en dos mitades
+  parejas en tamaño, sexo y autonomía, respeta con quién debe o no coincidir
+  cada alumno, avisa de lo que no se puede cumplir y, si hay otro reparto en
+  dos grupos, renueva compañeros respecto a él. Es una propuesta: nada
+  cambia hasta «Usar este reparto». El reparto es una adaptación del
+  [Generador de Mitjos Grups](https://elcordones.github.io/generador-mitjos-grups/)
+  de **David Cordones** (AGPL v3), citado con enlace a su programa y a su
+  [repositorio](https://github.com/elcordones/generador-mitjos-grups) en la
+  pestaña, en el diálogo, en LICENSE y en NOTICE.
+- **Escanear un documento como evidencia.** Junto a foto, audio y vídeo hay
+  ahora «Escanear»: se hace la foto de la hoja, la app busca sus bordes,
+  deja corregir las cuatro esquinas arrastrándolas y la endereza. Si no
+  encuentra la hoja con seguridad lo dice y las esquinas se ponen a mano.
+- **Tapar antes de guardar.** Ya enderezada, se arrastra sobre lo que no
+  deba verse (el nombre de otro alumno, una cara) y queda pixelado, con
+  «Deshacer». Viene del Depurador LOPD de EDUmind. La foto original no se
+  guarda: solo la hoja enderezada y tapada.
+- **Traer de EDUmind Hilo.** En «Equipos», «Traer de Hilo» abre la copia
+  exportada en Hilo (también cifrada) y encuentra sola la clase. De ahí se
+  pueden guardar, marcándolos uno a uno, los pares «junto a» (los que se
+  eligen entre sí) y «no con» (los rechazos), que después usa «Medios grupos
+  equilibrados»; y crear un agrupamiento con equipos por afinidad, parejos,
+  sin rechazos juntos y con cada alumno cerca de alguien que eligió. El
+  fichero no se guarda y las elecciones se quedan en Hilo.
+- **Datos para agrupar, apagados de serie.** Sexo, nivel de autonomía y pares
+  «no con» y «junto a» se guardan en la ficha del alumno tras un interruptor
+  nuevo en «Datos sensibles». Apagado, el reparto solo iguala el tamaño y lo
+  guardado se conserva. No se imprimen.
+
 ## [2.15.0] — 2026-12-10
 
 ### Cambiado

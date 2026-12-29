@@ -18,7 +18,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
-import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado, enLamina } from './lib/entorno.mjs'
+import { navegadorChromium, elegirUnidad, aceptarConfirmaciones, irAlAlumnado, enLamina, examenListo } from './lib/entorno.mjs'
 
 const require = createRequire(import.meta.url)
 const { hojaDeMuestra } = require(process.env.HOJA_DEMO)
@@ -118,7 +118,7 @@ try {
   await panel.waitFor({ timeout: 8000 })
   await panel.getByRole('button', { name: /Definir examen/ }).first().click()
   await editor.waitFor({ timeout: 8000 })
-  await aparece(editor.getByLabel('Título del examen'))
+  await examenListo(editor)
   const N = 8, K = 4
   const md = '# Test dos ríos\n\n' + Array.from({ length: N }, (_, i) =>
     `${i + 1}. Pregunta ${i + 1}\n` + ['a', 'b', 'c', 'd'].map((l, j) => `   ${l}) Opción ${l}${j === i % K ? ' *' : ''}`).join('\n')).join('\n\n') + '\n'
@@ -218,7 +218,7 @@ try {
     await colExamen.locator('[data-columna-mas]').click()
     await p.locator('[data-hoja-columna] [data-editar-examen]').click()
     await editor.waitFor({ timeout: 8000 })
-    await aparece(editor.getByLabel('Título del examen'))
+    await examenListo(editor)
     await editor.locator(`[data-unidades-vinculadas] input[data-unidad-id="${otra.id}"]`).check()
     for (const n of [6, 7, 8]) await editor.getByLabel(`Unidad de la pregunta ${n}`).selectOption(String(otra.id))
     await editor.getByRole('button', { name: /Guardar examen/ }).click()

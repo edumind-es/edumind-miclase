@@ -39,7 +39,6 @@ function textoASecuencia(t: string) {
 }
 
 export default function EditarSesion({ grupo, asignaturas, sesion, franjas, onCerrar, onGuardado }: Props) {
-  const headers = useAppStore(s => s._headers)
   const [f, setF] = useState({
     fecha: sesion.fecha ?? '',
     franja: sesion.franja ?? '',
@@ -82,7 +81,7 @@ export default function EditarSesion({ grupo, asignaturas, sesion, franjas, onCe
     const area = asig ? (asig.nombre_display || asig.nombre) : f.area.trim()
     if (!area) { setError('Falta el área.'); return }
     const codigos = codigosCriterio(f.criterios)
-    const ids = asig && codigos.length ? await idsDeCriterios(grupo, asig, headers()) : null
+    const ids = asig && codigos.length ? await idsDeCriterios(grupo, asig) : null
     const uni = unidades.find(u => u.id === f.unidad_id) ?? null
     const fases = textoASecuencia(f.secuencia)
     try {

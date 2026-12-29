@@ -110,10 +110,8 @@ const enB = await B.evaluate(async () => {
 ok(enB.grupos.includes('6ºA'), 'la clase está en la tablet', enB.grupos.join(', '))
 ok(enB.alumnos.includes('Xoán Lema'), 'y el alumnado también', enB.alumnos.join(', '))
 
-console.log('\n6. Nada de esto ha tocado el buzón')
-// `/api/sync/disponible` solo pregunta si hay buzón: es público y no lleva datos.
-const deSync = llamadasAlApi.filter((u) => u.startsWith('/api/sync') && !u.startsWith('/api/sync/disponible'))
-ok(deSync.length === 0, 'la tablet no ha llamado al buzón ni una vez', deSync.join(', ') || 'ninguna')
+console.log('\n6. Nada de esto ha pedido nada a un servidor')
+ok(llamadasAlApi.length === 0, 'la tablet no ha hecho ni una petición a /api/', [...new Set(llamadasAlApi)].join(', ') || 'ninguna')
 
 await navegador.close()
 console.log(fallos ? `\n❌ ${fallos} FALLO(S)` : '\n✅ EMPAREJAMIENTO POR PANTALLA CORRECTO')

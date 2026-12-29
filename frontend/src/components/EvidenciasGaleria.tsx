@@ -10,6 +10,7 @@ import { descargarFichero } from '@/utils/compartir'
 import type { Alumno, Evidencia, TipoEvidencia } from '@/db/localDb'
 
 import { confirmar } from '@/utils/confirmar'
+import { useT } from '@/i18n'
 const ICONO: Record<string, string> = { foto: '📸', audio: '🎙', video: '🎬' }
 const ETIQUETA: Record<string, string> = { foto: 'Fotos', audio: 'Audios', video: 'Vídeos' }
 const EXTENSION: Record<string, string> = { foto: 'jpg', audio: 'webm', video: 'mp4' }
@@ -22,6 +23,8 @@ interface Props {
 type EvConUrl = Evidencia & { url: string }
 
 export default function EvidenciasGaleria({ alumno, onClose }: Props) {
+  // El nombre de la entrada del menú sale de i18n: así no se desfasa
+  const t = useT()
   const [evidencias, setEvidencias] = useState<EvConUrl[]>([])
   const [ampliada, setAmpliada] = useState<EvConUrl | null>(null)
   const [cargando, setCargando] = useState(true)
@@ -94,7 +97,7 @@ export default function EvidenciasGaleria({ alumno, onClose }: Props) {
           <div style={{ textAlign: 'center', padding: 40, color: 'var(--gris-600)' }}>
             <div style={{ fontSize: 36, marginBottom: 10 }}>🗂</div>
             Sin evidencias todavía. Se capturan al evaluar: en el calificador, pulsando una casilla,
-            o desde <strong>Evaluar QR</strong> con la tablet. Puedes guardar foto, audio o vídeo.
+            o desde <strong>{t('menu.examenes')}</strong> con la tablet. Puedes guardar foto, audio o vídeo.
           </div>
         )}
 

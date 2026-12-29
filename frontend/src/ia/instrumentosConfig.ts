@@ -53,6 +53,19 @@ export function abreviatura(nombre: string): string {
   return (palabras[0] ?? nombre).slice(0, 3).toUpperCase()
 }
 
+/**
+ * Los tipos que se ofrecen al elegir QUÉ ES una actividad (no un instrumento:
+ * crear un instrumento de tipo rúbrica abre su rúbrica, y ahí sigue). «Rúbrica» no
+ * está: una rúbrica es CON QUÉ se corrige (como el examen o el diario de
+ * observaciones), y tenerla en esta lista hacía que una prueba escrita se
+ * pudiera «convertir» en rúbrica (Luis, dic 2026). Las actividades que ya
+ * tienen ese tipo lo conservan y se les sigue enseñando (`actual`).
+ */
+export const TIPOS_RETIRADOS_DE_LA_ELECCION = ['rubrica']
+export function tiposParaElegir(actual?: string | null): TipoInstrumento[] {
+  return TIPOS_INSTRUMENTO.filter(t => !TIPOS_RETIRADOS_DE_LA_ELECCION.includes(t.value) || t.value === actual)
+}
+
 export function getInstrConfig(tipo: string): TipoInstrumento {
   return TIPOS_INSTRUMENTO.find(t => t.value === tipo) ?? TIPOS_INSTRUMENTO[TIPOS_INSTRUMENTO.length - 1]
 }
