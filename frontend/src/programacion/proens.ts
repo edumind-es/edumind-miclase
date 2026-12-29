@@ -295,8 +295,15 @@ function leerRelacion(lineas: string[], ini: number, fin: number, p: Programacio
       const finales = filasPag
         .map((i, pos) => (/[.;:!?…]$/.test(lineas[i].slice(cTit, cNum).trim()) ? pos + 0.5 : -1))
         .filter(v => v >= 0)
+      // El final de frase tiene que caer ENTRE los números de las dos
+      // unidades: una descripción sin punto («…de nós mesmas») llevaba el
+      // límite al final de la siguiente y esa unidad desaparecía entera.
+      // Si entre los dos números no acaba ninguna frase, se queda el centro.
       limites = limitesPorCentro(0, filasPag.length - 1, anclas.map(a => a.pos))
-        .map(lim => finales.length ? finales.reduce((m, f) => Math.abs(f - lim) < Math.abs(m - lim) ? f : m) : lim)
+        .map((lim, k) => {
+          const entre = finales.filter(f => f > anclas[k].pos && f < anclas[k + 1].pos)
+          return entre.length ? entre.reduce((m, f) => Math.abs(f - lim) < Math.abs(m - lim) ? f : m) : lim
+        })
     }
 
     filasPag.forEach((i, pos) => {
