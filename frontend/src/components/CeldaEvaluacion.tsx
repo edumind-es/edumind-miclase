@@ -682,8 +682,10 @@ export default function CeldaEvaluacion({
           {/* 1. Franja del instrumento: qué se corrige y con qué nota va. Lo
               primero que se ve es el instrumento, no el criterio: el docente
               corrige el cuaderno o el examen, y el criterio es la etiqueta. */}
-          <div data-franja-instrumento style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', marginBottom: 12, borderRadius: 10, background: 'var(--gris-100)', borderLeft: `6px solid ${instrumentoSel?.color ?? 'var(--azul-700)'}` }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div data-franja-instrumento style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, padding: '10px 14px', marginBottom: 12, borderRadius: 10, background: 'var(--gris-100)', borderLeft: `6px solid ${instrumentoSel?.color ?? 'var(--azul-700)'}` }}>
+            {/* En el móvil no caben en una línea: los botones y la nota bajan a la
+                siguiente en vez de taparse con el nombre del instrumento. */}
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: instrumentoSel?.color ?? 'var(--azul-900)', lineHeight: 1.2 }}>
                 {cfg && <span aria-hidden="true" style={{ marginRight: 6 }}>{cfg.icon}</span>}{instrumentoSel?.nombre ?? 'Sin instrumento'}
                 {instrumentoSel?.familia_id != null && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gris-600)', marginLeft: 8 }}>dentro de {instrumentoSel.familia_nombre} · {instrumentoSel.familia_peso}%</span>}
@@ -724,7 +726,7 @@ export default function CeldaEvaluacion({
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+            <div data-franja-acciones style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, minWidth: 0 }}>
               {/* Evidencia: a mano, en el propio instrumento, no al final del panel. */}
               <Boton data-evidencia-abrir aria-expanded={evidenciaAbierta} title={t('celda.evidencia.titulo')}
                 variante={evidenciaAbierta ? 'primario' : 'secundario'}

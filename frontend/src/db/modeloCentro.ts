@@ -256,6 +256,11 @@ export function cursoEscolarDe(fecha: string): string {
   return `${inicio}-${inicio + 1}`
 }
 
+/** El curso escolar de hoy, con la fecha del aparato (no la UTC: el 1 de septiembre a medianoche ya es el nuevo). */
+export function cursoEscolarActual(hoy = new Date()): string {
+  return cursoEscolarDe(`${hoy.getFullYear()}-${hoy.getMonth() + 1}-${hoy.getDate()}`)
+}
+
 /**
  * Qué número de reunión le toca a una tutoría: las anteriores del mismo
  * alumnado en su curso escolar, más una. Solo es una propuesta para el campo.

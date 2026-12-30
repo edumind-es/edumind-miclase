@@ -5,6 +5,7 @@ import { opcionesDeComunidad } from '@/curriculo/nombres'
 import { useAppStore } from '@/store/useAppStore'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
 import { getGrupoDetalle, actualizarGrupo } from '@/db/queries'
+import { cursoEscolarActual } from '@/db/modeloCentro'
 import { imprimirHojaQR } from '@/utils/qrSheet'
 import { urlPublica } from '@/api'
 import QRModal from '@/components/QRModal'
@@ -93,7 +94,7 @@ function NuevoGrupo() {
   const crearGrupo = useAppStore(s => s.crearGrupo)
   const { elegirGrupo, recargarGrupos } = useClaseActiva()
   const [form, setForm] = useState({
-    nombre: '', etapa: 'primaria', curso: '3', comunidad: 'Galicia', curso_escolar: '2025-2026', color: COLORES[0]
+    nombre: '', etapa: 'primaria', curso: '3', comunidad: 'Galicia', curso_escolar: cursoEscolarActual(), color: COLORES[0]
   })
   const COMUNIDADES = useComunidades(form.comunidad)
   const [guardando, setGuardando] = useState(false)
@@ -155,7 +156,7 @@ function NuevoGrupo() {
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 500 }}>
             Curso escolar
             <input value={form.curso_escolar} onChange={e => set('curso_escolar', e.target.value)}
-              placeholder="2025-2026" />
+              placeholder={cursoEscolarActual()} />
           </label>
 
           <div>
@@ -369,7 +370,7 @@ function DatosClase({ grupo, onGuardado }: { grupo: any; onGuardado: () => Promi
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 500 }}>
             Curso escolar
-            <input value={form.curso_escolar} onChange={e => set('curso_escolar', e.target.value)} placeholder="2025-2026" />
+            <input value={form.curso_escolar} onChange={e => set('curso_escolar', e.target.value)} placeholder={cursoEscolarActual()} />
           </label>
 
           <div>
