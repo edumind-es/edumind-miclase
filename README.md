@@ -69,6 +69,8 @@ El plano de clase es [AulaMap](https://aulamap.github.io), de Juan José de Haro
 
 **EDUmind® · Luis Vilela Acuña**
 
+<sub>Software libre: AGPL-3.0 o posterior, o EUPL-1.2, [a tu elección](LICENSE). EDUmind® es marca registrada; puedes compartir gratis la app original con su nombre y su logo.</sub>
+
 <details>
 <summary><b>Para quien programa</b></summary>
 
