@@ -24,7 +24,7 @@ import { etiquetaMedida, medidasDelAlumno } from '@/db/medidas'
 import { useDatosSensibles } from '@/db/datosSensibles'
 import { fechaLegible } from '@/db/tutorias'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 import Icono from '@/components/comunes/Icono'
 import AnalisisAlumno from '@/components/AnalisisAlumno'
 import HistorialTutorias from '@/components/HistorialTutorias'
@@ -35,7 +35,7 @@ import ImprimirExpediente from '@/components/ImprimirExpediente'
 import type { SeccionExpediente } from '@/db/expediente'
 
 const TRIMESTRES = [1, 2, 3] as const
-const cifra = (v: number | null | undefined) => v == null ? '—' : v.toFixed(2).replace('.', ',')
+const cifra = (v: number | null | undefined) => numero(v, 2, true)
 const boton = { display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, justifyContent: 'center', padding: '0 14px', fontSize: 14, textDecoration: 'none', whiteSpace: 'nowrap' } as const
 const th = { textAlign: 'right', padding: '6px 10px', fontSize: 12, color: 'var(--gris-600)' } as const
 const td = { textAlign: 'right', padding: '8px 10px', fontVariantNumeric: 'tabular-nums' } as const

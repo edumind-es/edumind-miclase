@@ -21,6 +21,24 @@ sitios y sella esa sección con la versión y la fecha.
 - **Una clase nueva propone el curso escolar de hoy**, que cambia el 1 de
   septiembre. Antes salía siempre 2025-2026. Las clases ya creadas no cambian.
 
+## [3.1.4] — 2026-12-31
+
+### Corregido
+- **Los decimales se escriben siempre con coma.** Unas pantallas mostraban
+  «8.43» y otras «8,43»: las casillas del Calificador, «Todo el curso», el
+  panel de la nota y Seguimiento ponían punto. Ahora todas las cifras que se
+  ven pasan por una sola función. Los ficheros que se exportan para otros
+  programas (CSV, copia `.miclase`, JSON y XLSX) siguen con punto.
+- **En Competencias clave, la nota que acompaña a un nivel se ve con dos
+  decimales**, que es la cifra con la que se decide el nivel. Antes un 6,96
+  y un 7,00 se veían los dos como «7» con niveles distintos. También en el
+  informe impreso; la leyenda dice «5–6,99». El cálculo no cambia.
+- **El botón «‹ Seguimiento» ya no toca su marco.**
+
+### Documentación
+- `CONTRIBUTING.md` explica cómo montar el entorno sin el servidor que ya no
+  existe.
+
 ## [3.1.3] — 2026-12-29
 
 ### Corregido

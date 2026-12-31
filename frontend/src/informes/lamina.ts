@@ -12,6 +12,7 @@
  * nativa, donde no hay `window.print()`, el plugin Impresora compone el PDF y
  * abre la hoja del sistema (ver `nativo/impresora.ts`).
  */
+import { numero } from '@/i18n'
 import { esNativo } from '@/api'
 import { marcaSVG } from '@/marca'
 import { esWebKit } from '@/nativo/webkit'
@@ -28,8 +29,7 @@ export function esc(s: unknown): string {
 }
 
 export function nota(v: number | null | undefined, decimales = 1): string {
-  if (v == null) return '—'
-  return v.toFixed(decimales).replace('.', ',')
+  return numero(v, decimales, true)
 }
 
 function fechaLarga(d = new Date()): string {

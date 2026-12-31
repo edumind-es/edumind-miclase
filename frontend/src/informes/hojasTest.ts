@@ -11,6 +11,7 @@
  * El examen del alumnado va en flujo normal: enunciados y opciones, sin la
  * clave. Puro: recibe el QR ya pintado (data URL) por alumno.
  */
+import { numero } from '@/i18n'
 import { esc } from './lamina'
 import { LETRAS, type PruebaDef } from '../db/prueba'
 import { geometriaHoja, MARCAS, MARCA, QR, BURBUJA, PAGINA } from '../db/hojaOMR'
@@ -111,7 +112,7 @@ export function documentoHojasRespuestas(def: PruebaDef, alumnos: AlumnoHoja[], 
 /** El examen para el alumnado: enunciados y opciones, sin la clave. */
 export function documentoExamen(def: PruebaDef, ctx: Contexto): string {
   const preguntas = def.preguntas.map(p => `<li>
-    <div class="enunciado">${esc(p.enunciado)}${p.max !== 1 ? ` <span class="puntos">(${p.max} pt)</span>` : ''}</div>
+    <div class="enunciado">${esc(p.enunciado)}${p.max !== 1 ? ` <span class="puntos">(${numero(p.max)} pt)</span>` : ''}</div>
     <ol class="opciones">${(p.opciones ?? []).map((o, j) => `<li><b>${LETRAS[j].toLowerCase()})</b> ${esc(o)}</li>`).join('')}</ol>
   </li>`).join('\n')
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(def.titulo)}</title><style>${CSS_EXAMEN}</style></head><body>

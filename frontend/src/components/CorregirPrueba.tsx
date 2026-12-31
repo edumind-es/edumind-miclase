@@ -5,6 +5,7 @@
  * nivel, según el tipo de examen— y la nota sale sola. Quien guarda es el
  * panel de la celda: aquí solo se decide qué respuestas hay.
  */
+import { numero } from '@/i18n'
 import { useEffect, useState } from 'react'
 import {
   notaDePrueba, pruebaDeUnidad, puntosDePregunta, escalonesDePregunta, ACIERTO, FALLO, EN_BLANCO, NO_CUENTA, LETRAS,
@@ -29,7 +30,7 @@ interface Props {
   onCambio: (respuestas: Record<string, number>) => void
 }
 
-const formato = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
+const formato = (n: number) => numero(n, 2)
 
 export default function CorregirPrueba({ def, respuestas, destinos, criterioActual, unidadId, guardando, onCambio }: Props) {
   // Lo que se está tecleando en cada casilla de puntos, antes de darlo por bueno.

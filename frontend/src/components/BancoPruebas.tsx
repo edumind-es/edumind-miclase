@@ -10,6 +10,7 @@
  * Es una copia, no un vínculo: retocar el examen en una clase no cambia el de
  * otra. Hermano de `BancoRubricas`, sobre el mismo mecanismo (`INSTRUMENTO_BANCO`).
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { getBancoPruebas, guardarPruebaEnBanco, eliminarPruebaDelBanco, type PruebaDeBanco } from '@/db/queries'
 import { puntosTotales, TIPOS_PRUEBA, LETRAS } from '@/db/prueba'
@@ -109,7 +110,7 @@ export default function BancoPruebas({ instrumentoId, onElegir, onCerrar, refres
                 <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--azul-900)' }}>{r.def.titulo}</div>
                   <div style={{ fontSize: 11.5, color: 'var(--gris-600)', marginTop: 2 }}>
-                    {r.def.preguntas.length} pregunta{r.def.preguntas.length !== 1 ? 's' : ''} · {puntosTotales(r.def)} puntos · {tipo}
+                    {r.def.preguntas.length} pregunta{r.def.preguntas.length !== 1 ? 's' : ''} · {numero(puntosTotales(r.def))} puntos · {tipo}
                     {r.conClave ? ' · con clave' : ''}
                     {r.def.reparto === 'criterios' ? ' · por criterios' : ''}
                     {(r.area || r.nivel) && ` · ${[r.area, r.nivel].filter(Boolean).join(', ')}`}
@@ -157,7 +158,7 @@ function VistaPrevia({ r }: { r: PruebaDeBanco }) {
       <ol style={{ margin: '0 0 0 18px', padding: 0 }}>
         {r.def.preguntas.map((p, i) => (
           <li key={p.id}>
-            {p.enunciado || `Pregunta ${i + 1}`} — {p.max} pt{p.max !== 1 ? 's' : ''}
+            {p.enunciado || `Pregunta ${i + 1}`} — {numero(p.max)} pt{p.max !== 1 ? 's' : ''}
             {p.criterio_id ? ` · ${p.criterio_id}` : ''}
             {p.opciones?.length ? ` · ${p.opciones.length} opciones${p.correcta != null ? `, correcta ${LETRAS[p.correcta]}` : ''}` : ''}
           </li>

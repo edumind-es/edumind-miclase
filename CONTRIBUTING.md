@@ -22,23 +22,25 @@ Si eres docente, esto es probablemente lo más útil que puedes aportar:
 
 ## Montar el entorno
 
-Requiere **Node 18 o superior** (el CI usa Node 22).
+Requiere **Node 22** (el que usa el CI).
 
 ```bash
 git clone https://github.com/edumind-es/edumind-miclase.git
 cd edumind-miclase
 
 npm install
-(cd backend && npm install)
 (cd frontend && npm install)
 
-cp backend/.env.example backend/.env   # pon tu propio JWT_SECRET
-npm run seed                            # carga el currículo en SQLite
-./start-dev.sh                          # :3270 backend · :5173 frontend
+./start-dev.sh      # la app en http://localhost:5173
 ```
 
-Hay **tres `package.json`** (raíz, `backend/` y `frontend/`) y no hay
-workspaces: se instalan uno a uno.
+MiClase **no tiene servidor propio**: no hay backend que arrancar, ni base de
+datos que sembrar, ni `.env` que rellenar. La app es local y el servidor de
+desarrollo solo la reparte; el currículo se empaqueta solo al arrancar, desde
+[`curriculum/`](curriculum/).
+
+Hay **dos `package.json`** (raíz y `frontend/`) y no hay workspaces: se
+instalan uno a uno.
 
 ## Pruebas
 
@@ -82,9 +84,12 @@ lista completa y razonada está en [CLAUDE.md](CLAUDE.md). Las críticas:
   lectura filtra con `vivos()`.
 - **Las notas se ponderan en `calculo.ts`**, nunca en las pantallas.
 - **Cambiar la programación no borra calificaciones.**
-- **Toda llamada al API pasa por `api()`** de `src/api.ts`. Una ruta relativa
-  fija funciona en la web, pero en el contenedor nativo apunta al propio
-  contenedor.
+- **La app no llama a ningún servidor.** Lo único que pide a la red son
+  ficheros fijos: los suyos y, con la ayuda de traducción encendida, el modelo
+  del traductor. Un `fetch` nuevo a algo que no sea un fichero fijo es un
+  error. Lo que no viaja dentro de la app (hoy, solo ese modelo) se pide con
+  `api()` de `src/api.ts`: una ruta relativa fija funciona en la web, pero en
+  el contenedor nativo apunta al propio contenedor.
 - **`sync.ts` no hace `fetch`.** Habla con el exterior por la interfaz
   `Transporte`; meter un `fetch` dentro rompería el enlace directo entre
   dispositivos, que no tiene servidor al que llamar.
@@ -94,16 +99,17 @@ lista completa y razonada está en [CLAUDE.md](CLAUDE.md). Las críticas:
 
 ## La línea roja: datos personales
 
-**Ningún dato identificable del alumnado puede llegar al servidor en claro.**
-Es la promesa central del proyecto y está documentada en
+**Los datos del alumnado no salen de los aparatos del docente.** MiClase no
+tiene servidor que los reciba, y entre sus aparatos viajan cifrados de extremo
+a extremo. Es la promesa central del proyecto y está documentada en
 [PRIVACIDAD.md](PRIVACIDAD.md).
 
 En la práctica, un PR **no se acepta** si:
 
-- Añade un endpoint que reciba nombres, notas, fotos o cualquier dato de aula
-  sin cifrar en el cliente.
+- Hace que la app envíe a un servidor nombres, notas, fotos o cualquier dato
+  de aula, o añade un servidor que los reciba.
 - Manda datos de alumnado a analítica, telemetría o servicios de terceros.
-- Imprime datos personales en logs del servidor.
+- Escribe datos personales en la consola o en cualquier registro.
 - Pone nombres reales de alumnado en códigos QR, pruebas o capturas.
 
 Si tu funcionalidad parece necesitar romper esto, abre un issue antes de
@@ -111,17 +117,17 @@ escribir código: casi siempre hay otra forma.
 
 ## Nada de secretos en el repositorio
 
-No subas `.env`, claves, tokens ni bases de datos. `JWT_SECRET` y
-`AUTHENTIK_CLIENT_SECRET` viven en el entorno del servicio, nunca en el código.
-El backend aborta el arranque si detecta el valor de ejemplo publicado.
+No subas `.env`, claves, tokens ni copias de datos (`.miclase`, bases de
+datos). La app no necesita ningún secreto para funcionar: no hay servicio que
+configurar.
 
 ## Licencia de lo que aportas
 
 Al enviar un PR aceptas que tu contribución se publique bajo la licencia doble
 del proyecto, **AGPL-3.0-or-later** *o* **EUPL-1.2** (ver [LICENSE](LICENSE)).
 
-La marca EDUmind® y sus logotipos no se ceden con el código: ver
-[TRADEMARKS.md](TRADEMARKS.md).
+Puedes compartir gratis el proyecto con el nombre y el logo de EDUmind®. Una versión modificada
+que publiques por tu cuenta lleva los tuyos: ver [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Dudas
 

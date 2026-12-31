@@ -8,6 +8,7 @@
  * Nada se guarda aquí: pulsar una casilla abre el mismo panel de siempre, y
  * «Evaluar hoy» abre la pasada de clase del diario.
  */
+import { numero } from '@/i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { getInstrConfig, abreviatura } from '@/ia/instrumentosConfig'
@@ -537,8 +538,8 @@ export default function MatrizInstrumentos({ matriz, columnas, alumnos, trimestr
                       data-no-cuenta={apagada ? '' : undefined}
                       data-con-examen={r.conExamen ? '' : undefined}
                       onClick={() => onCelda(idx, col)}
-                      title={`${al.apellidos}, ${al.nombre} · ${col.ins.nombre}\n${r.valor == null ? 'Sin calificar' : `Media: ${r.valor} (${r.conNota} de ${r.total} criterios con nota${r.conExamen ? '; el examen cuenta con su nota, no con la de cada criterio' : ''})`}${r.diario ? `\nDiario: ${r.diario.join(' · ')}` : ''}${apagada ? `\n${apagada}` : ''}`}>
-                      <span>{r.valor == null ? '·' : r.valor}</span>
+                      title={`${al.apellidos}, ${al.nombre} · ${col.ins.nombre}\n${r.valor == null ? 'Sin calificar' : `Media: ${numero(r.valor)} (${r.conNota} de ${r.total} criterios con nota${r.conExamen ? '; el examen cuenta con su nota, no con la de cada criterio' : ''})`}${r.diario ? `\nDiario: ${r.diario.map(v => numero(v)).join(' · ')}` : ''}${apagada ? `\n${apagada}` : ''}`}>
+                      <span>{r.valor == null ? '·' : numero(r.valor)}</span>
                       {(parcial || r.diario) && (
                         <span className="celda-instr">
                           {parcial && <b title={`${r.conNota} de ${r.total} criterios con nota`}>{r.conNota}/{r.total}</b>}

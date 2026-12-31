@@ -241,7 +241,7 @@ try {
   const avisoMover = await p.locator('[data-columna-aviso]').textContent()
   ok(avisoMover.includes('Movidas') && avisoMover.includes(inicio.taboa) && (noEncajan.length === 0 || avisoMover.includes('Se quedan')), 'la pantalla dice qué se ha movido y qué se queda', avisoMover)
   const celdaTaboa = p.locator('tbody tr').first().locator('[data-celda-instr]').nth(await p.locator('[data-instr-th]').evaluateAll((ths, n) => ths.findIndex(t => t.dataset.nombre === n), inicio.taboa))
-  ok((await celdaTaboa.textContent()).startsWith('7.5'), 'la casilla de la táboa enseña la nota movida', await celdaTaboa.textContent())
+  ok((await celdaTaboa.textContent()).startsWith('7,5'), 'la casilla de la táboa enseña la nota movida', await celdaTaboa.textContent())
   await foto('columna-04-movida')
 
   console.log('\n6. El gestor dice dónde se usa cada instrumento y qué borra el «×»')

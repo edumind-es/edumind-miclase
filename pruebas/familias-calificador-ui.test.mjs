@@ -149,7 +149,7 @@ try {
   const sesion = p.getByRole('dialog', { name: /^Evaluar hoy: Cuaderno/ })
   await sesion.waitFor({ timeout: 5000 })
   await sesion.locator('[data-sesion-fila]').first().locator('button.nivel-3').click()
-  await sesion.locator('[data-sesion-fila]').first().locator('[data-sesion-nota]').getByText('7.5').waitFor({ timeout: 5000 })
+  await sesion.locator('[data-sesion-fila]').first().locator('[data-sesion-nota]').getByText('7,5').waitFor({ timeout: 5000 })
   await sesion.getByRole('button', { name: 'Hecho' }).click()
   await sesion.waitFor({ state: 'hidden', timeout: 5000 })
   await p.waitForTimeout(900)
@@ -249,7 +249,7 @@ try {
   const idx = await p.locator('th.criterio-th .criterio-th-id').evaluateAll((els, id) => els.findIndex(x => x.textContent.trim() === id), criterioCuaderno)
   ok(idx >= 0, `la columna ${criterioCuaderno} existe`)
   const celda = p.locator('tbody tr').first().locator('td.celda .celda-btn').nth(idx)
-  ok((await celda.textContent()).startsWith('7.5'), 'con un solo hijo con nota, la casilla vale 7,5', await celda.textContent())
+  ok((await celda.textContent()).startsWith('7,5'), 'con un solo hijo con nota, la casilla vale 7,5', await celda.textContent())
   await celda.click()
   const panel = p.getByRole('dialog', { name: /^Evaluar / })
   // El panel pliega en «Más» lo que no es el instrumento (criterio entero, copiar o
@@ -276,7 +276,7 @@ try {
   ok(deSpeaking?.valor === 5, 'el 5 se guarda con el id de Speaking')
   // Táboa = media(7.5 del cuaderno, 5 de speaking) con peso 1 cada uno = 6.25 → 6.3
   const celda2 = p.locator('tbody tr').first().locator('td.celda .celda-btn').nth(idx)
-  ok((await celda2.textContent()).startsWith('6.3'), 'la casilla funde los dos hijos: 6,3', await celda2.textContent())
+  ok((await celda2.textContent()).startsWith('6,3'), 'la casilla funde los dos hijos: 6,3', await celda2.textContent())
 
   console.log('\n6. Seguimiento usa la misma fusión')
   await irASeguimiento(p)

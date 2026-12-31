@@ -11,6 +11,7 @@
  * Sin cámara —o si va mejor así— se puede elegir una foto de la galería.
  * Nada sale del aparato.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getPrueba, guardarExamenDeAlumno, type CeldaInstrumento, type DatosDeArea, type PruebaGuardada } from '@/db/queries'
 import { tieneClave, respuestaDeMarca, notaDePrueba, pruebaDeUnidad, ACIERTO, FALLO, EN_BLANCO, LETRAS, type PruebaDef } from '@/db/prueba'
@@ -329,7 +330,7 @@ export default function EscanerHojas({ instrumento, unidadId, unidadNombre, trim
                   <div style={{ marginTop: 10 }}>
                     <div style={{ fontWeight: 700, color: 'var(--gris-900)', marginBottom: 4 }}>Corregidos</div>
                     {corregidos.slice(-6).reverse().map(c => (
-                      <div key={c.alumno.id}>{c.alumno.apellidos}, {c.alumno.nombre} → <strong style={{ color: calificativo(c.nota).color }}>{c.nota ?? '—'}</strong></div>
+                      <div key={c.alumno.id}>{c.alumno.apellidos}, {c.alumno.nombre} → <strong style={{ color: calificativo(c.nota).color }}>{numero(c.nota)}</strong></div>
                     ))}
                   </div>
                 )}
@@ -349,7 +350,7 @@ export default function EscanerHojas({ instrumento, unidadId, unidadNombre, trim
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div data-escaner-nota style={{ width: 54, height: 54, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, color: 'white', background: calificativo(resultado.nota).color }}>
-                    {resultado.nota ?? '—'}
+                    {numero(resultado.nota)}
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--gris-600)', lineHeight: 1.4 }}>
                     {reparte ? (
@@ -415,7 +416,7 @@ export default function EscanerHojas({ instrumento, unidadId, unidadNombre, trim
 }
 
 /** Una cifra como se escribe aquí: con coma. */
-const coma = (n: number) => String(n).replace('.', ',')
+const coma = (n: number) => numero(n)
 
 /** Píxeles por milímetro en la foto, a partir de la homografía. */
 function escalaDe(H: Homografia): number {

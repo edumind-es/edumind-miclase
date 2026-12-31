@@ -14,7 +14,7 @@
 import HistorialTutorias from '@/components/HistorialTutorias'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 import { getAsignaturas, getResumenCurso } from '@/db/queries'
 import type { NotaArea } from '@/db/calculo'
 import type { Alumno, Asignatura, Grupo, Medida } from '@/db/localDb'
@@ -44,7 +44,7 @@ const boton = { minHeight: 44, fontSize: 14 } as const
 const th = { textAlign: 'right', padding: '6px 10px', fontSize: 12, color: 'var(--gris-600)' } as const
 const td = { textAlign: 'right', padding: '8px 10px', fontVariantNumeric: 'tabular-nums' } as const
 
-const cifra = (v: number | null | undefined) => v == null ? '—' : v.toFixed(2).replace('.', ',')
+const cifra = (v: number | null | undefined) => numero(v, 2, true)
 
 export default function FichaRapidaAlumno({ alumno, grupo, asignaturaId, onCerrar, onCambio }: Props) {
   const sensibles = useDatosSensibles()

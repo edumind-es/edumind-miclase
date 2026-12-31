@@ -28,7 +28,7 @@ import InformePrueba from '@/components/InformePrueba'
 import InformeActividad from '@/components/InformeActividad'
 import { analizarActividad, type ActividadDeUnidad } from '@/db/informeActividad'
 import { respuestasDeAlumno, resumenPorCriterio, resumenPorAspecto, falladasDe, type ResumenDeRespuestas } from '@/db/respuestasAlumno'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 
 interface Props {
   alumno: Alumno
@@ -44,7 +44,7 @@ interface Props {
   enPagina?: boolean
 }
 
-const formato = (n: number | null | undefined) => n == null ? '—' : String(Math.round(n * 10) / 10).replace('.', ',')
+const formato = (n: number | null | undefined) => numero(n, 1)
 const signo = (n: number | null) => n == null ? '' : `${n > 0 ? '+' : ''}${formato(n)}`
 
 /** La nota del alumno y, debajo, dónde queda frente a la mediana del grupo. */

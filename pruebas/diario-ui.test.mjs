@@ -129,7 +129,7 @@ try {
 
   console.log(`\n2. Primer registro en ${origen}: nivel 3`)
   await registrar(3)
-  ok(await aviso(/Registro 1 añadido · nota 7\.5 en /), 'avisa de la nota derivada y de dónde ha ido')
+  ok(await aviso(/Registro 1 añadido · nota 7,5 en /), 'avisa de la nota derivada y de dónde ha ido')
   e = await estado()
   ok(e.registros.length === 1 && e.registros[0].valor === 3, 'hay un registro de nivel 3 en el diario')
   const criterios = e.registros[0].criterios
@@ -143,7 +143,7 @@ try {
 
   console.log('\n3. Segundo registro: nivel 4 (media de 3 y 4)')
   await registrar(4)
-  ok(await aviso(/Registro 2 añadido · nota 8\.8 en /), 'la nota pasa a 8,8')
+  ok(await aviso(/Registro 2 añadido · nota 8,8 en /), 'la nota pasa a 8,8')
   e = await estado()
   ok(e.registros.length === 2, 'los dos registros conviven: ninguno pisa al otro')
   ok(e.notas[origen]?.valor === 8.8, 'la nota materializada es 8,8', String(e.notas[origen]?.valor))
@@ -159,7 +159,7 @@ try {
 
   console.log('\n5. Cambiar la regla de agregación a «última»')
   await registrar(1)
-  ok(await aviso(/Registro 2 añadido · nota 6\.3 en /), 'con media, 4 y 1 dan 6,3')
+  ok(await aviso(/Registro 2 añadido · nota 6,3 en /), 'con media, 4 y 1 dan 6,3')
   await p.keyboard.press('Escape')
   await panel.waitFor({ state: 'hidden', timeout: 5000 })
   await p.getByRole('button', { name: /⚙ Instrumentos/ }).click()

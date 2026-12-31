@@ -8,7 +8,7 @@ import {
   type UnidadConCriterios,
 } from '@/db/queries'
 import { getInstrConfig } from '@/ia/instrumentosConfig'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 import { pesosAPartesIguales } from '@/db/calculo'
 import { sugerirInstrumentos, BLOOM, DOK } from '@/ia/taxonomias'
 import * as curriculo from '@/curriculo'
@@ -579,7 +579,7 @@ export default function ProgramacionPanel({
                                           fontSize: 10.5, fontWeight: 700,
                                           color: redondeada === 100 ? 'var(--verde-500)' : 'var(--ambar-500)',
                                         }}>
-                                          {redondeada}%{redondeada === 100 ? ' ✓' : ' (no suma 100)'}
+                                          {numero(redondeada)}%{redondeada === 100 ? ' ✓' : ' (no suma 100)'}
                                         </span>
                                         <button onClick={() => repartirPesos(u.id!, cr.id, asignados)}
                                           style={{ fontSize: 10.5, background: 'none', border: 'none', color: 'var(--azul-700)', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>

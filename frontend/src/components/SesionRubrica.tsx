@@ -19,6 +19,7 @@
  * Volver a pulsar el nivel ya marcado en toda la fila la deja sin nota; en
  * un indicador, lo desmarca.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCalificacionUnica, saveCalificaciones, evolucionarRubrica, editarRegistro, borrarRegistro,
@@ -173,7 +174,7 @@ export default function SesionRubrica({
     return (
       <button key={n.nombre} type="button" data-nivel={n.nombre} aria-pressed={activo} disabled={bloqueado}
         onClick={onClick}
-        title={`${n.nombre} (${nivelANota(n.valor, maxNivel)})${descriptor ? `: ${descriptor}` : ''}${activo ? ' · pulsar otra vez lo quita' : ''}`}
+        title={`${n.nombre} (${numero(nivelANota(n.valor, maxNivel))})${descriptor ? `: ${descriptor}` : ''}${activo ? ' · pulsar otra vez lo quita' : ''}`}
         style={{
           minWidth: ancho, height: 44, padding: '0 8px', borderRadius: 8, cursor: 'pointer', fontWeight: 800, fontSize: 12.5,
           border: `2px solid ${activo ? 'var(--gris-900)' : parcial ? c.color : 'transparent'}`,
@@ -224,7 +225,7 @@ export default function SesionRubrica({
                       const c = calificativo(nivelANota(n.valor, maxNivel))
                       return (
                         <th key={n.nombre} style={{ textAlign: 'left', padding: '6px 8px', borderBottom: `3px solid ${c.color}`, fontSize: 12, color: 'var(--gris-900)', minWidth: 150 }}>
-                          {n.nombre} <span style={{ fontWeight: 500, color: 'var(--gris-500)' }}>· {nivelANota(n.valor, maxNivel)}</span>
+                          {n.nombre} <span style={{ fontWeight: 500, color: 'var(--gris-500)' }}>· {numero(nivelANota(n.valor, maxNivel))}</span>
                         </th>
                       )
                     })}
@@ -281,7 +282,7 @@ export default function SesionRubrica({
                     <div data-sesion-nota style={{ fontSize: 11, color: 'var(--gris-600)' }}>
                       {r.nota == null
                         ? 'Sin calificar'
-                        : <>{r.evaluados} de {r.total} indicadores → <strong style={{ color: cal.color }}>{r.nota}</strong></>}
+                        : <>{r.evaluados} de {r.total} indicadores → <strong style={{ color: cal.color }}>{numero(r.nota)}</strong></>}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
