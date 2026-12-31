@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import {
   modeloDeFichero, modeloAFichero, normalizarFormato, normalizarIdentidad, camposEditables,
-  valoresDeCabecera, numeroDeReunion, cursoEscolarDe, rotulo, nombreFicheroModelo, LIMITE_LOGO,
+  valoresDeCabecera, numeroDeReunion, cursoEscolarDe, cursoEscolarActual, rotulo, nombreFicheroModelo, LIMITE_LOGO,
 } from '../frontend/src/db/modeloCentro'
 import { tutoriaDesdeModelo, normalizarTutoria, modelosElegibles, pasarAModelo, modelosParaPasar, MODELOS_DE_SERIE } from '../frontend/src/db/tutorias'
 import { documentoActaCentro } from '../frontend/src/informes/actaCentro'
@@ -102,6 +102,7 @@ const valores = Object.fromEntries(valoresDeCabecera(t, t.formato!, { alumnos: [
 ok(valores.familia === 'Ferreiro, Uxía' && valores.data === '12/11/2026' && valores.inicio === '16:30', 'alumnado, fecha y hora salen de la tutoría')
 ok(valores.asistentes === 'Ana Ferreiro (Nai)\nLuis' && valores.lugar === 'Aula 6' && valores.remate === '', 'asistentes de la lista; lo escrito, tal cual')
 ok(cursoEscolarDe('2026-11-12T16:30') === '2026-2027' && cursoEscolarDe('2027-06-01') === '2026-2027' && cursoEscolarDe('2027-09-01') === '2027-2028', 'el curso va de septiembre a agosto')
+ok(cursoEscolarActual(new Date(2027, 7, 31, 23, 59)) === '2026-2027' && cursoEscolarActual(new Date(2027, 8, 1, 0, 1)) === '2027-2028', 'el curso de hoy cambia el 1 de septiembre, con la hora del aparato')
 const otras = [
   { id: 1, fecha: '2026-06-10T10:00', deleted_at: null }, { id: 2, fecha: '2026-10-01T10:00', deleted_at: null },
   { id: 4, fecha: '2026-10-20T10:00', deleted_at: 'x' }, { id: 5, fecha: '2026-12-01T10:00', deleted_at: null }, { id: 3, fecha: '2026-11-12T16:30', deleted_at: null },

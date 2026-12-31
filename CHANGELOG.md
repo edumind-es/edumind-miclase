@@ -13,6 +13,14 @@ sitios y sella esa sección con la versión y la fecha.
 
 ## [Sin publicar]
 
+### Corregido
+- **El Calificador se lee bien en el móvil.** En la barra de arriba, el nombre
+  del área se pisaba con el trimestre: ahora se recorta y la sigla queda
+  entera. En el panel de una casilla, los botones tapaban el nombre del
+  instrumento y la nota se salía por la derecha: ahora bajan a su propia línea.
+- **Una clase nueva propone el curso escolar de hoy**, que cambia el 1 de
+  septiembre. Antes salía siempre 2025-2026. Las clases ya creadas no cambian.
+
 ## [3.1.4] — 2026-12-31
 
 ### Corregido

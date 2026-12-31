@@ -5,6 +5,7 @@ import {
   actualizarAlumno as dbActualizarAlumno, eliminarAlumno as dbEliminarAlumno,
   type GrupoConCount,
 } from '@/db/queries'
+import { cursoEscolarActual } from '@/db/modeloCentro'
 import type { Alumno as DBAlumno } from '@/db/localDb'
 
 interface Grupo {
@@ -83,7 +84,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       etapa: datos.etapa || 'primaria',
       curso: datos.curso || '1',
       comunidad: datos.comunidad || 'Galicia',
-      curso_escolar: datos.curso_escolar || '2025-2026',
+      curso_escolar: datos.curso_escolar || cursoEscolarActual(),
       docente_id: datos.docente_id || 1,
       color: datos.color || '#1a4a7a',
     })

@@ -88,6 +88,8 @@
 .ml-app[data-forma="movil"] .ml-dato { padding-right: 8px; margin-right: 8px; }
 .ml-app[data-forma="movil"] .ml-dato > .ml-rotulo, .ml-app[data-forma="rail"] .ml-dato > .ml-rotulo { display: none; }
 .ml-app[data-forma="movil"] .ml-dato--area { flex: 1; }
+/* El hueco libre es para el nombre del área: repartido con el relleno, se pisaba con el trimestre */
+.ml-app[data-forma="movil"] .ml-dato--area ~ .ml-relleno { display: none; }
 
 /* Conmutador: dos a cuatro opciones a la vista. La elegida, en tinta */
 .ml-seg { display: inline-flex; flex-wrap: wrap; }
@@ -129,7 +131,7 @@
 }
 .lista-campo:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
 .lista-campo--propio { border-bottom: 0; white-space: normal; }
-.lista-campo-texto { min-width: 0; }
+.lista-campo-texto { min-width: 0; padding: 2px 0; overflow: hidden; text-overflow: ellipsis; }
 .lista-capa { position: fixed; z-index: 1300; font: 500 15px/1.2 var(--f-display); color: var(--tinta); }
 .lista-capa[data-forma="hoja"] { inset: 0; display: flex; align-items: flex-end; background: rgba(23, 24, 26, .6); }
 .lista-caja { background: var(--papel); border: 2px solid var(--tinta); }
