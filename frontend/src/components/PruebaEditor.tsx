@@ -9,6 +9,7 @@
  * cada una tiene su examen: por eso el examen se guarda para una unidad, o
  * como general del instrumento si vale para todas.
  */
+import { numero } from '@/i18n'
 import { useEffect, useRef, useState } from 'react'
 import {
   getPruebasDeInstrumento, guardarPrueba, eliminarPrueba,
@@ -500,7 +501,7 @@ export default function PruebaEditor({
       setOpcionesAbiertas(new Set())
       if (tienePlanilla(prueba)) setConPlanilla(true)
       if (prueba.preguntas.some(p => p.aspecto)) setConAspectos(true)
-      setMsg({ tipo: 'ok', texto: `${prueba.tipo === 'test' ? 'Test' : 'Examen'} cargado: ${prueba.preguntas.length} preguntas, ${puntosTotales(prueba)} puntos.${avisos.length ? ` Ojo: ${avisos.join(' ')}` : ''} Revísalo y pulsa «Guardar examen».` })
+      setMsg({ tipo: 'ok', texto: `${prueba.tipo === 'test' ? 'Test' : 'Examen'} cargado: ${prueba.preguntas.length} preguntas, ${numero(puntosTotales(prueba))} puntos.${avisos.length ? ` Ojo: ${avisos.join(' ')}` : ''} Revísalo y pulsa «Guardar examen».` })
     } catch (e: any) {
       setIaError(e.message || 'No se reconoce el examen en la respuesta.')
     }
@@ -710,7 +711,7 @@ export default function PruebaEditor({
       setGenTotal(puntosTotales(prueba))
       setMsg({
         tipo: 'ok',
-        texto: `Examen «${prueba.titulo}» importado: ${prueba.preguntas.length} preguntas, ${puntosTotales(prueba)} puntos. `
+        texto: `Examen «${prueba.titulo}» importado: ${prueba.preguntas.length} preguntas, ${numero(puntosTotales(prueba))} puntos. `
           + (avisos.length ? `Ojo: ${avisos.join(' ')} ` : '') + 'Revísalo y pulsa «Guardar examen».',
       })
     } catch (err: any) {
@@ -1204,7 +1205,7 @@ export default function PruebaEditor({
               </button>
               <div style={{ flex: 1 }} />
               <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--azul-900)' }}>
-                {def.preguntas.length} pregunta{def.preguntas.length !== 1 ? 's' : ''} · suman {total} puntos
+                {def.preguntas.length} pregunta{def.preguntas.length !== 1 ? 's' : ''} · suman {numero(total)} puntos
               </span>
             </div>
 
@@ -1365,7 +1366,7 @@ export default function PruebaEditor({
                   return (
                     <div key={c} data-reasignar-criterio={c} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                       <strong style={{ minWidth: 60 }}>{c}</strong>
-                      <span style={{ color: '#78350f' }}>{suyas.length} pregunta{suyas.length === 1 ? '' : 's'} · {String(Math.round(puntos * 100) / 100).replace('.', ',')} pt</span>
+                      <span style={{ color: '#78350f' }}>{suyas.length} pregunta{suyas.length === 1 ? '' : 's'} · {numero(puntos, 2)} pt</span>
                       <span aria-hidden="true">→</span>
                       <select value="" aria-label={`Adónde van las preguntas de ${c}`} style={{ fontSize: 12 }}
                         onChange={e => {

@@ -14,7 +14,7 @@
 import { useState } from 'react'
 import { ESCALA_RAPIDA } from './SesionNota'
 import { calificativo } from '@/db/calculo'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 
 const CLAVE = 'miclase.calificador.express'
 
@@ -26,7 +26,7 @@ export function guardarExpress(activo: boolean) {
   try { activo ? localStorage.setItem(CLAVE, '1') : localStorage.removeItem(CLAVE) } catch { /* sin almacenamiento */ }
 }
 
-const formato = (n: number) => String(n).replace('.', ',')
+const formato = (n: number) => numero(n)
 
 interface Props {
   valor: number | null

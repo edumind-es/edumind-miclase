@@ -249,7 +249,7 @@ try {
   // El recuadro grande es la nota del EXAMEN (6,5) y la del criterio abierto
   // va aparte, con su nombre: Luis leyó la de un criterio como la del examen.
   const recuadro = panel.locator('[data-nota-actual]')
-  ok(await recuadro.getAttribute('data-nota-de') === 'examen' && (await recuadro.textContent()).startsWith('6.5'),
+  ok(await recuadro.getAttribute('data-nota-de') === 'examen' && (await recuadro.textContent()).startsWith('6,5'),
     'el recuadro del panel enseña la nota del examen, no la del criterio', await recuadro.textContent())
   ok((await panel.locator('[data-nota-criterio]').textContent()) === `En ${cA} cuenta 5.`,
     `y dice aparte lo que cuenta en ${cA}`, await panel.locator('[data-nota-criterio]').textContent().catch(() => 'no está'))

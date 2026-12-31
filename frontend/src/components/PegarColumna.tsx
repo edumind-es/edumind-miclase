@@ -7,6 +7,7 @@
  * instrumento cubre en lo que se está viendo —el mismo reparto que «Evaluar
  * hoy»— y pasa por `saveCalificaciones` como cualquier otra.
  */
+import { numero } from '@/i18n'
 import { useMemo, useState } from 'react'
 import { saveCalificaciones, type CeldaInstrumento, type DatosDeArea } from '@/db/queries'
 import { interpretarPegado } from '@/utils/pegarNotas'
@@ -109,7 +110,7 @@ export default function PegarColumna({ instrumento, criterios, alumnos, trimestr
                         {f.aviso && <div style={{ fontSize: 11, color: 'var(--aviso-tinta)' }}>{f.aviso}</div>}
                       </div>
                       <span style={{ textAlign: 'center', fontWeight: 800, borderRadius: 6, padding: '3px 0', color: f.valor == null ? 'var(--gris-500)' : 'white', background: f.valor == null ? 'var(--gris-100)' : c.color }}>
-                        {f.valor ?? '—'}
+                        {numero(f.valor)}
                       </span>
                     </div>
                   )

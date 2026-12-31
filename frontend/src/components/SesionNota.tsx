@@ -15,6 +15,7 @@
  * `saveCalificaciones` con `sinVinculos`. «Deshacer» devuelve a cada
  * criterio lo que tenía antes de la última pulsación.
  */
+import { numero } from '@/i18n'
 import { BotonEditarActividad } from './FichaActividad'
 import { BotonEvidenciaClase } from './EvidenciaDeClase'
 import { useEffect, useRef, useState } from 'react'
@@ -49,7 +50,7 @@ interface Props {
   onDefinir?: () => void
 }
 
-const formato = (n: number | null | undefined) => n == null ? '—' : String(Math.round(n * 10) / 10).replace('.', ',')
+const formato = (n: number | null | undefined) => numero(n, 1)
 
 type Paso = { alumno: Alumno; previas: Record<string, number | null> }
 

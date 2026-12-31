@@ -12,7 +12,7 @@
  * componente que usa `useT` se vuelve a pintar.
  */
 import { useEffect, useState } from 'react'
-import { esIdioma, idiomaPropuesto, LOCALE, traducir, type Clave, type Idioma, type Variables } from './textos'
+import { escribirNumero, esIdioma, idiomaPropuesto, LOCALE, traducir, type Clave, type Idioma, type Variables } from './textos'
 
 export { IDIOMAS, NOMBRE_IDIOMA, type Idioma, type Clave } from './textos'
 
@@ -65,6 +65,15 @@ export function t(clave: Clave, vars?: Variables): string {
 /** La configuración regional para fechas y números del idioma activo. */
 export function localeAhora(): string {
   return LOCALE[idiomaAhora()]
+}
+
+/**
+ * Una nota o una media escrita en el idioma activo (coma decimal en castellano
+ * y en galego). Toda cifra con decimales que se ve en pantalla pasa por aquí;
+ * los detalles, en `escribirNumero` (textos.ts).
+ */
+export function numero(n: number | null | undefined, decimales?: number, fijos = false): string {
+  return escribirNumero(idiomaAhora(), n, decimales, fijos)
 }
 
 /** El idioma activo; repinta al cambiarlo. */
