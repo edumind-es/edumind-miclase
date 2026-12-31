@@ -9,6 +9,7 @@
  * Luis: no se da por supuesta ninguna; se elige una vez por pantalla y
  * queda a la vista para cambiarla.
  */
+import { numero } from '@/i18n'
 import { useEffect } from 'react'
 
 export type ModoRubrica = 'corregir' | 'evolucion'
@@ -39,7 +40,7 @@ export default function PreguntaRubrica({ notaActual, regla, onElegir, onCancela
       <div role="dialog" aria-modal="true" aria-label="¿Corregir la nota o añadir una observación?" data-pregunta-rubrica
         className="card" style={{ width: 'min(480px, 94vw)', padding: 22 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--azul-900)', margin: '0 0 8px' }}>
-          Ya tenía {notaActual != null ? <strong>{notaActual}</strong> : 'nota'} con esta rúbrica
+          Ya tenía {notaActual != null ? <strong>{numero(notaActual)}</strong> : 'nota'} con esta rúbrica
         </h2>
         <p style={{ fontSize: 13, color: 'var(--gris-600)', lineHeight: 1.55, margin: '0 0 14px' }}>
           ¿Es una corrección de aquella nota o una observación nueva? La corrección la sustituye;

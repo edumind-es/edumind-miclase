@@ -10,6 +10,7 @@
  * respuestas de cada alumno y las guarda con `guardarExamenDeAlumno`, igual
  * que el corrector. Solo se ofrece a quien ya tiene el examen corregido.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { getPrueba, getRespuestasDeExamen, guardarExamenDeAlumno, type CeldaInstrumento, type DatosDeArea, type PruebaGuardada } from '@/db/queries'
 import { conExentas, sinMarcaDeExenta, esExenta, notaDePrueba, pruebaDeUnidad } from '@/db/prueba'
@@ -32,7 +33,7 @@ interface Props {
   onCerrar: () => void
 }
 
-const formato = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
+const formato = (n: number) => numero(n, 2)
 
 export default function PreguntasNoCuentan({ instrumento, unidadId, unidadNombre, trimestre, alumnos, criterios, area, onGuardado, onCerrar }: Props) {
   const [prueba, setPrueba] = useState<PruebaGuardada | null | undefined>(undefined)

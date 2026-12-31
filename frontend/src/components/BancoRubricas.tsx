@@ -9,6 +9,7 @@
  * Es una copia, no un vínculo: retocar la rúbrica en una clase no cambia la de
  * otra, que es lo que se espera al adaptarla a un grupo distinto.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getBancoRubricas, guardarEnBanco, eliminarDelBanco, type RubricaDeBanco,
@@ -207,7 +208,7 @@ function VistaPrevia({ r }: { r: RubricaDeBanco }) {
   return (
     <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--gris-200)', fontSize: 12, color: 'var(--gris-700)', lineHeight: 1.55 }}>
       <div style={{ marginBottom: 4 }}>
-        <strong>Escala:</strong> {niveles.map(n => `${n.nombre} (${n.valor})`).join(' · ')}
+        <strong>Escala:</strong> {niveles.map(n => `${n.nombre} (${numero(n.valor)})`).join(' · ')}
       </div>
       <ol style={{ margin: '0 0 0 18px', padding: 0 }}>
         {indicadores.map((ind, i) => (

@@ -10,6 +10,7 @@
  * para la familia, compara con la clase y calla sus cifras con pocas notas.
  * Las observaciones del docente solo se imprimen si marca la casilla.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import Dialogo from './comunes/Dialogo'
 import Boton from './comunes/Boton'
@@ -35,7 +36,7 @@ interface Props {
   onCerrar: () => void
 }
 
-const coma = (n: number | null | undefined) => n == null ? '—' : String(Math.round(n * 10) / 10).replace('.', ',')
+const coma = (n: number | null | undefined) => numero(n, 1)
 const colorPct = (p: number) => p < 50 ? '#c0302f' : p < 70 ? '#a85a00' : '#1f6fa5'
 const celda = { padding: '6px' } as const
 
@@ -56,7 +57,7 @@ function FilaIndicador({ i, grupo }: { i: IndicadorAnalizado; grupo: string }) {
                 {/* La marca del grupo sobre la barra del alumno. */}
                 {i.pctGrupo != null && <div aria-hidden="true" style={{ position: 'absolute', top: -3, left: `${i.pctGrupo}%`, width: 2, height: 14, background: 'var(--gris-700)' }} />}
               </div>
-              <strong style={{ whiteSpace: 'nowrap', color: colorPct(i.pctAlumno) }}>{i.nivel ?? i.valor}</strong>
+              <strong style={{ whiteSpace: 'nowrap', color: colorPct(i.pctAlumno) }}>{i.nivel ?? numero(i.valor)}</strong>
             </div>
           )}
       </td>

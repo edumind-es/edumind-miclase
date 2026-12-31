@@ -174,12 +174,12 @@ try {
   ok(await dudas.count() === 1 && await dudas.first().getAttribute('data-escaner-pregunta') === '8', 'la 8 sale como dudosa', `${await dudas.count()}`)
   await foto('escaner-01-capturada')
   const notaAntes = (await escaner.locator('[data-escaner-nota]').textContent()).trim()
-  ok(notaAntes === '6.25', 'antes de resolver la duda: 5 aciertos de 8 → 6,25', notaAntes)
+  ok(notaAntes === '6,25', 'antes de resolver la duda: 5 aciertos de 8 → 6,25', notaAntes)
   // El docente resuelve la duda con el dedo: la 8 era la D, que es la correcta.
   await dudas.first().getByRole('button', { name: 'D', exact: true }).click()
   await p.waitForTimeout(200)
   const nota = (await escaner.locator('[data-escaner-nota]').textContent()).trim()
-  ok(nota === '7.5', 'resuelta la duda, la nota se recalcula: 6 de 8 → 7,5', nota)
+  ok(nota === '7,5', 'resuelta la duda, la nota se recalcula: 6 de 8 → 7,5', nota)
   await escaner.locator('[data-escaner-guardar]').click()
   ok(await aparece(escaner.locator('[data-escaner-progreso]').getByText('1 de 2 corregidos')), 'guardada: 1 de 2')
   // Tras guardar se vuelve sola a la cámara, lista para la hoja siguiente, y lo dice.

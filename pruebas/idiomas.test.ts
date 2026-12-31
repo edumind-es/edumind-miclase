@@ -7,7 +7,7 @@
  * sustituyan, y que la propuesta de la primera vez siga los idiomas del
  * navegador.
  */
-import { TEXTOS, IDIOMAS, traducir, variablesDe, idiomaPropuesto, esIdioma, NOMBRE_IDIOMA } from '../frontend/src/i18n/textos'
+import { TEXTOS, IDIOMAS, traducir, variablesDe, idiomaPropuesto, esIdioma, NOMBRE_IDIOMA, escribirNumero, SEPARADOR_DECIMAL } from '../frontend/src/i18n/textos'
 
 let fallos = 0
 const ok = (cond: boolean, msg: string, extra = '') => {
@@ -56,6 +56,16 @@ ok(idiomaPropuesto(['en-GB', 'gl']) === 'gl', 'inglés y luego galego → galego
 ok(idiomaPropuesto(['fr-FR']) === 'es', 'sin ninguno de los dos → castellano')
 ok(idiomaPropuesto([]) === 'es', 'sin idiomas → castellano')
 ok(esIdioma('gl') && esIdioma('es') && !esIdioma('pt') && !esIdioma(null), 'esIdioma reconoce solo es y gl')
+
+console.log('\n── Cifras con decimales ──')
+for (const idioma of IDIOMAS) {
+  ok(SEPARADOR_DECIMAL[idioma] === ',', `${NOMBRE_IDIOMA[idioma]}: los decimales van con coma`)
+  ok(escribirNumero(idioma, 8.43) === '8,43' && escribirNumero(idioma, 7.5) === '7,5' && escribirNumero(idioma, 8) === '8', `${NOMBRE_IDIOMA[idioma]}: la cifra tal cual, con coma y sin ceros de relleno`)
+}
+ok(escribirNumero('es', 8.43, 1) === '8,4' && escribirNumero('es', 6.96, 1) === '7' && escribirNumero('es', 6.25, 1) === '6,3', 'con decimales, redondea y no rellena: 8,4 · 7 · 6,3')
+ok(escribirNumero('es', 6.96, 1, true) === '7,0' && escribirNumero('es', 8.4, 2, true) === '8,40', 'con «fijos», siempre los mismos decimales: 7,0 · 8,40')
+ok(escribirNumero('es', null) === '—' && escribirNumero('gl', undefined, 1) === '—' && escribirNumero('es', NaN) === '—', 'sin cifra, una raya')
+ok(!escribirNumero('es', 10).includes(',') && escribirNumero('es', 0) === '0', 'los enteros no llevan coma: 10 · 0')
 
 console.log(fallos ? `\n✗ ${fallos} fallos` : '\n✓ Idiomas: todo bien')
 process.exit(fallos ? 1 : 0)

@@ -16,6 +16,7 @@
  * las mismas fusiones `fundirUnidades` y `fundirHijosEnFamilias`): aquí no
  * se suma nada por cuenta propia, solo se cuenta lo que ya pasa.
  */
+import { numero } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { getCalificacionesAlumnoAsignatura, type UnidadConCriterios } from '@/db/queries'
 import {
@@ -52,6 +53,8 @@ interface Props {
 
 const TRIMESTRES = [1, 2, 3]
 const r1 = (n: number | null | undefined) => (n == null ? null : Math.round(n * 10) / 10)
+/** La misma cifra, ya escrita para verla: con coma decimal. */
+const c1 = (n: number | null | undefined) => (n == null ? null : numero(n, 1))
 const ordinal = (t: number) => `${t}${t === 1 ? 'er' : 'º'} trimestre`
 
 /** Cómo se puso una nota: a mano, con rúbrica, del diario o de un examen. */
@@ -192,14 +195,14 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
     const unidad = nombreUnidad(c.unidad_id)
     return (
       <li key={c.id ?? `${c.instrumento_id}:${c.criterio_id}:${c.unidad_id}`} data-explicacion-fila className="explicacion-fila">
-        <strong style={{ color: calificativo(c.valor).color }}>{c.valor}</strong>
+        <strong style={{ color: calificativo(c.valor).color }}>{numero(c.valor)}</strong>
         <span>
           {unidad ? <>anotada en <b>{unidad}</b></> : 'sin unidad anotada'}
           <span className="suave"> · {origenDe(c)}{c.fecha ? ` · ${c.fecha.slice(0, 10)}` : ''}
-            {c.valor_anterior != null ? ` · antes ${c.valor_anterior} (no cuenta)` : ''}</span>
+            {c.valor_anterior != null ? ` · antes ${numero(c.valor_anterior)} (no cuenta)` : ''}</span>
           {examenDe(c) != null && (
             <span data-explicacion-nota-examen className="suave" style={{ display: 'block' }}>
-              Es lo que el examen da a este criterio. El examen entero: <b>{examenDe(c)}</b>, que es lo que cuenta para su instrumento.
+              Es lo que el examen da a este criterio. El examen entero: <b>{numero(examenDe(c))}</b>, que es lo que cuenta para su instrumento.
             </span>
           )}
         </span>
@@ -213,7 +216,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
     return (
       <li key={r.id} data-explicacion-rama className={`explicacion-rama${dentro ? ' dentro' : ''}`}>
         <div className="explicacion-cab">
-          <strong style={{ color: calificativo(r.valor).color }}>{r1(r.valor) ?? '—'}</strong>
+          <strong style={{ color: calificativo(r.valor).color }}>{numero(r.valor, 1)}</strong>
           <span>
             <span aria-hidden="true">{cfg.icon}</span> <b>{r.ins?.nombre ?? 'instrumento borrado'}</b>
             <span className="suave">
@@ -233,7 +236,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
     return (
       <li key={tr.id} data-explicacion-familia className="explicacion-tronco">
         <div className="explicacion-cab">
-          <strong style={{ color: calificativo(tr.valor).color }}>{r1(tr.valor) ?? '—'}</strong>
+          <strong style={{ color: calificativo(tr.valor).color }}>{numero(tr.valor, 1)}</strong>
           <span>
             <span aria-hidden="true">{cfg.icon}</span> <b>{tr.ins?.nombre ?? 'instrumento borrado'}</b>
             <span className="suave">{tr.ins ? ` · ${tr.ins.peso} % del área` : ''}{tr.ramas.length > 1 ? ` · ${tr.ramas.length} instrumentos dentro` : ''}</span>
@@ -245,8 +248,8 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
           const unidad = nombreUnidad(a.unidad_id)
           return (
             <p key={`${a.instrumento_id}:${a.unidad_id}`} data-explicacion-recuperacion className="suave" style={{ margin: '4px 0 0 28px', fontSize: 13 }}>
-              Recuperación{unidad ? <> en <b>{unidad}</b></> : ''}: tenía <b>{r1(a.antes)}</b>, sacó <b>{r1(a.recuperacion)}</b> y
-              {' '}cuenta <b>{r1(a.despues)}</b> ({regla?.nombre.toLowerCase()}). Las notas de arriba son las que se pusieron.
+              Recuperación{unidad ? <> en <b>{unidad}</b></> : ''}: tenía <b>{c1(a.antes)}</b>, sacó <b>{c1(a.recuperacion)}</b> y
+              {' '}cuenta <b>{c1(a.despues)}</b> ({regla?.nombre.toLowerCase()}). Las notas de arriba son las que se pusieron.
             </p>
           )
         })}
@@ -268,7 +271,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
             color: valor == null ? 'var(--gris-500)' : 'white',
             background: valor == null ? 'var(--gris-100)' : calificativo(valor).color,
             opacity: destacado ? 1 : .85,
-          }}>{valor ?? '—'}</span>
+          }}>{numero(valor)}</span>
           <div style={{ fontSize: 12.5, lineHeight: 1.4 }}>
             <strong style={{ color: 'var(--azul-900)' }}>{cr.id}</strong> · {ordinal(t)}
             {instrumento ? <> · con <strong>{instrumento.nombre}</strong></> : null}
@@ -290,7 +293,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
           <>
             {!instrumento && troncos.length > 1 && (
               <p style={{ fontSize: 12, color: 'var(--gris-600)', margin: '0 0 4px' }}>
-                Media ponderada de {troncos.map(tr => `${tr.ins?.nombre ?? 'instrumento retirado'} (${r1(tr.valor)} × ${tr.ins?.peso ?? 1} %)`).join(' y ')}.
+                Media ponderada de {troncos.map(tr => `${tr.ins?.nombre ?? 'instrumento retirado'} (${c1(tr.valor)} × ${tr.ins?.peso ?? 1} %)`).join(' y ')}.
               </p>
             )}
             <ul className="explicacion-troncos">{troncos.map(tr => tronco(tr, t))}</ul>
@@ -305,10 +308,10 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
     <div data-explicacion-trimestres className="explicacion-chips">
       {TRIMESTRES.map(t => (
         <span key={t} className={t === trimestre ? 'actual' : ''} title={`Peso del ${ordinal(t)} en la nota final: ${pesosT[t] ?? 0} %`}>
-          T{t} <strong>{r1(valores[t]) ?? '—'}</strong> <span className="suave">· {pesosT[t] ?? 0} %</span>
+          T{t} <strong>{numero(valores[t], 1)}</strong> <span className="suave">· {pesosT[t] ?? 0} %</span>
         </span>
       ))}
-      <span className={`final${trimestre == null ? ' actual' : ''}`}>Final <strong>{r1(final) ?? '—'}</strong></span>
+      <span className={`final${trimestre == null ? ' actual' : ''}`}>Final <strong>{numero(final, 1)}</strong></span>
     </div>
   )
 
@@ -359,7 +362,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
           <span data-explicacion-valor className="explicacion-valor" style={{
             color: nota.trimestres[t] == null ? 'var(--gris-500)' : 'white',
             background: nota.trimestres[t] == null ? 'var(--gris-100)' : calificativo(nota.trimestres[t]).color,
-          }}>{r1(nota.trimestres[t]) ?? '—'}</span>
+          }}>{numero(nota.trimestres[t], 1)}</span>
           <div style={{ fontSize: 12.5 }}><strong style={{ color: 'var(--azul-900)' }}>{asig.nombre_display}</strong> · {ordinal(t)}
             <div style={{ color: 'var(--gris-600)', fontSize: 12 }}>{porInstrumento
               ? `media de los instrumentos con nota, ponderada por su peso; cada instrumento, la media de sus criterios${filasInstr(t).some(i => i.con_examen?.[t]) ? ' (un examen entra con su propia nota)' : ''}`
@@ -371,7 +374,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
             <ul className="explicacion-crudas" style={{ marginLeft: 0 }}>
               {filasInstr(t).map(i => (
                 <li key={i.instrumento_id} data-explicacion-instrumento-area className="explicacion-fila">
-                  <strong style={{ color: calificativo(i.trimestres[t]).color }}>{r1(i.trimestres[t])}</strong>
+                  <strong style={{ color: calificativo(i.trimestres[t]).color }}>{c1(i.trimestres[t])}</strong>
                   <span><b>{i.nombre}</b><span className="suave"> · {pct(i, t)} % · media de {i.criterios[t]} {i.criterios[t] === 1 ? 'criterio' : 'criterios'}</span>
                     {i.con_examen?.[t] && <span data-explicacion-con-examen className="suave"> · el examen cuenta con su nota, no con la de cada criterio</span>}</span>
                 </li>
@@ -381,7 +384,7 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
             <ul className="explicacion-crudas" style={{ marginLeft: 0 }}>
               {filas(t).map(c => (
                 <li key={c.criterio_id} data-explicacion-fila className="explicacion-fila">
-                  <strong style={{ color: calificativo(c.trimestres[t]).color }}>{r1(c.trimestres[t])}</strong>
+                  <strong style={{ color: calificativo(c.trimestres[t]).color }}>{c1(c.trimestres[t])}</strong>
                   <span><b>{c.criterio_id}</b><span className="suave"> · peso {pesosCriterio.get(c.criterio_id) ?? 1}</span></span>
                 </li>
               ))}
@@ -445,8 +448,8 @@ export default function ExplicacionNota({ alumno, asig, trimestre, instrumentos,
               {bloqueCriterio(criterio, true)}
               {nota && (
                 <p data-explicacion-area style={{ fontSize: 12.5, color: 'var(--gris-600)', margin: '6px 0 0', paddingTop: 10, borderTop: '1px solid var(--gris-300)' }}>
-                  Nota de <strong>{asig.nombre_display}</strong>{trimestre != null ? <> en el {ordinal(trimestre)}: <strong>{r1(nota.trimestres[trimestre]) ?? '—'}</strong></> : null}
-                  {nota.final != null ? <> · final del curso: <strong>{r1(nota.final)}</strong></> : null}.
+                  Nota de <strong>{asig.nombre_display}</strong>{trimestre != null ? <> en el {ordinal(trimestre)}: <strong>{numero(nota.trimestres[trimestre], 1)}</strong></> : null}
+                  {nota.final != null ? <> · final del curso: <strong>{c1(nota.final)}</strong></> : null}.
                 </p>
               )}
             </>

@@ -17,6 +17,7 @@
  * se abre es `SesionRubrica`. Luis la pidió así: abrir «Evaluar hoy» en un
  * instrumento con rúbrica y encontrarse una escala era un engaño.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import {
   anadirRegistro, editarRegistro, borrarRegistro, getRegistrosDeCelda, getRubrica,
@@ -250,7 +251,7 @@ function SesionDiario({
                     <div data-sesion-nota style={{ fontSize: 11, color: 'var(--gris-600)' }}>
                       {todos.length === 0
                         ? 'Sin registros'
-                        : <>{todos.length} registro{todos.length !== 1 ? 's' : ''} · {todos.slice(-4).map(r => r.valor).join('·')} → <strong style={{ color: cal.color }}>{nota}</strong></>}
+                        : <>{todos.length} registro{todos.length !== 1 ? 's' : ''} · {todos.slice(-4).map(r => r.valor).join('·')} → <strong style={{ color: cal.color }}>{numero(nota)}</strong></>}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 4 }}>
@@ -260,7 +261,7 @@ function SesionDiario({
                       return (
                         <button key={n} type="button" className={`nivel-${n}`} aria-pressed={activo} disabled={bloqueado}
                           onClick={() => marcar(al, n)}
-                          title={`${ETIQUETAS_NIVEL[n]} (${nivelDiarioANota(n)})${activo ? ' · pulsar otra vez lo quita' : ''}`}
+                          title={`${ETIQUETAS_NIVEL[n]} (${numero(nivelDiarioANota(n))})${activo ? ' · pulsar otra vez lo quita' : ''}`}
                           style={{
                             width: 44, height: 44, borderRadius: 8, cursor: 'pointer', fontWeight: 800, fontSize: 15,
                             border: `2px solid ${activo ? 'var(--gris-900)' : 'transparent'}`,

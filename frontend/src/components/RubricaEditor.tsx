@@ -1,3 +1,4 @@
+import { numero } from '@/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { getRubrica, guardarRubrica, eliminarRubrica, guardarEnBanco, type RubricaDeBanco } from '@/db/queries'
 import {
@@ -672,7 +673,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
                                 background: 'rgba(255,255,255,.15)', color: 'white',
                                 border: '1px solid rgba(255,255,255,.35)', borderRadius: 4, padding: '2px 3px',
                               }} />
-                            <span style={{ fontSize: 10, opacity: .85 }}>pts → {nivelANota(n.valor, maxNivel)}</span>
+                            <span style={{ fontSize: 10, opacity: .85 }}>pts → {numero(nivelANota(n.valor, maxNivel))}</span>
                             {rubrica.niveles.length > 1 && (
                               <button onClick={() => removeNivel(ni)} title={`Quitar el nivel ${n.nombre}`}
                                 aria-label={`Quitar el nivel ${n.nombre}`}
@@ -745,7 +746,7 @@ export default function RubricaEditor({ instrumentoId, instrumentoNombre, asigna
                   ⚖ Repartir pesos
                 </button>
                 <span style={{ fontSize: 11, fontWeight: 700, color: pesosCuadran ? 'var(--verde-500)' : 'var(--ambar-500)' }}>
-                  {pesoTotal}%{pesosCuadran ? ' ✓' : pesoTotal > 100 ? ' (excede 100)' : ` (falta ${Math.round((100 - pesoTotal) * 10) / 10})`}
+                  {numero(pesoTotal)}%{pesosCuadran ? ' ✓' : pesoTotal > 100 ? ' (excede 100)' : ` (falta ${numero(100 - pesoTotal, 1)})`}
                 </span>
                 <div style={{ flex: 1 }} />
                 <button className="btn-secondary" style={{ fontSize: 12 }}

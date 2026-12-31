@@ -16,6 +16,7 @@
  * Nada se replica solo: sin haberlo pedido aquí, ninguna nota aparece en otra
  * casilla.
  */
+import { numero } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { copiarNotasACriterios, fijarVinculoDeInstrumento, type CeldaInstrumento } from '@/db/queries'
 import type { Alumno } from '@/db/localDb'
@@ -94,7 +95,7 @@ export default function CriteriosHermanos({
       const partes = [
         r.copiadas
           ? alcance === 'misma'
-            ? `${valor} puesto en ${r.copiadas} casilla${r.copiadas !== 1 ? 's' : ''} de la clase (${lista(destinos)})`
+            ? `${numero(valor)} puesto en ${r.copiadas} casilla${r.copiadas !== 1 ? 's' : ''} de la clase (${lista(destinos)})`
             : `${r.copiadas} nota${r.copiadas !== 1 ? 's' : ''} copiada${r.copiadas !== 1 ? 's' : ''} de ${criterio.id} a ${lista(destinos)}`
           : 'No se ha copiado ninguna nota',
         r.respetadas ? `${r.respetadas} casilla${r.respetadas !== 1 ? 's' : ''} ya tenía${r.respetadas !== 1 ? 'n' : ''} nota y se ha${r.respetadas !== 1 ? 'n' : ''} respetado` : '',
@@ -154,12 +155,12 @@ export default function CriteriosHermanos({
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: tieneNota ? 'pointer' : 'default', opacity: tieneNota ? 1 : .5 }}>
                 <input type="radio" name="alcance-copia" checked={alcance === 'alumno'} disabled={!tieneNota}
                   onChange={() => setAlcance('alumno')} />
-                <span>Solo {alumno.nombre}: su nota de {criterio.id}{valor != null ? ` (${valor})` : ''} a los criterios marcados</span>
+                <span>Solo {alumno.nombre}: su nota de {criterio.id}{valor != null ? ` (${numero(valor)})` : ''} a los criterios marcados</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: tieneNota ? 'pointer' : 'default', opacity: tieneNota ? 1 : .5 }}>
                 <input type="radio" name="alcance-copia" checked={alcance === 'misma'} disabled={!tieneNota}
                   onChange={() => setAlcance('misma')} />
-                <span>Toda la clase ({alumnoIds.length}), <strong>la misma nota{valor != null ? ` (${valor})` : ''}</strong>: en {criterio.id} y en los criterios marcados</span>
+                <span>Toda la clase ({alumnoIds.length}), <strong>la misma nota{valor != null ? ` (${numero(valor)})` : ''}</strong>: en {criterio.id} y en los criterios marcados</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                 <input type="radio" name="alcance-copia" checked={alcance === 'cada'} onChange={() => setAlcance('cada')} />

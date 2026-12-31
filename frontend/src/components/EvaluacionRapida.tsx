@@ -7,6 +7,7 @@
  * criterio se ofrece el instrumento que la programación le ha asignado,
  * no una lista suelta de instrumentos del área.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -249,7 +250,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
       setValorActual(valor)
       // Un vínculo puesto en el calificador vale también aquí, y se dice.
       const tambien = vinculadas > 0 ? ` y en ${vinculadas} criterio${vinculadas !== 1 ? 's' : ''} vinculado${vinculadas !== 1 ? 's' : ''}` : ''
-      setMsg({ tipo: 'ok', texto: valor == null ? `Nota borrada${tambien}` : `${valor} guardado en ${criterioId}${tambien}` })
+      setMsg({ tipo: 'ok', texto: valor == null ? `Nota borrada${tambien}` : `${numero(valor)} guardado en ${criterioId}${tambien}` })
       setTimeout(() => setMsg(null), 2200)
     } catch {
       setMsg({ tipo: 'error', texto: 'No se pudo guardar la nota' })
@@ -279,12 +280,12 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
         observacion: { criterio_id: criterioId, texto: observacion.trim() || null },
       })
       if (criterioId in r.porCriterio) setValorActual(r.porCriterio[criterioId])
-      const tambien = r.tambien.length ? ` · también en ${r.tambien.map(t => t.nota != null && t.nota !== r.nota ? `${t.nombre} (${t.nota})` : t.nombre).join(', ')}` : ''
+      const tambien = r.tambien.length ? ` · también en ${r.tambien.map(t => t.nota != null && t.nota !== r.nota ? `${t.nombre} (${numero(t.nota)})` : t.nombre).join(', ')}` : ''
       setMsg({
         tipo: 'ok',
         texto: r.nota == null
           ? `Examen sin anotar: nota borrada${tambien}`
-          : `Examen: ${r.nota}${r.criterios.length > 1 ? ` · nota puesta en ${r.criterios.join(', ')}` : ` guardado en ${criterioId}`}${tambien}`,
+          : `Examen: ${numero(r.nota)}${r.criterios.length > 1 ? ` · nota puesta en ${r.criterios.join(', ')}` : ` guardado en ${criterioId}`}${tambien}`,
       })
     } catch {
       setMsg({ tipo: 'error', texto: 'No se pudo guardar el examen' })
@@ -452,7 +453,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
                 background: valorActual == null ? 'var(--gris-100)' : cal.color,
                 color: valorActual == null ? 'var(--gris-500)' : 'white',
               }}>
-                {valorActual == null ? '—' : valorActual}
+                {numero(valorActual)}
               </span>
               {valorActual == null
                 ? <>Sin calificar con <strong>{instrumentoSel?.nombre}</strong></>
@@ -515,7 +516,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
                           <button key={n.nombre}
                             onClick={() => marcarIndicador(ind.nombre, n.valor)}
                             disabled={guardando}
-                            title={descriptor ? `${n.nombre} (${n.valor} pts): ${descriptor}` : `${n.nombre} — ${n.valor} pts`}
+                            title={descriptor ? `${n.nombre} (${numero(n.valor)} pts): ${descriptor}` : `${n.nombre} — ${numero(n.valor)} pts`}
                             aria-pressed={activo}
                             style={{
                               // Más alto que en el calificador: aquí se pulsa de
@@ -528,7 +529,7 @@ export default function EvaluacionRapida({ alumno, onCerrar, onSiguiente }: Prop
                             }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                               <span>{n.nombre}</span>
-                              <span style={{ fontWeight: 500, opacity: .75 }}>{nivelANota(n.valor, maxNivel)}</span>
+                              <span style={{ fontWeight: 500, opacity: .75 }}>{numero(nivelANota(n.valor, maxNivel))}</span>
                             </div>
                             {descriptor && (
                               <div style={{

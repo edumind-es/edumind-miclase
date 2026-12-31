@@ -13,6 +13,7 @@
  * (`db/recuperacion.ts`). Lo que se enseña como «queda» sale de esa misma
  * función, `notaRecuperada`.
  */
+import { numero } from '@/i18n'
 import { useEffect, useState } from 'react'
 import { notasParaRecuperar, saveCalificaciones, type DatosDeArea, type MatrizEvaluacion } from '@/db/queries'
 import type { ColumnaInstrumento } from './MatrizInstrumentos'
@@ -36,7 +37,7 @@ interface Props {
   onCerrar: () => void
 }
 
-const formato = (n: number | null | undefined) => n == null ? '—' : String(Math.round(n * 10) / 10).replace('.', ',')
+const formato = (n: number | null | undefined) => numero(n, 1)
 
 export default function SesionRecuperacion({ columna, matriz, alumnos, trimestre, unidadId, unidadNombre, area, onCambio, onCerrar }: Props) {
   const ins = columna.ins

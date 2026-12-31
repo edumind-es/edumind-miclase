@@ -8,6 +8,7 @@
  * criterios que la programación asigna al instrumento, salvo que el docente
  * lo limite a este.
  */
+import { numero } from '@/i18n'
 import { useState } from 'react'
 import { anadirRegistro, borrarRegistro, type CeldaInstrumento, type DatosDeArea } from '@/db/queries'
 import { ETIQUETAS_NIVEL, NIVELES_DIARIO, etiquetaAgregacion, nivelDiarioANota, notaDeDiario, notaDeRegistro } from '@/db/diario'
@@ -61,7 +62,7 @@ export default function DiarioCelda({
       })
       const nota = notas[criterio.id]
       const donde = criterios.length > 1 ? `en ${criterios.join(', ')}` : `en ${criterio.id}`
-      onCambio(`Registro ${registros.length + 1} añadido · nota ${nota ?? '—'} ${donde}`)
+      onCambio(`Registro ${registros.length + 1} añadido · nota ${numero(nota)} ${donde}`)
       setNivel(null); setTexto(''); setAbierto(false)
     } catch (e) {
       onError(e instanceof Error ? e.message : 'No se pudo guardar el registro')
@@ -90,7 +91,7 @@ export default function DiarioCelda({
         <div style={{ flex: 1 }} />
         {registros.length > 0 && (
           <span data-diario-nota style={{ fontSize: 11.5, color: 'var(--gris-600)', fontWeight: 600 }}>
-            {regla} de {registros.length} registro{registros.length !== 1 ? 's' : ''} → <strong>{notaDerivada}</strong>
+            {regla} de {registros.length} registro{registros.length !== 1 ? 's' : ''} → <strong>{numero(notaDerivada)}</strong>
           </span>
         )}
       </div>
@@ -109,10 +110,10 @@ export default function DiarioCelda({
             return (
               <li key={r.id} data-registro style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
                 <span style={{ color: 'var(--gris-500)', minWidth: 54, fontVariantNumeric: 'tabular-nums' }}>{fechaCorta(r.fecha)}</span>
-                <span title={conRubrica ? `Observación con rúbrica: ${r.nota}` : ETIQUETAS_NIVEL[r.valor]} style={{
+                <span title={conRubrica ? `Observación con rúbrica: ${numero(r.nota)}` : ETIQUETAS_NIVEL[r.valor]} style={{
                   minWidth: 22, height: 22, borderRadius: 6, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                   fontWeight: 800, fontSize: 12, color: 'white', background: c.color, padding: '0 4px',
-                }}>{conRubrica ? r.nota : r.valor}</span>
+                }}>{conRubrica ? numero(r.nota) : r.valor}</span>
                 <span style={{ flex: 1, color: 'var(--gris-900)', lineHeight: 1.35 }}>
                   {r.observacion || <span style={{ color: 'var(--gris-500)' }}>{conRubrica ? 'Con la rúbrica' : ETIQUETAS_NIVEL[r.valor]}</span>}
                 </span>

@@ -22,7 +22,7 @@ import Pestanas from '@/components/comunes/Pestanas'
 import HubSeguimiento, { VolverASeguimiento, type VistaSeguimiento } from './HubSeguimiento'
 import ExpedientesClase from './ExpedientesClase'
 import { useAspecto } from '@/useAspecto'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 
 type FilaAlumno = {
   alumno: Alumno
@@ -166,7 +166,7 @@ export default function SeguimientoPage() {
         <>
           {/* Resumen */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <Tarjeta titulo="Media del grupo" valor={mediaGrupo != null ? String(mediaGrupo) : '—'}
+            <Tarjeta titulo="Media del grupo" valor={numero(mediaGrupo)}
               color={mediaGrupo != null ? calificativo(mediaGrupo).color : 'var(--gris-500)'}
               pie={mediaGrupo != null ? calificativo(mediaGrupo).etiqueta : 'sin calificaciones'} />
             <Tarjeta titulo="Alumnado evaluado"
@@ -214,7 +214,7 @@ export default function SeguimientoPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--gris-300)" />
                   <XAxis dataKey="criterio" angle={-45} textAnchor="end" interval={0} tick={{ fontSize: 11 }} />
                   <YAxis domain={[0, 10]} tick={{ fontSize: 11 }} />
-                  <Tooltip />
+                  <Tooltip formatter={(v) => (typeof v === 'number' ? numero(v) : v)} />
                   <Legend />
                   <ReferenceLine y={5} stroke="var(--rojo-500)" strokeDasharray="4 4" />
                   <Bar dataKey="1T" name="1er trim." fill="#2e6db4" radius={[3, 3, 0, 0]} />
@@ -239,7 +239,7 @@ export default function SeguimientoPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--gris-300)" />
                   <XAxis dataKey="competencia" tick={{ fontSize: 12 }} />
                   <YAxis domain={[0, 10]} tick={{ fontSize: 11 }} />
-                  <Tooltip />
+                  <Tooltip formatter={(v) => (typeof v === 'number' ? numero(v) : v)} />
                   <Legend />
                   <ReferenceLine y={5} stroke="var(--rojo-500)" strokeDasharray="4 4" />
                   <Bar dataKey="1T" name="1er trim." fill="#2e6db4" radius={[3, 3, 0, 0]} />
@@ -280,7 +280,7 @@ export default function SeguimientoPage() {
                         </td>
                         {[1, 2, 3].map(t => (
                           <td key={t} style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--gris-600)' }}>
-                            {f.trimestres[t] != null ? f.trimestres[t] : '—'}
+                            {numero(f.trimestres[t])}
                           </td>
                         ))}
                         <td style={{ padding: '9px 14px', textAlign: 'right' }}>
@@ -290,7 +290,7 @@ export default function SeguimientoPage() {
                             color: f.final == null ? 'var(--gris-500)' : 'white',
                             fontWeight: 700, fontSize: 13,
                           }}>
-                            {f.final != null ? f.final : '—'}
+                            {numero(f.final)}
                           </span>
                         </td>
                         <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--gris-500)', fontSize: 12 }}>

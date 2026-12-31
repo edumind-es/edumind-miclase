@@ -23,7 +23,7 @@ import { calificativo } from '@/db/calculo'
 import { agruparPorCompetencia, calcularCobertura, mediaDe } from '@/db/cobertura'
 import { miniTendencia } from '@/db/diario'
 import { useClaseActiva } from '@/contexto/ClaseActiva'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 import { useParametrosClase } from '@/contexto/useParametrosClase'
 import { abreviatura } from '@/ia/instrumentosConfig'
 import * as curriculo from '@/curriculo'
@@ -588,7 +588,7 @@ export default function EvaluacionPage() {
         <button type="button" className={`celda-btn ${claseNota(media)}`} data-celda-plegada
           onClick={() => alternarPlegada(g.numero)}
           title={`${al.apellidos}, ${al.nombre} · ${g.etiqueta}: media de ${conNota} de ${g.criterios.length} criterios. Pulsa para desplegar.`}>
-          <span>{media == null ? '·' : media}</span>
+          <span>{media == null ? '·' : numero(media)}</span>
           {conNota > 0 && conNota < g.criterios.length && <span className="celda-instr"><b>{conNota}/{g.criterios.length}</b></span>}
         </button>
       </td>
@@ -1146,8 +1146,8 @@ export default function EvaluacionPage() {
                                 {anterior && (
                                   <button className={`celda-btn ${claseNota(anterior.valor)}`} style={{ opacity: .4 }}
                                     onClick={() => abrirPorCriterio(idx, cr)}
-                                    title={`Nota anterior de ${cr.id}: ${anterior.valor}. No cuenta.\n${anterior.motivo}\nPulsa para recuperarla o descartarla.`}>
-                                    <span>{anterior.valor}</span>
+                                    title={`Nota anterior de ${cr.id}: ${numero(anterior.valor)}. No cuenta.\n${anterior.motivo}\nPulsa para recuperarla o descartarla.`}>
+                                    <span>{numero(anterior.valor)}</span>
                                   </button>
                                 )}
                               </td>
@@ -1160,13 +1160,13 @@ export default function EvaluacionPage() {
                                 onClick={() => sinInstr ? setCelda({ alumnoIdx: idx, criterio: cr }) : abrirPorCriterio(idx, cr)}
                                 title={sinInstr
                                   ? `${cr.id} — sin instrumento asignado. Pulsa para saber cómo arreglarlo.`
-                                  : `${al.apellidos}, ${al.nombre} · ${cr.id}${medida.adaptado ? ` (adaptado: ${medida.adaptado.descripcion})` : ''}\nSe evalúa con: ${cabecerasDe(instrs).map(c => c.hijos.length ? `${c.nombre} (${c.hijos.map(h => h.nombre).join(', ')})` : c.nombre).join(', ')}${valor != null ? `\nNota: ${valor}` : '\nSin calificar'}${medida.noCuenta ? `\n${medida.noCuenta}` : ''}`}
+                                  : `${al.apellidos}, ${al.nombre} · ${cr.id}${medida.adaptado ? ` (adaptado: ${medida.adaptado.descripcion})` : ''}\nSe evalúa con: ${cabecerasDe(instrs).map(c => c.hijos.length ? `${c.nombre} (${c.hijos.map(h => h.nombre).join(', ')})` : c.nombre).join(', ')}${valor != null ? `\nNota: ${numero(valor)}` : '\nSin calificar'}${medida.noCuenta ? `\n${medida.noCuenta}` : ''}`}
                               >
                                 {sinInstr ? (
                                   <span>sin instr.</span>
                                 ) : (
                                   <>
-                                    <span>{valor == null ? '·' : valor}</span>
+                                    <span>{valor == null ? '·' : numero(valor)}</span>
                                     <span className="celda-instr">
                                       {cabecerasDe(instrs).map(cab => (
                                         <i key={cab.id} style={{ background: cab.color }} />
