@@ -20,6 +20,29 @@ export const NOMBRE_IDIOMA: Record<Idioma, string> = { es: 'Castellano', gl: 'Ga
 /** Para `toLocaleDateString` y compañía. */
 export const LOCALE: Record<Idioma, string> = { es: 'es-ES', gl: 'gl-ES' }
 
+/** Con qué se separan los decimales en cada idioma. En castellano y en galego, coma. */
+export const SEPARADOR_DECIMAL: Record<Idioma, string> = { es: ',', gl: ',' }
+
+/**
+ * Una nota o una media como se escribe en el idioma: «8,43», no «8.43».
+ *
+ * Es la ÚNICA forma de pintar una cifra con decimales en pantalla: antes cada
+ * pantalla lo hacía a su manera y unas salían con punto y otras con coma.
+ *  · sin `decimales`, la cifra tal cual (7,5 · 6,25 · 8);
+ *  · con `decimales`, redondeada a esos y sin ceros de relleno (8,4 · 7);
+ *  · con `fijos`, siempre con esos decimales (8,40 · 7,0).
+ * Sin cifra devuelve «—». No vale para lo que lee otro programa (CSV, JSON,
+ * el `value` de un campo numérico): eso va con punto.
+ */
+export function escribirNumero(idioma: Idioma, n: number | null | undefined, decimales?: number, fijos = false): string {
+  if (n == null || !Number.isFinite(n)) return '—'
+  let texto: string
+  if (decimales == null) texto = String(n)
+  else if (fijos) texto = n.toFixed(decimales)
+  else { const f = 10 ** decimales; texto = String(Math.round(n * f) / f) }
+  return texto.replace('.', SEPARADOR_DECIMAL[idioma])
+}
+
 const es = {
   // ── Elegir idioma ──
   'idioma.titulo': 'Elige el idioma de la aplicación',

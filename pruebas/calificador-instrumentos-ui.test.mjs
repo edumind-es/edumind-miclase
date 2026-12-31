@@ -190,7 +190,7 @@ try {
   ok((await sesion.locator('[data-sesion-resumen]').textContent()).startsWith('0 de 3'), 'nadie evaluado todavía')
 
   await filas.first().locator('button.nivel-3').click()
-  await filas.first().locator('[data-sesion-nota]').getByText('7.5').waitFor({ timeout: 5000 })
+  await filas.first().locator('[data-sesion-nota]').getByText('7,5').waitFor({ timeout: 5000 })
   let e = await estado()
   ok(e.registros.length === 1 && e.registros[0].valor === 3, 'un registro de nivel 3 en el diario del primer alumno')
   ok(JSON.stringify([...e.registros[0].criterios].sort()) === JSON.stringify([...idsCabecera].sort()),
@@ -388,7 +388,7 @@ try {
   await sesionR.locator('[data-sesion-fila]').first().locator('button[data-nivel]').nth(2).click()
   const pregunta = p.locator('[data-pregunta-rubrica]')
   await pregunta.waitFor({ timeout: 5000 })
-  ok((await pregunta.textContent()).includes(String(notaAntes)), 'pregunta diciendo la nota que ya tenía', String(notaAntes))
+  ok((await pregunta.textContent()).includes(String(notaAntes).replace('.', ',')), 'pregunta diciendo la nota que ya tenía', String(notaAntes))
   // El primer alumno ya tenía registros de nivel del paso 3; ninguno de rúbrica.
   const nivelesPrevios = (await observaciones()).length
   ok(deRubrica(await observaciones()).length === 0, 'y hasta elegir no ha escrito nada')

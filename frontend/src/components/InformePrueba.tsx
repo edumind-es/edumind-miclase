@@ -14,6 +14,7 @@
  * parecida (`alumnosDeMediaParecida`, sobre la nota del área). El documento
  * del alumno lleva nombre y solo compara con la clase.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { getPrueba, getResumenCurso, getUnidades, respuestasDeExamen } from '@/db/queries'
 import { analizarExamen, alumnosDeMediaParecida, MINIMO_GRUPO, type AnalisisExamen, type ExamenDeArea } from '@/db/analisisAlumno'
@@ -46,7 +47,7 @@ interface Props {
   onCerrar: () => void
 }
 
-const coma = (n: number | null | undefined) => n == null ? '—' : String(Math.round(n * 10) / 10).replace('.', ',')
+const coma = (n: number | null | undefined) => numero(n, 1)
 const colorPct = (p: number) => p < 50 ? '#c0302f' : p < 70 ? '#a85a00' : '#1f6fa5'
 
 /** El examen de un alumno frente al grupo elegido: nota, etiquetas y preguntas falladas. */
@@ -394,7 +395,7 @@ export default function InformePrueba({ instrumentoId, instrumentoNombre, unidad
               )}
               <div data-informe-resumen style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 12, fontSize: 12.5 }}>
                 <span><strong>{informe.alumnos}</strong> alumno{informe.alumnos !== 1 ? 's' : ''} corregido{informe.alumnos !== 1 ? 's' : ''}</span>
-                {informe.notaMedia != null && <span>nota media <strong>{informe.notaMedia.toFixed(1).replace('.', ',')}</strong></span>}
+                {informe.notaMedia != null && <span>nota media <strong>{numero(informe.notaMedia, 1, true)}</strong></span>}
                 {informe.alumnos > 0 && <span><strong>{informe.aprobados}</strong> aprueban · <strong>{informe.suspensos}</strong> suspenden</span>}
               </div>
               <ul data-informe-lectura style={{ margin: '0 0 12px 18px', padding: 0 }}>

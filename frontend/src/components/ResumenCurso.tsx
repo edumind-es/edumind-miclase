@@ -13,6 +13,7 @@
  * por familia promedia las notas virtuales que ya funde la matriz. Pulsar una
  * casilla abre «de dónde sale esta nota» con ese trimestre, nunca el panel.
  */
+import { numero } from '@/i18n'
 import { Fragment, useState, type ReactNode } from 'react'
 import type { ResumenCurso as DatosResumen } from '@/db/queries'
 import { agruparPorCompetencia, mediaDe } from '@/db/cobertura'
@@ -94,8 +95,8 @@ export default function ResumenCurso({ datos, criterios, vista, plegadas, altern
     <td key={clave} className={`celda sub${c === 'final' ? ' final' : ''}`}>
       <button type="button" className={`celda-btn solo-lectura ${claseNota(valor)}`} data-celda-resumen
         data-trimestre={String(c)} {...datosExtra} onClick={onClick}
-        title={`${titulo}\n${etiqueta(c) === 'Final' ? 'Nota final del curso' : `${c}º trimestre`}${valor == null ? ' · sin nota' : ` · ${valor}`}\nPulsa para ver de dónde sale`}>
-        <span>{valor == null ? '·' : valor}</span>
+        title={`${titulo}\n${etiqueta(c) === 'Final' ? 'Nota final del curso' : `${c}º trimestre`}${valor == null ? ' · sin nota' : ` · ${numero(valor)}`}\nPulsa para ver de dónde sale`}>
+        <span>{valor == null ? '·' : numero(valor)}</span>
         {extra}
       </button>
     </td>
@@ -222,7 +223,7 @@ export default function ResumenCurso({ datos, criterios, vista, plegadas, altern
                           <button type="button" className={`celda-btn ${claseNota(media)}`} data-celda-plegada data-trimestre={String(c)}
                             onClick={() => alternarPlegada(g.numero)}
                             title={`${nombre(al)} · ${g.etiqueta} · ${etiqueta(c)}: media de ${conNota} de ${g.criterios.length} criterios. Pulsa para desplegar.`}>
-                            <span>{media == null ? '·' : media}</span>
+                            <span>{media == null ? '·' : numero(media)}</span>
                             {conNota > 0 && conNota < g.criterios.length && <span className="celda-instr"><b>{conNota}/{g.criterios.length}</b></span>}
                           </button>
                         </td>

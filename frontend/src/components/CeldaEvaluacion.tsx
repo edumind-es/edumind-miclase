@@ -22,7 +22,7 @@ import MiniaturaEvidencia from './MiniaturaEvidencia'
 import { Link } from 'react-router-dom'
 import Boton from './comunes/Boton'
 import Icono from './comunes/Icono'
-import { useT } from '@/i18n'
+import { numero, useT } from '@/i18n'
 import InstrumentosManager from './InstrumentosManager'
 import RubricaEditor from './RubricaEditor'
 import CriteriosHermanos from './CriteriosHermanos'
@@ -356,7 +356,7 @@ export default function CeldaEvaluacion({
       // otro criterio sin avisar sería justo lo que no debe pasar.
       const tambien = vinculadas > 0 ? ` y en ${vinculadas} criterio${vinculadas !== 1 ? 's' : ''} vinculado${vinculadas !== 1 ? 's' : ''}` : ''
       const donde = aTodos ? `los ${destinos.length} criterios de ${instrumentoSel?.nombre ?? 'este instrumento'}` : criterio.id
-      avisar({ tipo: 'ok', texto: valor == null ? `Nota borrada${aTodos ? ` en ${donde}` : ''}${tambien}` : `${valor} guardado en ${donde}${tambien}` }, 2000)
+      avisar({ tipo: 'ok', texto: valor == null ? `Nota borrada${aTodos ? ` en ${donde}` : ''}${tambien}` : `${numero(valor)} guardado en ${donde}${tambien}` }, 2000)
       onGuardado()
       return true
     } catch {
@@ -381,7 +381,7 @@ export default function CeldaEvaluacion({
         comunidad: asig.comunidad || grupo.comunidad, trimestre,
         unidad_id: claveUnidad(unidadId),
       }, criterios, valor)
-      avisar({ tipo: 'ok', texto: `${String(valor).replace('.', ',')} puesto a mano${criterios.length > 1 ? ` en los ${criterios.length} criterios` : ` en ${criterio.id}`}` }, 2000)
+      avisar({ tipo: 'ok', texto: `${numero(valor)} puesto a mano${criterios.length > 1 ? ` en los ${criterios.length} criterios` : ` en ${criterio.id}`}` }, 2000)
       setRecarga(n => n + 1)
       onGuardado()
       return true
@@ -460,7 +460,7 @@ export default function CeldaEvaluacion({
       }
       setOrigenActual('diario')
       setRecarga(n => n + 1)
-      avisar({ tipo: 'ok', texto: nota == null ? 'Observación retirada' : `Observación con ${nota} guardada: la nota es la ${etiquetaAgregacion(instrumentoSel?.agregacion).toLowerCase()} de todas` }, 2500)
+      avisar({ tipo: 'ok', texto: nota == null ? 'Observación retirada' : `Observación con ${numero(nota)} guardada: la nota es la ${etiquetaAgregacion(instrumentoSel?.agregacion).toLowerCase()} de todas` }, 2500)
       onGuardado()
     } catch {
       avisar({ tipo: 'error', texto: 'No se pudo guardar la observación' })
@@ -521,12 +521,12 @@ export default function CeldaEvaluacion({
       const mia = r.porCriterio[criterio.id] ?? null
       setValorActual(criterio.id in r.porCriterio ? mia : valorActual)
       // Con preguntas por unidad, cada unidad tiene su nota: se dice cuál.
-      const tambien = r.tambien.length ? ` · también en ${r.tambien.map(t => t.nota != null && t.nota !== r.nota ? `${t.nombre} (${t.nota})` : t.nombre).join(', ')}` : ''
+      const tambien = r.tambien.length ? ` · también en ${r.tambien.map(t => t.nota != null && t.nota !== r.nota ? `${t.nombre} (${numero(t.nota)})` : t.nombre).join(', ')}` : ''
       avisar({
         tipo: 'ok',
         texto: r.nota == null
           ? `Examen sin anotar: nota borrada${tambien}`
-          : `Examen: ${r.nota}${criterios.length > 1 ? ` · nota puesta en ${criterios.join(', ')}` : ` guardado en ${criterio.id}`}${tambien}`,
+          : `Examen: ${numero(r.nota)}${criterios.length > 1 ? ` · nota puesta en ${criterios.join(', ')}` : ` guardado en ${criterio.id}`}${tambien}`,
       }, 2500)
       onGuardado()
     } catch {
@@ -582,7 +582,7 @@ export default function CeldaEvaluacion({
   const notaAMano = valorActual != null && fantasma?.motivo === MOTIVO_NOTA_A_MANO
   const notaRecuadro = notaAMano ? valorActual : notaExamen ?? valorActual
   const cal = calificativo(notaRecuadro)
-  const conComa = (n: number) => String(n).replace('.', ',')
+  const conComa = (n: number) => numero(n)
 
   return (
     <>
@@ -745,7 +745,7 @@ export default function CeldaEvaluacion({
                 background: notaRecuadro == null ? 'white' : cal.color, border: notaRecuadro == null ? '1.5px dashed var(--gris-300)' : 'none',
                 color: notaRecuadro == null ? 'var(--gris-500)' : 'white',
               }}>
-                <span style={{ fontSize: 23, fontWeight: 800, lineHeight: 1 }}>{notaRecuadro == null ? '—' : notaRecuadro}</span>
+                <span style={{ fontSize: 23, fontWeight: 800, lineHeight: 1 }}>{numero(notaRecuadro)}</span>
                 <span style={{ fontSize: 9.5, fontWeight: 700, opacity: .9 }}>{cal.sigla}</span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--gris-600)', lineHeight: 1.4, maxWidth: 150 }}>
@@ -971,13 +971,13 @@ export default function CeldaEvaluacion({
                 <div data-historial-rubrica style={{ marginBottom: 10, padding: '8px 11px', borderRadius: 9, background: 'var(--azul-100)', fontSize: 12.5, lineHeight: 1.5 }}>
                   <div style={{ fontWeight: 700, color: 'var(--azul-900)' }}>
                     {registros.length} observaci{registros.length !== 1 ? 'ones' : 'ón'} · la nota es la {etiquetaAgregacion(instrumentoSel?.agregacion).toLowerCase()}
-                    {valorActual != null ? <>: <strong>{valorActual}</strong></> : null}
+                    {valorActual != null ? <>: <strong>{numero(valorActual)}</strong></> : null}
                   </div>
                   <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
                     {registros.map(r => (
                       <li key={r.id} data-registro-rubrica style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         <span style={{ color: 'var(--gris-600)' }}>{r.fecha.slice(0, 10)}</span>
-                        <strong style={{ color: calificativo(notaDeRegistro(r)).color }}>{notaDeRegistro(r)}</strong>
+                        <strong style={{ color: calificativo(notaDeRegistro(r)).color }}>{numero(notaDeRegistro(r))}</strong>
                         {r.id === registroRubrica && <span style={{ fontSize: 10.5, color: 'var(--gris-500)' }}>(de hoy)</span>}
                         <button type="button" onClick={() => borrarObservacionRubrica(r.id!)} disabled={guardando} title="Borrar esta observación" aria-label={`Borrar la observación del ${r.fecha.slice(0, 10)}`}
                           style={{ background: 'none', border: 'none', color: 'var(--rojo-500)', cursor: 'pointer', fontSize: 14, padding: '0 2px', lineHeight: 1 }}>×</button>
@@ -1017,8 +1017,8 @@ export default function CeldaEvaluacion({
                               onClick={() => marcarIndicador(ind.nombre, n.valor)}
                               disabled={guardando}
                               title={descriptor
-                                ? `${n.nombre} (${n.valor} pts): ${descriptor}`
-                                : `${n.nombre} — ${n.valor} pts`}
+                                ? `${n.nombre} (${numero(n.valor)} pts): ${descriptor}`
+                                : `${n.nombre} — ${numero(n.valor)} pts`}
                               aria-pressed={activo}
                               style={{
                                 flex: '1 1 150px', minHeight: 64, borderRadius: 10, padding: '8px 10px',
@@ -1030,7 +1030,7 @@ export default function CeldaEvaluacion({
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                                 <span>{n.nombre}</span>
                                 <span style={{ fontWeight: 500, opacity: .75, whiteSpace: 'nowrap' }}>
-                                  {nivelANota(n.valor, maxNivel)}
+                                  {numero(nivelANota(n.valor, maxNivel))}
                                 </span>
                               </div>
                               {descriptor && (
@@ -1151,7 +1151,7 @@ export default function CeldaEvaluacion({
               <span style={{
                 minWidth: 40, height: 34, padding: '0 8px', borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 fontWeight: 800, fontSize: 15, color: 'white', background: calificativo(fantasma.valor).color, opacity: .45,
-              }}>{fantasma.valor}</span>
+              }}>{numero(fantasma.valor)}</span>
               <div style={{ flex: '1 1 200px', fontSize: 12, color: 'var(--gris-600)', lineHeight: 1.45 }}>
                 <strong>Nota anterior: no cuenta.</strong>{' '}
                 {fantasma.motivo || 'Es la que había antes de recalcular.'}
@@ -1172,7 +1172,7 @@ export default function CeldaEvaluacion({
                 title="Esta nota vuelve a ser la que cuenta; la actual pasa a ser la anterior"
                 onClick={async () => {
                   await recuperarNotaAnterior(fantasma.id)
-                  avisar({ tipo: 'ok', texto: `${fantasma.valor} recuperado como nota de ${criterio.id}` })
+                  avisar({ tipo: 'ok', texto: `${numero(fantasma.valor)} recuperado como nota de ${criterio.id}` })
                   setRecarga(n => n + 1); onGuardado()
                 }}>
                 Recuperar
@@ -1181,7 +1181,7 @@ export default function CeldaEvaluacion({
               <button className="btn-secondary" style={{ fontSize: 11.5 }} disabled={guardando}
                 title="Quitar la nota anterior. La nota que cuenta no se toca."
                 onClick={async () => {
-                  if (!await confirmar({ texto: `¿Descartar la nota anterior (${fantasma.valor})? Esta sí se pierde.`, aceptar: 'Descartar', peligro: true })) return
+                  if (!await confirmar({ texto: `¿Descartar la nota anterior (${numero(fantasma.valor)})? Esta sí se pierde.`, aceptar: 'Descartar', peligro: true })) return
                   await descartarNotaAnterior(fantasma.id)
                   setRecarga(n => n + 1); onGuardado()
                 }}>

@@ -181,7 +181,8 @@
 /* Dentro de un área de exámenes: en cuál se está y cómo volver */
 .hub-dentro { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; padding: 10px 14px; background: var(--cp); border-left: 6px solid var(--c); border-bottom: 1px solid var(--pelo); }
 .hub-dentro b { flex: 1 1 160px; font: 700 18px/1.2 var(--f-display); }
-.hub-dentro .btn-secondary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+/* El relleno va aquí: «volver» es un enlace, y el de `button` no le llega; sin él, el texto tocaba el filete */
+.hub-dentro .btn-secondary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; }
 /* En la casilla el nombre va en columna: sin esto, sus 200 px de base pasaban a ser de alto */
 .hub-abre .hub-nombre { flex: none; }
 .hub-abre::after { content: ''; position: absolute; inset: 0; }   /* toda la casilla abre el área */

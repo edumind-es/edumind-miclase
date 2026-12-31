@@ -12,6 +12,7 @@
  *
  * Nada de lo que hay aquí escribe notas: solo instrumentos y sus criterios.
  */
+import { numero } from '@/i18n'
 import { useEffect, useState } from 'react'
 import {
   getHijos, crearInstrumentoHijo, actualizarInstrumento, eliminarInstrumento, moverInstrumento,
@@ -303,7 +304,7 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
         <span style={{ fontSize: 11.5, color: 'var(--gris-600)' }}>
           {hijos.length === 0
             ? <>Nada todavía: se califica directamente con «{familia.nombre}».</>
-            : <>{hijos.length} actividad{hijos.length !== 1 ? 'es' : ''} · se reparten el {familia.peso} % del instrumento en el área: <span data-reparto-hijos>{porcentajes.map(v => `${v} %`).join(' · ')}</span>.</>}
+            : <>{hijos.length} actividad{hijos.length !== 1 ? 'es' : ''} · se reparten el {familia.peso} % del instrumento en el área: <span data-reparto-hijos>{porcentajes.map(v => `${numero(v)} %`).join(' · ')}</span>.</>}
         </span>
         <div style={{ flex: 1 }} />
         {hijos.length > 1 && !yaIguales && (
@@ -480,7 +481,7 @@ export default function FamiliaHijos({ familia, asignaturaNombre, criterios, cap
                       onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                       style={{ width: 46, fontSize: 12, fontWeight: 700, textAlign: 'center', padding: '4px 2px' }} />
                     <span style={{ fontWeight: 600 }}>%</span>
-                    <span style={{ fontWeight: 500 }} title="De la nota del área">· {Math.round((familia.peso * pct) / 100 * 10) / 10} % del área</span>
+                    <span style={{ fontWeight: 500 }} title="De la nota del área">· {numero((familia.peso * pct) / 100, 1)} % del área</span>
                   </label>
                   )}
                   <button data-hijo-criterios onClick={() => setEditando(abierto ? null : h.id!)} aria-expanded={abierto}
