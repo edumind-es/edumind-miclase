@@ -120,8 +120,8 @@ El backend aborta el arranque si detecta el valor de ejemplo publicado.
 Al enviar un PR aceptas que tu contribución se publique bajo la licencia doble
 del proyecto, **AGPL-3.0-or-later** *o* **EUPL-1.2** (ver [LICENSE](LICENSE)).
 
-La marca EDUmind® y sus logotipos no se ceden con el código: ver
-[TRADEMARKS.md](TRADEMARKS.md).
+Puedes compartir gratis el proyecto con el nombre y el logo de EDUmind®. Una versión modificada
+que publiques por tu cuenta lleva los tuyos: ver [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Dudas
 
