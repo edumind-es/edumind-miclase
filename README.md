@@ -59,7 +59,7 @@ Son datos de menores. En un centro público, usar la aplicación debe contar con
 
 Sí. Es gratuita y libre: puedes usarla, copiarla, estudiarla y modificarla. Si publicas tu versión, tiene que seguir siendo libre y citar su origen. La licencia es doble, AGPL-3.0 o posterior o EUPL-1.2, [a tu elección](LICENSE).
 
-El nombre EDUmind® y sus logotipos son marca registrada y [no van incluidos](TRADEMARKS.md).
+El nombre y el logo EDUmind® son una marca registrada: [qué puedes hacer con ellos](TRADEMARKS.md).
 
 MiClase es un proyecto personal, no un producto oficial de ninguna administración.
 
