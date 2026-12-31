@@ -6,6 +6,7 @@
  * todas. Solo compone: las notas de criterio salen de `reunirDatosGrupo`, los
  * niveles de `db/competenciasClave.ts`, igual que en el informe.
  */
+import { numero } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import {
   COMPETENCIAS_CLAVE, NOMBRES_COMPETENCIA, NIVELES_DESARROLLO, nivelDesarrollo, notaEnPeriodo, tablaDeCompetencias,
@@ -14,7 +15,12 @@ import {
 import { competenciasDeAlumno, reunirDatosGrupo, type DatosGrupo } from '@/informes/datos'
 
 const COLOR_NIVEL: Record<number, string> = { 1: 'var(--rojo-500)', 2: 'var(--ambar-500)', 3: 'var(--verde-500)', 4: 'var(--azul-700)' }
-const coma = (v: number | null) => v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('es-ES')
+/**
+ * Con dos decimales, que es la cifra con la que se decide el nivel: a un
+ * decimal, un 6,96 y un 7,04 se veían los dos como «7» y uno salía «En
+ * desarrollo» y el otro «Adquirido», sin que se viera por qué.
+ */
+const coma = (v: number | null) => numero(v, 2, true)
 
 function Nivel({ nota }: { nota: number | null }) {
   const n = nivelDesarrollo(nota)

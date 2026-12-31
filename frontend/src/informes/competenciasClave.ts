@@ -32,6 +32,12 @@ function norma(etapa: string) {
   return etapa === 'secundaria' ? 'Real Decreto 217/2022' : 'Real Decreto 157/2022'
 }
 
+/**
+ * Donde una nota va al lado de su nivel, se escribe con dos decimales
+ * (`nota(v, 2)`): es la cifra con la que se decide el nivel. A un decimal, un
+ * 6,96 se leía «7,0» junto a «En desarrollo», que según la leyenda acaba antes
+ * del 7. Las medias del grupo, que no llevan nivel al lado, siguen a uno.
+ */
 function celdaNivel(v: number | null): string {
   const n = nivelDesarrollo(v)
   if (!n) return `<td class="n" style="color:var(--lm-ink-3);white-space:nowrap">Sin evidencias</td>`
@@ -44,7 +50,7 @@ const mono = (t: string) =>
 function leyenda(): string {
   return 'Niveles de desarrollo: ' + NIVELES_DESARROLLO.map((n, i) => {
     const hasta = NIVELES_DESARROLLO[i + 1]?.desde
-    return `${n.nivel} ${n.nombre} (${hasta == null ? `≥ ${nota(n.desde, 0)}` : `${nota(n.desde, 0)}–${nota(hasta - 0.1)}`})`
+    return `${n.nivel} ${n.nombre} (${hasta == null ? `≥ ${nota(n.desde, 0)}` : `${nota(n.desde, 0)}–${nota(hasta - 0.01, 2)}`})`
   }).join(' · ') + '.'
 }
 
@@ -77,7 +83,7 @@ function tablaCompetenciasClave(perfil: PerfilCompetenciasClave, p: number | nul
         return `<tr data-competencia="${esc(c.id)}">
           <td><b>${esc(c.id)}</b> · ${esc(NOMBRES_COMPETENCIA[c.id] ?? '')}<br>${mono(
             esc(descs.join(' ')) + (c.directa && notaEnPeriodo(c.directa, p) != null ? `${descs.length ? ' · ' : ''}sin descriptor: ${nota(notaEnPeriodo(c.directa, p))}` : ''))}</td>
-          <td class="n" style="color:${tinta(v)}">${nota(v)}</td>
+          <td class="n" style="color:${tinta(v)}">${nota(v, 2)}</td>
           ${celdaNivel(v)}
           <td style="width:28mm">${barraNota(v)}</td>
         </tr>`
@@ -111,7 +117,7 @@ function laminaAlumno(al: AlumnoCompetencias, ctx: ContextoCompetencias): string
         return `<tr data-descriptor="${esc(d.id)}">
           <td class="criterio-id">${esc(d.id)}</td>
           <td class="desc">${esc(textoDe.get(d.id) ?? '')}<br>${mono(rastro(d, p))}</td>
-          <td class="n" style="color:${tinta(v)}">${nota(v)}</td>
+          <td class="n" style="color:${tinta(v)}">${nota(v, 2)}</td>
           ${celdaNivel(v)}
         </tr>`
       }).join('')}</tbody></table>`
@@ -185,7 +191,7 @@ export function documentoCompetenciasGrupo(alumnos: AlumnoCompetencias[], ctx: C
           const v = c ? notaEnPeriodo(c, p) : null
           const n = nivelDesarrollo(v)
           return n
-            ? `<td class="n" data-nivel="${n.nivel}" style="color:${tinta(v)}" title="${esc(n.nombre)} · ${nota(v)}"><b>${n.nivel}</b> ${mono(nota(v))}</td>`
+            ? `<td class="n" data-nivel="${n.nivel}" style="color:${tinta(v)}" title="${esc(n.nombre)} · ${nota(v, 2)}"><b>${n.nivel}</b> ${mono(nota(v, 2))}</td>`
             : `<td class="n" style="color:var(--lm-ink-3)">—</td>`
         }).join('')}
       </tr>`).join('')}</tbody></table>`
